@@ -1,0 +1,65 @@
+import { WALL_ROWS } from '../config';
+import type { Dir } from '../input/input';
+import type { Door, InteractionId, Placement, RoomDef } from './types';
+
+/** Pure room geometry: what is a wall, what blocks, what you are facing. No Phaser here. */
+
+export const DELTA: Record<Dir, { dx: number; dy: number }> = {
+  up: { dx: 0, dy: -1 },
+  down: { dx: 0, dy: 1 },
+  left: { dx: -1, dy: 0 },
+  right: { dx: 1, dy: 0 },
+};
+
+/** Last row of the back wall: where back-wall doors sit. */
+export const DOOR_ROW = WALL_ROWS - 1;
+
+export function isBackWall(y: number): boolean {
+  return y < WALL_ROWS;
+}
+
+export function isBoundary(room: RoomDef, x: number, y: number): boolean {
+  return x <= 0 || x >= room.width - 1 || isBackWall(y) || y >= room.height - 1;
+}
+
+export function doorAt(room: RoomDef, x: number, y: number): Door | undefined {
+  return room.doors.find((d) => d.x === x && d.y === y);
+}
+
+/** Tiles covered by a placement. Wall pieces cover the whole height of the back wall. */
+export function covers(p: Placement, x: number, y: number): boolean {
+  const w = p.w ?? 1;
+  const h = p.h ?? 1;
+  if (x < p.x || x >= p.x + w) return false;
+  if ((p.layer ?? 'object') === 'wall') return isBackWall(y);
+  return y >= p.y && y < p.y + h;
+}
+
+function blocks(p: Placement): boolean {
+  return p.solid ?? (p.layer ?? 'object') === 'object';
+}
+
+export function isWalkable(room: RoomDef, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= room.width || y >= room.height) return false;
+  if (doorAt(room, x, y)) return true;
+  if (isBoundary(room, x, y)) return false;
+  return !room.placements.some((p) => blocks(p) && covers(p, x, y));
+}
+
+/** What the player examines when pressing A while facing tile (x, y). */
+export function interactionAt(room: RoomDef, x: number, y: number): InteractionId | undefined {
+  const hits = room.placements.filter((p) => p.interact && (p.layer ?? 'object') !== 'floor' && covers(p, x, y));
+  // Objects in front win over things hung on the wall behind them.
+  const hit = hits.find((p) => (p.layer ?? 'object') === 'object') ?? hits[0];
+  if (hit?.interact) return hit.interact;
+  if (isBackWall(y) && room.windows?.includes(x)) return 'finestra';
+  if (isBoundary(room, x, y) && !doorAt(room, x, y)) return 'muro';
+  return undefined;
+}
+
+/** Which way the screen slides when leaving through this door. */
+export function exitDirection(room: RoomDef, door: Door): Dir {
+  if (isBackWall(door.y)) return 'up';
+  if (door.y >= room.height - 1) return 'down';
+  return door.x <= 0 ? 'left' : 'right';
+}

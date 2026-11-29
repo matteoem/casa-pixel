@@ -4,6 +4,11 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   // Relative base: the build works both on GitHub Pages (/<repo>/) and locally.
   base: './',
+  server: {
+    // On Windows the native watcher sometimes misses two quick saves of the same file
+    // and keeps serving a half-updated module. Polling is slower but never misses.
+    watch: { usePolling: true, interval: 120 },
+  },
   build: {
     target: 'es2022',
     assetsInlineLimit: 0, // keep pixel-art PNGs as separate files

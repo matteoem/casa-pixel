@@ -9,12 +9,15 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seal": "node tools/seal.mjs"
   },
   "dependencies": {
+    "@fontsource/jersey-15": "5.3.0",
     "phaser": "4.2.1"
   },
   "devDependencies": {
+    "playwright-core": "1.65.1",
     "typescript": "6.0.3",
     "vite": "8.3.8",
     "vitest": "5.1.0"

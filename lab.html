@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Laboratorio sprite</title>
+    <style>
+      :root {
+        --bg: #1c1720;
+        --panel: #2a2230;
+        --text: #f4eddf;
+        --muted: #bcb0c4;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px system-ui, sans-serif;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 300px;
+        gap: 16px;
+        padding: 16px;
+      }
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin: 18px 0 8px;
+      }
+      p {
+        color: var(--muted);
+        margin: 0;
+      }
+      section,
+      aside {
+        background: var(--panel);
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: flex-end;
+      }
+      figure {
+        margin: 0;
+        text-align: center;
+      }
+      figcaption {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 4px;
+      }
+      canvas {
+        image-rendering: pixelated;
+        display: block;
+      }
+      aside img {
+        width: 100%;
+        border-radius: 6px;
+        margin-bottom: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h1>Laboratorio sprite</h1>
+        <p>Si aggiorna da solo a ogni salvataggio. Ingrandimento 8x; in fondo la scala reale del gioco.</p>
+        <h2>Ritratti</h2>
+        <div class="row" id="portraits"></div>
+        <h2>Cartelli stradali (minigioco)</h2>
+        <div class="row" id="signs"></div>
+        <h2>Prova vestiti (ricolorazione)</h2>
+        <div class="row" id="outfits"></div>
+        <h2>Camminata</h2>
+        <div class="row" id="walk"></div>
+        <h2>Tutte le pose</h2>
+        <div class="row" id="frames"></div>
+        <h2>Scala del gioco (3x), sul pavimento vero</h2>
+        <div class="row" id="scene"></div>
+      </section>
+      <aside id="refs">
+        <h2 style="margin-top: 0">Riferimenti</h2>
+      </aside>
+    </main>
+    <script type="module" src="./src/lab.ts"></script>
+  </body>
+</html>

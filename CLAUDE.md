@@ -13,13 +13,22 @@ Se quel file non c'è, chiedi all'utente di clonare il repo privato in `referenc
 - `npm run dev`: server di sviluppo, raggiungibile in Wi-Fi dal telefono (`--host`).
 - `npm test`: Vitest sulla logica pura.
 - `check.bat`: typecheck + test + build. Lancialo prima di dichiarare finito un lavoro.
+- Da browser si gioca come un emulatore Game Boy: frecce = croce, **Z = A**, **X = B**, **Invio = Start** (telefono). Non aggiungere altre scorciatoie.
+- `node tools/play.mjs <url> <outDir> "<script>"`: pilota il gioco in Edge headless e fa screenshot (token: U D L R A B P, w<ms>, s<nome>).
+- `node tools/check-rotate.mjs <url>`: regressione dell'avviso "Gira il telefono".
+- `/lab.html` (solo dev): laboratorio sprite, avatar ingrandito con tutte le pose e la camminata animata.
+- Parametri del gioco per le prove: `?ora=HH` (casa a un'altra ora), `?stanza=camera|corridoio|bagno|salone|cucina` (parti da lì), `?monetine=N` (solo in sviluppo).
+- `node tools/check-offline.mjs [url]`: con `npx vite preview` attivo, verifica che la build riparta senza rete.
+- `node tools/import-quiz.mjs`: scarica la banca dati dei quiz patente (listato ministeriale, dati pubblici) in `public/quiz/` (JSON ridotto + immagini). Si rilancia solo se esce un listato nuovo.
+- `npm run seal`: cifra `reference/content/bundle.json` (messaggi, battute, ritratti, galleria) in `public/content.enc` con la parola segreta di `reference/.passphrase`. Va rilanciato dopo ogni modifica ai contenuti.
+- `tools/extract_sheet.py`, `tools/degrid.py`, `tools/outfit_recolor.py`, `tools/pixel_photo.py`: conversione fogli AI, ritratti, ricolorazione vestiti, foto della galleria. `tools/check_neck.py` gira in `check.bat`.
 
 ## Convenzioni
 
 - Codice e nomi in inglese, testi del gioco in italiano.
 - La logica di gioco (economia, tempo, sblocchi, salvataggio) vive in `src/core/` ed è pura: niente Phaser, niente DOM, testata con Vitest in TDD. Le scene Phaser la chiamano soltanto.
 - I contenuti sono dati, separati dalla logica: si devono poter modificare senza toccare il codice.
-- Pixel art: palette Endesga 32 condivisa, tile 16x16, personaggi 16x32, nessun antialiasing.
+- Pixel art: palette a rampe per materiale (`src/art/ramps.ts`), tile 16x16, stile Stardew (4-6 toni, contorni marrone scuro, ombre a terra), nessun antialiasing. Lo sprite del personaggio viene dal foglio convertito (`src/assets/player.png`, 16x23).
 
 ## Repo pubblico: cosa non ci va
 

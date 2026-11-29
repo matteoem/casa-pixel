@@ -1,19 +1,19 @@
 import * as Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import playerUrl from '../assets/player.png';
+import { PLAYER_SHEET_KEY, registerTextures } from '../art/textures';
 
-/** Placeholder scene: proves the pipeline (Vite + Phaser + pixel scaling) works. */
+/** Loads the image assets, turns the pixel-art data into textures, then starts the house. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
   }
 
+  preload(): void {
+    this.load.image(PLAYER_SHEET_KEY, playerUrl);
+  }
+
   create(): void {
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'Ciao!', {
-        fontFamily: 'monospace',
-        fontSize: '16px',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
+    registerTextures(this);
+    this.scene.start('House');
   }
 }

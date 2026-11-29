@@ -1,0 +1,49 @@
+import { browserStore, loadState, saveState } from '../core/save';
+import type { GameState } from '../core/state';
+
+/**
+ * The single source of truth at runtime: current state, saved on every change, observable by
+ * the HUD and the phone. Time comes from `now()`, which honours ?ora=HH for previews.
+ */
+type Listener = (s: GameState) => void;
+
+class Store {
+  private current: GameState;
+  private readonly listeners = new Set<Listener>();
+  private readonly persist = browserStore();
+
+  constructor() {
+    this.current = loadState(this.persist);
+    // dev only: ?monetine=N to try the shop without grinding (absent from the published build)
+    if (import.meta.env.DEV) {
+      const coins = new URLSearchParams(window.location.search).get('monetine');
+      if (coins && /^\d+$/.test(coins)) this.current = { ...this.current, coins: Number(coins) };
+    }
+  }
+
+  get state(): GameState {
+    return this.current;
+  }
+
+  set(next: GameState): void {
+    this.current = next;
+    saveState(this.persist, next);
+    for (const l of this.listeners) l(next);
+  }
+
+  subscribe(l: Listener): () => void {
+    this.listeners.add(l);
+    l(this.current);
+    return () => this.listeners.delete(l);
+  }
+}
+
+export const store = new Store();
+
+/** Real time, or ?ora=HH (e.g. ?ora=19) to preview the game at another hour. */
+export function now(): Date {
+  const d = new Date();
+  const forced = new URLSearchParams(window.location.search).get('ora');
+  if (forced !== null && /^\d{1,2}$/.test(forced)) d.setHours(Number(forced), 0, 0, 0);
+  return d;
+}

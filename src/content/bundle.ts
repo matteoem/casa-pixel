@@ -1,0 +1,95 @@
+import type { MessagePool } from '../core/messages';
+import { openText } from './crypto';
+
+/**
+ * Personal content (his messages, lines with names, portraits, photos) arrives encrypted in
+ * public/content.enc (made by `npm run seal` from reference/content). The game asks for the
+ * passphrase once and remembers it. Without it (or without the file) the game still works with
+ * generic texts only.
+ */
+export interface GalleryItem {
+  readonly id: string;
+  readonly title: string;
+  /** level at which the photo unlocks */
+  readonly level: number;
+  /** data: URL of the pixelated photo */
+  readonly src: string;
+}
+
+/** Poster for the shop: a 16x16 picture for the wall and a 64x64 one to look at. */
+export interface ShopItem {
+  readonly id: string;
+  readonly title: string;
+  readonly price: number;
+  readonly src: string;
+  readonly big: string;
+}
+
+export interface ContentBundle {
+  readonly messages?: MessagePool;
+  /** personal lines by key, e.g. 'greeting.evening'; override the generic ones */
+  readonly lines?: Readonly<Record<string, readonly string[]>>;
+  /** data: URLs by name, e.g. 'lei-contenta' */
+  readonly portraits?: Readonly<Record<string, string>>;
+  readonly gallery?: readonly GalleryItem[];
+  readonly shop?: readonly ShopItem[];
+  /** music tracks: encrypted mp3 files in public/music; price 0 = free */
+  readonly music?: readonly { readonly id: string; readonly title: string; readonly price: number; readonly file: string }[];
+}
+
+const PASS_KEY = 'casa:pass';
+let current: ContentBundle = {};
+let pass: string | null = null;
+
+/** The passphrase that unlocked the content (needed to decrypt the music on demand). */
+export function currentPassphrase(): string | null {
+  return pass;
+}
+let sealed: Uint8Array | null = null;
+
+export function content(): ContentBundle {
+  return current;
+}
+
+/** Downloads the encrypted bundle; false if there is none. */
+export async function fetchSealed(): Promise<boolean> {
+  try {
+    const res = await fetch('./content.enc', { cache: 'no-cache' });
+    if (!res.ok) return false;
+    sealed = new Uint8Array(await res.arrayBuffer());
+    return sealed.length > 28;
+  } catch {
+    return false;
+  }
+}
+
+/** Tries a passphrase; on success the content becomes available and the passphrase is kept. */
+export async function unlock(passphrase: string): Promise<boolean> {
+  if (!sealed) return false;
+  try {
+    current = JSON.parse(await openText(sealed, passphrase.trim())) as ContentBundle;
+    pass = passphrase.trim();
+    try {
+      window.localStorage.setItem(PASS_KEY, passphrase.trim());
+    } catch {
+      // not persisted: she'll be asked again next time
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function savedPassphrase(): string | null {
+  try {
+    return window.localStorage.getItem(PASS_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** A personal line if the bundle has it, otherwise the generic fallback. `{n}` etc. are filled in. */
+export function line(key: string, fallback: readonly string[], vars: Record<string, string | number> = {}): string[] {
+  const src = current.lines?.[key] ?? fallback;
+  return src.map((s) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`)));
+}

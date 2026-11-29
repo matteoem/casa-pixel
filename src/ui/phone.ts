@@ -1,0 +1,606 @@
+import { content, line } from '../content/bundle';
+import { PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
+import { messagesForDay, type ChatMessage } from '../core/messages';
+import { questStatus, schedeToday, type GameState } from '../core/state';
+import { backupNow, cloudConfig, lastBackup, restoreFromCloud, setCloudToken } from '../game/cloudSync';
+import { now, store } from '../game/store';
+import { sfx } from '../audio/sfx';
+import { emit } from '../game/signals';
+import { buy, movePoster, POSTER_SLOTS, posterSlotOf } from '../core/shop';
+import { music } from '../audio/music';
+import { audioSettings, saveAudioSettings } from '../audio/settings';
+import { statsView } from '../core/stats';
+import { cookLevelFor, cookXpForLevel } from '../core/cooking';
+import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
+import { runPracticeFlow } from '../game/quizFlows';
+import { loadBank } from '../quiz/bank';
+import { h, type MenuKey, type Modal, type ModalStack } from './modal';
+import { choose, think } from './overlays';
+
+/**
+ * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
+ * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
+ */
+type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'cartelli' | 'statistiche' | 'ricettario' | 'profilo' | 'impostazioni';
+
+const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
+  { id: 'promemoria', label: 'Promemoria', icon: '📝', color: '#e3ae3d' },
+  { id: 'messaggi', label: 'Messaggi', icon: '💬', color: '#4f8a63' },
+  { id: 'galleria', label: 'Galleria', icon: '🖼️', color: '#5b83bf' },
+  { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
+  { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
+  { id: 'statistiche', label: 'Statistiche', icon: '📊', color: '#3f7f8c' },
+  { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
+  { id: 'profilo', label: 'Profilo', icon: '⭐', color: '#b4473f' },
+  { id: 'impostazioni', label: 'Impostazioni', icon: '⚙️', color: '#5a6988' },
+];
+
+export class Phone implements Modal {
+  private veil: HTMLElement | null = null;
+  private screen!: HTMLElement;
+  private view: AppId | 'home' | 'foto' = 'home';
+  private sel = 0;
+  private items: HTMLElement[] = [];
+  private photoIndex = 0;
+  private homeSel = 0;
+
+  constructor(
+    private readonly hud: HTMLElement,
+    private readonly modals: ModalStack,
+  ) {}
+
+  get isOpen(): boolean {
+    return this.veil !== null;
+  }
+
+  open(): void {
+    if (this.veil) return;
+    this.screen = h('div', 'phone-screen');
+    const close = h('button', 'phone-close', '✕');
+    close.onclick = () => this.close();
+    const body = h('div', 'phone', undefined, [h('div', 'phone-notch'), this.screen, close]);
+    this.veil = h('div', 'veil veil-phone', undefined, [body]);
+    this.hud.append(this.veil);
+    this.modals.push(this);
+    sfx.open();
+    emit('phoneOpened');
+    this.go('home');
+  }
+
+  /** Opens the phone straight on an app (e.g. tapping the on-screen quests). */
+  openApp(app: AppId): void {
+    this.open();
+    this.go(app);
+  }
+
+  close(): void {
+    if (this.veil) {
+      sfx.close();
+      emit('phoneClosed');
+    }
+    this.veil?.remove();
+    this.veil = null;
+    this.modals.remove(this);
+  }
+
+  onKey(k: MenuKey): void {
+    if (k === 'start') return this.close();
+    if (k === 'b') {
+      if (this.view === 'home') return this.close();
+      return this.go(this.view === 'foto' ? 'galleria' : 'home');
+    }
+    if (this.view === 'home') {
+      const cols = 2;
+      if (k === 'left') this.sel = (this.sel + APPS.length - 1) % APPS.length;
+      if (k === 'right') this.sel = (this.sel + 1) % APPS.length;
+      if (k === 'up') this.sel = (this.sel + APPS.length - cols) % APPS.length;
+      if (k === 'down') this.sel = (this.sel + cols) % APPS.length;
+      if (k === 'a') return this.go(APPS[this.sel]?.id ?? 'home');
+      return this.highlight();
+    }
+    if (this.view === 'negozio' && (k === 'left' || k === 'right') && this.shopTabKey(k)) return;
+    if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche') {
+      const cols = this.view === 'galleria' ? 3 : 1;
+      const n = this.items.length;
+      if (n === 0) return;
+      if (k === 'left') this.sel = Math.max(0, this.sel - 1);
+      if (k === 'right') this.sel = Math.min(n - 1, this.sel + 1);
+      if (k === 'up') this.sel = Math.max(0, this.sel - cols);
+      if (k === 'down') this.sel = Math.min(n - 1, this.sel + cols);
+      if (k === 'a') this.items[this.sel]?.click();
+      return this.highlight();
+    }
+    // list apps: arrows scroll
+    const list = this.screen.querySelector('.app-body');
+    if (list && (k === 'up' || k === 'down')) list.scrollBy({ top: k === 'down' ? 40 : -40 });
+  }
+
+  private go(view: AppId | 'home' | 'foto'): void {
+    if (this.view === 'home') this.homeSel = this.sel;
+    if (view === 'home') this.sel = this.homeSel;
+    else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche') this.sel = 0;
+    this.view = view;
+    this.items = [];
+    this.screen.replaceChildren();
+    if (view === 'home') this.renderHome();
+    else if (view === 'promemoria') this.renderPromemoria();
+    else if (view === 'messaggi') this.renderMessaggi();
+    else if (view === 'galleria') this.renderGalleria();
+    else if (view === 'profilo') this.renderProfilo();
+    else if (view === 'negozio') this.renderNegozio();
+    else if (view === 'cartelli') void this.renderCartelli();
+    else if (view === 'statistiche') void this.renderStatistiche();
+    else if (view === 'ricettario') this.renderRicettario();
+    else if (view === 'impostazioni') this.renderImpostazioni();
+    else this.renderFoto();
+  }
+
+  // ---- settings: cloud backup -------------------------------------------------------------
+
+  private renderImpostazioni(): void {
+    const cfg = cloudConfig();
+    const last = lastBackup();
+    const status = h('div', 'app-sub', cfg ? (last ? `Backup online attivo · ultimo: ${new Date(last).toLocaleString('it-IT')}` : 'Backup online attivo · nessun backup ancora') : 'Backup online non attivo');
+    const input = Object.assign(h('input', 'pass-input settings-input'), { type: 'password', placeholder: cfg ? 'token salvato (incolla per cambiarlo)' : 'token GitHub', autocomplete: 'off' });
+    const save = h('button', 'picker-ok', 'Salva token');
+    const now_ = h('button', 'picker-cancel', 'Backup ora');
+    const restore = h('button', 'picker-cancel', 'Ripristina dal backup');
+    const msg = h('div', 'pass-msg', '');
+    save.onclick = () => {
+      setCloudToken(input.value || null);
+      msg.textContent = input.value ? 'Token salvato.' : 'Token rimosso.';
+      void backupNow().then((ok) => (msg.textContent = ok ? 'Token salvato, backup fatto ✓' : cloudConfig() ? 'Token salvato, ma il backup non è riuscito: controlla il token.' : msg.textContent));
+    };
+    now_.onclick = () => void backupNow().then((ok) => {
+      msg.textContent = ok ? 'Backup fatto ✓' : 'Backup non riuscito (token mancante o senza rete).';
+      if (ok) this.go('impostazioni');
+    });
+    restore.onclick = async () => {
+      const pick = await choose(this.hud, this.modals, 'Sostituire i progressi con il backup online?', ['Sì, ripristina', 'No']);
+      if (pick !== 0) return;
+      const remote = await restoreFromCloud();
+      if (remote) store.set(remote);
+      msg.textContent = remote ? 'Progressi ripristinati ✓' : 'Nessun backup trovato.';
+    };
+    // audio: volumes and track
+    const a = audioSettings();
+    const volRow = (label: string, value: number, set: (v: number) => void) => {
+      const val = h('b', '', `${Math.round(value * 10)}`);
+      const minus = h('button', 'picker-cancel vol-btn', '−');
+      const plus = h('button', 'picker-cancel vol-btn', '+');
+      const change = (d: number) => {
+        const v = Math.max(0, Math.min(1, Math.round((Number(val.textContent) + d) * 10) / 100));
+        val.textContent = `${Math.round(v * 10)}`;
+        set(v);
+        sfx.move();
+      };
+      minus.onclick = () => change(-1);
+      plus.onclick = () => change(1);
+      return h('div', 'stat vol-row', undefined, [h('span', '', label), h('span', 'vol-ctrl', undefined, [minus, val, plus])]);
+    };
+    const trackTitle = content().music?.find((m) => m.id === (music.current ?? a.track))?.title ?? 'Home';
+    const trackBtn = h('button', 'picker-cancel', `Brano: ${trackTitle}`);
+    trackBtn.onclick = async () => {
+      const owned = (content().music ?? []).filter((m) => m.price === 0 || store.state.owned.includes(`music:${m.id}`));
+      const pick = await choose(this.hud, this.modals, 'Che musica metto?', owned.map((m) => m.title));
+      const chosen = pick === null ? undefined : owned[pick];
+      if (chosen) await music.play(chosen.id);
+      this.go('impostazioni');
+    };
+    const audioBlock = [
+      h('div', 'quest-title', 'Audio'),
+      volRow('Musica', a.music, (v) => music.setVolume(v)),
+      volRow('Effetti', a.sfx, (v) => saveAudioSettings({ sfx: v })),
+      trackBtn,
+    ];
+    const replayIntro = h('button', 'picker-cancel', 'Rivedi l\'intro');
+    replayIntro.onclick = () => {
+      store.set({ ...store.state, introDone: false });
+      window.location.reload();
+    };
+    const replayTutorial = h('button', 'picker-cancel', 'Rivedi il tutorial');
+    replayTutorial.onclick = () => {
+      // the in-game tutorial and the first-time explanations (cooking, quiz) start over
+      store.set({ ...store.state, tutorialDone: false, tipsSeen: [] });
+      window.location.reload();
+    };
+    const body = h('div', 'app-body settings', undefined, [
+      ...audioBlock,
+      h('div', 'quest-title', 'Guida'),
+      h('div', 'panel-buttons settings-buttons', undefined, [replayIntro, replayTutorial]),
+      h('div', 'quest-title', 'Backup online dei progressi'),
+      status,
+      input,
+      h('div', 'panel-buttons settings-buttons', undefined, [save, now_]),
+      restore,
+      msg,
+      h('div', 'quest-title', 'Domande della patente'),
+      h('div', 'app-sub credits', 'Quesiti del Ministero delle Infrastrutture e dei Trasporti (Portale dell\'Automobilista), listato del 23/04/2025, dal progetto open source patente-zero. Non affiliato al Ministero. Le schede ufficiali restano quelle dell\'app.'),
+    ]);
+    this.screen.append(this.header('Impostazioni'), body);
+  }
+
+  // ---- practice: pick a chapter (the quiz itself opens full screen) ------------------------
+
+  private async renderCartelli(): Promise<void> {
+    this.screen.append(this.header('Allenamento'), h('div', 'empty', 'Carico le domande…'));
+    const bank = await loadBank().catch(() => null);
+    if (this.view !== 'cartelli') return;
+    this.screen.replaceChildren(this.header('Allenamento'));
+    if (!bank) {
+      this.screen.append(h('div', 'empty', 'Le domande non si caricano: la prima volta serve internet.'));
+      return;
+    }
+    const review = new Set(statsView(store.state, now(), bank.chapters).review.map((t) => t.chapter));
+    const ordered = [...bank.chapters.filter((c) => review.has(c.id)), ...bank.chapters.filter((c) => !review.has(c.id))];
+    this.items = ordered.map((c) => {
+      const b = h('button', `choice chapter-item${review.has(c.id) ? ' review' : ''}`, undefined, [
+        h('span', '', c.title),
+        review.has(c.id) ? h('span', 'chapter-tag', 'da ripassare') : h('span'),
+      ]);
+      b.onclick = () => void this.practice(c.id, 'cartelli');
+      return b;
+    });
+    this.screen.append(
+      h('div', 'app-sub', 'Scegli un argomento: 10 domande, correzione subito.'),
+      h('div', 'app-body chapter-list', undefined, this.items),
+      h('div', 'phone-hint', 'La scheda d\'esame completa si fa sulla poltrona in salone.'),
+    );
+    this.highlight();
+  }
+
+  /** Practice opens full screen over the phone; back here afterwards, with fresh stats. */
+  private async practice(chapterId: string, from: 'cartelli' | 'statistiche'): Promise<void> {
+    await runPracticeFlow(chapterId);
+    if (this.isOpen && this.view === from) this.go(from);
+  }
+
+  // ---- recipe book -----------------------------------------------------------------------
+
+  private renderRicettario(): void {
+    const s = store.state;
+    const level = cookLevelFor(s.cookXp);
+    const from = cookXpForLevel(level);
+    const to = cookXpForLevel(level + 1);
+    const bar = h('div', 'xp-bar', undefined, [h('div', 'xp-fill')]);
+    (bar.firstChild as HTMLElement).style.width = `${Math.round(((s.cookXp - from) / (to - from)) * 100)}%`;
+    const rows = RECIPE_BOOK.map((r) => {
+      const mine = s.cookBook[r.id];
+      if (r.unlock > level) {
+        return h('div', 'recipe locked', undefined, [h('div', 'recipe-title', '???'), h('div', 'recipe-sub', `Si sblocca al livello di cucina ${r.unlock}`)]);
+      }
+      return h('div', 'recipe', undefined, [
+        h('div', 'recipe-head', undefined, [h('span', 'recipe-title', r.title), h('span', 'recipe-stars', mine ? '★'.repeat(mine.best) + '☆'.repeat(3 - mine.best) : 'nuova!')]),
+        h('div', 'recipe-sub', r.ingredients.map((i) => INGREDIENTS[i]?.name ?? i).join(' · ')),
+        h('div', 'recipe-sub', mine ? `Cucinata ${mine.times} ${mine.times === 1 ? 'volta' : 'volte'}` : 'Mai cucinata'),
+      ]);
+    });
+    this.screen.append(
+      this.header('Ricettario'),
+      h('div', 'app-body recipes', undefined, [
+        h('div', 'quest-title', `Livello di cucina ${level}`),
+        bar,
+        h('div', 'app-sub', `${s.cookXp - from} / ${to - from} stelle per il prossimo livello. Si cucina ai fornelli.`),
+        ...rows,
+      ]),
+    );
+  }
+
+  // ---- stats ---------------------------------------------------------------------------
+
+  private async renderStatistiche(): Promise<void> {
+    this.screen.append(this.header('Statistiche'));
+    const bank = await loadBank().catch(() => null);
+    if (this.view !== 'statistiche') return;
+    const v = statsView(store.state, now(), bank?.chapters ?? []);
+    const body = h('div', 'app-body stats');
+    const s = v.summary;
+    const box = (value: string, label: string) => h('div', 'stat-box', undefined, [h('b', '', value), h('span', '', label)]);
+    body.append(
+      h('div', 'stats-summary', undefined, [
+        box(String(s.count), 'schede nel gioco'),
+        box(String(s.passed), 'promosse'),
+        box(s.avgErrors === null ? '–' : String(s.avgErrors).replace('.', ','), 'errori medi'),
+      ]),
+    );
+    // trend: errors of the last schede; the line is the pass threshold (3 errors)
+    const MAXBAR = 12;
+    const chart = (title: string, values: readonly number[]) => {
+      const bars = h(
+        'div',
+        'stats-bars',
+        undefined,
+        values.map((e) => {
+          const bar = h('div', `stats-bar${e <= PASS_MAX_ERRORS ? ' ok' : ''}`, undefined, [h('span', '', String(e))]);
+          bar.style.height = `${Math.max(6, Math.round((Math.min(e, MAXBAR) / MAXBAR) * 100))}%`;
+          return bar;
+        }),
+      );
+      const plot = h('div', 'stats-plot', undefined, [bars, h('div', 'stats-threshold')]);
+      plot.style.setProperty('--threshold-frac', String(PASS_MAX_ERRORS / MAXBAR));
+      return h('div', 'stats-chart', undefined, [
+        h('div', 'stats-chart-title', title),
+        values.length ? plot : h('div', 'app-sub', 'Ancora nessuna scheda.'),
+      ]);
+    };
+    body.append(
+      h('div', 'quest-title', 'Errori nelle ultime schede'),
+      chart('Nel gioco', v.trend.game),
+      chart('App ufficiale', v.trend.official),
+      h('div', 'app-sub', 'La linea tratteggiata è il limite della promozione: 3 errori.'),
+      h('div', 'quest-title', 'Argomenti (ultimi 30 giorni)'),
+    );
+    this.items = [];
+    if (!v.topics.length) body.append(h('div', 'app-sub', 'Fai qualche scheda o allenamento: dopo 8 risposte su un argomento compare qui.'));
+    const review = new Set(v.review.map((t) => t.chapter));
+    for (const t of v.topics) {
+      const pct = Math.round(t.rate * 100);
+      const meter = h('div', 'topic-meter', undefined, [h('div', 'topic-fill')]);
+      (meter.firstChild as HTMLElement).style.width = `${pct}%`;
+      const row = h('div', `topic-row${review.has(t.chapter) ? ' review' : ''}`, undefined, [
+        h('div', 'topic-head', undefined, [h('span', '', t.title), h('b', '', `${pct}%`)]),
+        meter,
+        h('div', 'topic-sub', `${t.wrong} ${t.wrong === 1 ? 'errore' : 'errori'} su ${t.answered} risposte`),
+      ]);
+      if (review.has(t.chapter)) {
+        const go = h('button', 'picker-ok topic-go', 'Allenati');
+        go.onclick = () => void this.practice(t.chapter, 'statistiche');
+        this.items.push(go);
+        row.append(go);
+      }
+      body.append(row);
+    }
+    this.screen.append(body);
+    if (this.items.length) this.highlight();
+  }
+
+  // ---- shop: posters, music, and her posters (move / take down) --------------------------
+
+  private shopTab: 'poster' | 'musica' | 'miei' = 'poster';
+
+  private renderNegozio(): void {
+    const s = store.state;
+    const tabs = (['poster', 'musica', 'miei'] as const).map((t) => {
+      const b = h('button', `shop-tab ${this.shopTab === t ? 'active' : ''}`, t === 'poster' ? 'Poster' : t === 'musica' ? 'Musica' : 'I miei poster');
+      b.onclick = () => this.switchTab(t);
+      return b;
+    });
+    const body = h('div', 'app-body');
+    if (this.shopTab === 'poster') this.fillPosterShop(body);
+    else if (this.shopTab === 'musica') this.fillMusicShop(body);
+    else this.fillMyPosters(body);
+    this.screen.append(this.header('Negozio'), h('div', 'shop-tabs', undefined, tabs), h('div', 'app-sub', `Monetine: ● ${s.coins} · ◀ ▶ cambia scheda`), body);
+    this.sel = Math.min(this.sel, Math.max(0, this.items.length - 1));
+    this.highlight();
+  }
+
+  private switchTab(t: 'poster' | 'musica' | 'miei'): void {
+    this.shopTab = t;
+    this.sel = 0;
+    this.go('negozio');
+  }
+
+  /** ◀ ▶ switch tabs inside the shop (called from onKey). */
+  private shopTabKey(k: MenuKey): boolean {
+    const order = ['poster', 'musica', 'miei'] as const;
+    const i = order.indexOf(this.shopTab);
+    if (k === 'left' && i > 0) this.switchTab(order[i - 1] ?? 'poster');
+    else if (k === 'right' && i < order.length - 1) this.switchTab(order[i + 1] ?? 'miei');
+    else return false;
+    return true;
+  }
+
+  private row(img: string | null, title: string, sub: string, cls: string, onClick: () => void): HTMLElement {
+    const row = h('button', `shop-item ${cls}`, undefined, [
+      img ? Object.assign(h('img', 'shop-thumb'), { src: img, alt: '' }) : h('span', 'shop-thumb shop-note', '♪'),
+      h('div', 'shop-info', undefined, [h('div', 'shop-title', title), h('div', 'shop-price', sub)]),
+    ]);
+    row.onclick = onClick;
+    this.items.push(row);
+    return row;
+  }
+
+  private fillPosterShop(body: HTMLElement): void {
+    const s = store.state;
+    const items = content().shop ?? [];
+    if (items.length === 0) body.append(h('div', 'empty', 'Il negozio è chiuso.'));
+    for (const it of items) {
+      const owned = s.owned.includes(it.id);
+      body.append(this.row(it.big, it.title, owned ? 'Già tuo ✓' : `● ${it.price}`, owned ? 'owned' : '', () => void this.buyPoster(it.id)));
+    }
+  }
+
+  private fillMusicShop(body: HTMLElement): void {
+    const s = store.state;
+    const tracks = content().music ?? [];
+    if (tracks.length === 0) body.append(h('div', 'empty', 'Niente musica, per ora.'));
+    for (const m of tracks) {
+      const owned = m.price === 0 || s.owned.includes(`music:${m.id}`);
+      const playing = music.current === m.id;
+      const sub = playing ? '♪ In riproduzione' : owned ? 'Tua · A per ascoltarla' : `● ${m.price}`;
+      body.append(this.row(null, m.title, sub, owned ? 'owned' : '', () => void this.onTrack(m.id)));
+    }
+  }
+
+  private fillMyPosters(body: HTMLElement): void {
+    const s = store.state;
+    const mine = (content().shop ?? []).filter((it) => s.owned.includes(it.id));
+    if (mine.length === 0) body.append(h('div', 'empty', 'Non hai ancora poster: li trovi nella scheda Poster.'));
+    for (const it of mine) {
+      const slot = POSTER_SLOTS.find((x) => x.id === posterSlotOf(s, it.id));
+      body.append(this.row(it.big, it.title, slot ? slot.label : 'Non appeso', '', () => void this.managePoster(it.id)));
+    }
+  }
+
+  private async buyPoster(id: string): Promise<void> {
+    const it = content().shop?.find((x) => x.id === id);
+    if (!it) return;
+    if (store.state.owned.includes(id)) return this.managePoster(id);
+    const pick = await choose(this.hud, this.modals, `${it.title}`, [`Compra per ● ${it.price}`, 'Lascia stare']);
+    if (pick !== 0) return;
+    const r = buy(store.state, it);
+    if (!r.ok) {
+      await think(this.hud, this.modals, [r.reason === 'monetine' ? `Servono ${it.price} monetine: fai qualche scheda in più!` : 'È già tuo!']);
+      return;
+    }
+    store.set(r.state);
+    const where = POSTER_SLOTS.find((x) => x.id === r.slot);
+    await think(this.hud, this.modals, [`${it.title}: comprato!`, where ? `L'ho appeso qui: ${where.label}. Puoi spostarlo da "I miei poster".` : 'I muri sono pieni, ma è tuo lo stesso.'], it.big);
+    this.go('negozio');
+  }
+
+  private async managePoster(id: string): Promise<void> {
+    const it = content().shop?.find((x) => x.id === id);
+    if (!it) return;
+    const hung = posterSlotOf(store.state, id) !== null;
+    const pick = await choose(this.hud, this.modals, it.title, ['Guarda', hung ? 'Sposta' : 'Appendi', ...(hung ? ['Togli dal muro'] : []), 'Lascia stare']);
+    if (pick === 0) await think(this.hud, this.modals, [it.title], it.big);
+    else if (pick === 1) {
+      const s = store.state;
+      const labels = POSTER_SLOTS.map((slot) => {
+        const there = s.placed[slot.id];
+        const title = there ? content().shop?.find((x) => x.id === there)?.title : null;
+        return there === id ? `${slot.label} (è qui)` : title ? `${slot.label} (c'è: ${title})` : slot.label;
+      });
+      const where = await choose(this.hud, this.modals, 'Dove lo appendo?', labels);
+      if (where === null) return;
+      const slot = POSTER_SLOTS[where];
+      if (slot) store.set(movePoster(store.state, id, slot.id));
+    } else if (hung && pick === 2) store.set(movePoster(store.state, id, null));
+    this.go('negozio');
+  }
+
+  private async onTrack(id: string): Promise<void> {
+    const m = content().music?.find((x) => x.id === id);
+    if (!m) return;
+    const owned = m.price === 0 || store.state.owned.includes(`music:${id}`);
+    if (!owned) {
+      const pick = await choose(this.hud, this.modals, m.title, [`Compra per ● ${m.price}`, 'Lascia stare']);
+      if (pick !== 0) return;
+      const r = buy(store.state, { id: `music:${id}`, price: m.price });
+      if (!r.ok) {
+        await think(this.hud, this.modals, [r.reason === 'monetine' ? `Servono ${m.price} monetine: fai qualche scheda in più!` : 'È già tua!']);
+        return;
+      }
+      store.set(r.state);
+    }
+    await music.play(id);
+    this.go('negozio');
+  }
+
+  private highlight(): void {
+    this.items.forEach((el, i) => el.classList.toggle('selected', i === this.sel));
+    this.items[this.sel]?.scrollIntoView({ block: 'nearest' });
+  }
+
+  private header(title: string): HTMLElement {
+    const back = h('button', 'app-back', '‹');
+    back.onclick = () => this.go(this.view === 'foto' ? 'galleria' : 'home');
+    return h('div', 'app-header', undefined, [back, h('span', '', title)]);
+  }
+
+  private renderHome(): void {
+    const s = store.state;
+    const unread = this.todaysMessages().filter((m) => !s.readMessages.includes(m.id)).length;
+    const todo = questStatus(s, now()).filter((q) => !q.done).length;
+    const time = now();
+    const clock = h('div', 'phone-clock', `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`);
+    const grid = h('div', 'app-grid');
+    APPS.forEach((app, i) => {
+      const badge = app.id === 'messaggi' && unread ? unread : app.id === 'promemoria' && todo ? todo : 0;
+      const tile = h('button', 'app-tile', undefined, [
+        h('span', 'app-icon', app.icon),
+        h('span', 'app-label', app.label),
+        ...(badge ? [h('span', 'app-badge', String(badge))] : []),
+      ]);
+      tile.style.setProperty('--app', app.color);
+      tile.onclick = () => this.go(app.id);
+      this.items.push(tile);
+      if (i === this.sel) tile.classList.add('selected');
+      grid.append(tile);
+    });
+    this.screen.append(clock, grid, h('div', 'phone-hint', 'A apri · B chiudi'));
+  }
+
+  private renderPromemoria(): void {
+    const status = questStatus(store.state, now());
+    const body = h(
+      'div',
+      'app-body',
+      undefined,
+      status.map((q) =>
+        h('div', `quest ${q.done ? 'done' : ''}`, undefined, [
+          h('span', 'quest-check', q.done ? '✓' : ''),
+          h('div', '', undefined, [h('div', 'quest-title', q.title), h('div', 'quest-where', q.where)]),
+        ]),
+      ),
+    );
+    this.screen.append(this.header('Promemoria'), h('div', 'app-sub', 'Oggi'), body);
+  }
+
+  private todaysMessages(): ChatMessage[] {
+    const pool = content().messages;
+    return pool ? messagesForDay(pool, now()) : [];
+  }
+
+  private renderMessaggi(): void {
+    const msgs = this.todaysMessages();
+    const name = line('chat.name', ['Amo ❤️'])[0] ?? 'Messaggi';
+    const body = h('div', 'app-body chat');
+    if (msgs.length === 0) body.append(h('div', 'empty', 'Ancora nessun messaggio oggi.'));
+    for (const m of msgs) body.append(h('div', 'bubble', undefined, [h('div', '', m.text), h('div', 'bubble-time', m.time)]));
+    this.screen.append(this.header(name), body);
+    requestAnimationFrame(() => (body.scrollTop = body.scrollHeight));
+    const s = store.state;
+    const fresh = msgs.map((m) => m.id).filter((id) => !s.readMessages.includes(id));
+    if (fresh.length) store.set({ ...s, readMessages: [...s.readMessages, ...fresh] });
+  }
+
+  private renderGalleria(): void {
+    const level = progressInLevel(store.state.xp).level;
+    const photos = content().gallery ?? [];
+    const grid = h('div', 'app-body gallery');
+    if (photos.length === 0) grid.append(h('div', 'empty', 'La galleria è vuota.'));
+    photos.forEach((p, i) => {
+      const unlocked = level >= p.level;
+      const cell = h('button', `photo ${unlocked ? '' : 'locked'}`, undefined, unlocked ? [Object.assign(h('img'), { src: p.src, alt: p.title })] : [h('span', 'lock', '🔒'), h('span', 'lock-level', `Liv. ${p.level}`)]);
+      cell.onclick = () => {
+        if (!unlocked) return;
+        this.photoIndex = i;
+        this.go('foto');
+      };
+      this.items.push(cell);
+      grid.append(cell);
+    });
+    this.sel = Math.min(this.sel, Math.max(0, this.items.length - 1));
+    this.screen.append(this.header('Galleria'), grid);
+    this.highlight();
+  }
+
+  private renderFoto(): void {
+    const p = content().gallery?.[this.photoIndex];
+    if (!p) return this.go('galleria');
+    this.screen.append(this.header(p.title), h('div', 'photo-big', undefined, [Object.assign(h('img'), { src: p.src, alt: p.title })]));
+  }
+
+  private renderProfilo(): void {
+    const s: GameState = store.state;
+    const { level, into, needed } = progressInLevel(s.xp);
+    const passed = s.schede.filter((x) => x.errors <= PASS_MAX_ERRORS).length;
+    const bar = h('div', 'xp-bar', undefined, [h('div', 'xp-fill')]);
+    (bar.firstChild as HTMLElement).style.width = `${Math.round((into / needed) * 100)}%`;
+    const rows: [string, string][] = [
+      ['Schede oggi', String(schedeToday(s, now()))],
+      ['Schede in tutto', String(s.schede.length)],
+      ['Promosse (≤ 3 errori)', String(passed)],
+      ['Monetine', String(s.coins)],
+    ];
+    const body = h('div', 'app-body', undefined, [
+      h('div', 'profile-level', `Livello ${level}`),
+      bar,
+      h('div', 'app-sub', `${into} / ${needed} XP per il prossimo livello`),
+      ...rows.map(([k, v]) => h('div', 'stat', undefined, [h('span', '', k), h('b', '', v)])),
+    ]);
+    this.screen.append(this.header('Profilo'), body);
+  }
+}

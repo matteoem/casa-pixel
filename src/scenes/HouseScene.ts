@@ -1,0 +1,555 @@
+import * as Phaser from 'phaser';
+import { PLAYER_SHEET_KEY } from '../art/textures';
+import type { TileKey } from '../art/tiles';
+import { GAME_HEIGHT, GAME_WIDTH, SCREEN_TILES_H, SCREEN_TILES_W, TILE_SIZE as T, WALL_ROWS } from '../config';
+import { FLAVOR } from '../content/flavor';
+import { lightingAt, type Lighting } from '../core/lighting';
+import { sfx } from '../audio/sfx';
+import { content } from '../content/bundle';
+import { POSTER_SLOTS } from '../core/shop';
+import { pendingDirt } from '../core/dirt';
+import { DIRT_SPOTS } from '../world/dirt';
+import { greet, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
+import { setKitchenLauncher } from '../game/kitchen';
+import { introIfNeeded, runTutorial } from '../game/onboarding';
+import { emit } from '../game/signals';
+import { music } from '../audio/music';
+import { now as clockNow, store } from '../game/store';
+import { input, type Dir } from '../input/input';
+import { services } from '../services';
+import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } from '../world/geometry';
+import { ROOMS, startPosition } from '../world/rooms';
+import type { Door, Placement, RoomDef } from '../world/types';
+
+const STEP_MS = 170;
+const SLIDE_MS = 450;
+
+const DEPTH_TILES = -10000;
+const DEPTH_FLOOR_DECOR = -9000;
+const DEPTH_SHADOW = -8500;
+const DEPTH_WALL_DECOR = -8000;
+const DEPTH_TINT = 50000;
+const DEPTH_GLOW = 50001;
+
+const SHADOW_COLOR = 0x2a1719;
+
+interface LoadedRoom {
+  def: RoomDef;
+  /** World position of tile (0, 0). */
+  ox: number;
+  oy: number;
+  objects: Phaser.GameObjects.GameObject[];
+  /** top-left of the screen region the room is drawn in */
+  regionX: number;
+  regionY: number;
+}
+
+/** The house: one room per screen, grid movement, Zelda-style sliding between rooms. */
+export class HouseScene extends Phaser.Scene {
+  private room!: LoadedRoom;
+  private player!: Phaser.GameObjects.Sprite;
+  private playerShadow!: Phaser.GameObjects.Image;
+  private lighting!: Lighting;
+  private tx = 0;
+  private ty = 0;
+  private facing: Dir = 'down';
+  private moving = false;
+  private sliding = false;
+  private steps = 0;
+  /** a gameplay flow (reward, fade, menu sequence) is running: no walking meanwhile */
+  private busy = false;
+
+  constructor() {
+    super('House');
+  }
+
+  create(): void {
+    this.lighting = lightingAt(clockNow());
+    const start = startPosition(window.location.search);
+    const def = ROOMS[start.room];
+    if (!def) throw new Error(`start room ${start.room} missing`);
+    this.room = this.buildRoom(def, 0, 0);
+    this.playerShadow = this.add.image(0, 0, this.shadowTexture(12, 5)).setOrigin(0.5, 0.5).setAlpha(0.35).setDepth(DEPTH_SHADOW + 1);
+    this.player = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 'down-0').setOrigin(0.5, 1);
+    this.placePlayer(start.x, start.y, start.facing);
+    // idle blink every few seconds
+    this.time.addEvent({
+      delay: 3600,
+      loop: true,
+      callback: () => {
+        if (this.moving || this.sliding) return;
+        this.player.setFrame(`${this.facing}-blink`);
+        this.time.delayedCall(140, () => {
+          if (!this.moving && !this.sliding) this.player.setFrame(`${this.facing}-0`);
+        });
+      },
+    });
+    services().toast(def.name);
+    // once the personal content is unlocked (or skipped): posters, then the evening thought
+    this.busy = true;
+    void services()
+      .ready.then(() => this.loadPosterTextures())
+      .then(() => introIfNeeded())
+      .then(() => music.start(store.state.owned))
+      .finally(() => {
+        this.busy = false;
+        // first time: the tutorial guides her while she plays; afterwards the usual greeting
+        if (!store.state.tutorialDone) void runTutorial();
+        else void this.withBusy(greet());
+      });
+    // the cooking minigame runs as its own scene while the house waits, paused
+    setKitchenLauncher(
+      (recipe) =>
+        new Promise((resolve) => {
+          this.scene.pause();
+          this.scene.launch('Kitchen', {
+            recipe,
+            onDone: (stars: number[] | null) => {
+              this.scene.resume();
+              resolve(stars);
+            },
+          });
+        }),
+    );
+    // posters bought/moved on the phone and quests done: redraw the room (sparkles, walls)
+    let signature = this.roomSignature();
+    store.subscribe(() => {
+      const next = this.roomSignature();
+      if (next !== signature) {
+        signature = next;
+        this.refreshRoom();
+      }
+    });
+    // "!" over her head when she faces something she can examine
+    this.hint = this.add.image(0, 0, this.hintTexture()).setOrigin(0.5, 1).setDepth(DEPTH_TINT + 10).setVisible(false);
+    this.tweens.add({ targets: this.hint, y: '-=2', duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  private hint!: Phaser.GameObjects.Image;
+
+  /** Blocks walking while a flow (greeting, reward…) runs. */
+  private withBusy(p: Promise<unknown>): Promise<unknown> {
+    this.busy = true;
+    return p.finally(() => (this.busy = false));
+  }
+
+  /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
+  private roomSignature(): string {
+    return JSON.stringify(store.state.placed) + [...pendingQuestObjects()].join(',');
+  }
+
+  private updateHint(): void {
+    const idle = !this.moving && !this.sliding && !this.busy && !services().dialog.isOpen && !services().modals.active;
+    let show = false;
+    if (idle) {
+      const { dx, dy } = DELTA[this.facing];
+      const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
+      show = Boolean(id && id !== 'muro');
+    }
+    this.hint.setVisible(show);
+    if (show) this.hint.setPosition(this.player.x, this.player.y - this.player.height - 1);
+  }
+
+  /** 9x11 speech bubble with an exclamation mark. */
+  private hintTexture(): string {
+    const key = 'hint:bang';
+    if (this.textures.exists(key)) return key;
+    const rows = [
+      '.#######.',
+      '#NNNNNNN#',
+      '#NNN8NNN#',
+      '#NNN8NNN#',
+      '#NNN8NNN#',
+      '#NNN8NNN#',
+      '#NNNNNNN#',
+      '#NNN8NNN#',
+      '.###.###.',
+      '....#....',
+    ];
+    const colors: Record<string, string> = { '#': '#2a1719', N: '#fffaf0', '8': '#b4473f' };
+    const c = document.createElement('canvas');
+    c.width = 9;
+    c.height = rows.length;
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    rows.forEach((r, y) => [...r].forEach((ch, x) => {
+      const col = colors[ch];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }));
+    this.textures.addCanvas(key, c);
+    return key;
+  }
+
+  /** 9x9 outlined star for objects with a quest to do today (dark outline: readable on white walls). */
+  private sparkleTexture(): string {
+    const key = 'hint:sparkle2';
+    if (this.textures.exists(key)) return key;
+    const rows = ['....#....', '...#l#...', '...#w#...', '.##lwl##.', '#lwwwwwl#', '.##lwl##.', '...#w#...', '...#l#...', '....#....'];
+    const colors: Record<string, string> = { '#': '#4a2621', l: '#fdc93a', w: '#ffffff' };
+    const c = document.createElement('canvas');
+    c.width = 9;
+    c.height = 9;
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    rows.forEach((r, y) => [...r].forEach((ch, x) => {
+      const col = colors[ch];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }));
+    this.textures.addCanvas(key, c);
+    return key;
+  }
+
+  // --- posters (bought with coins, hung on fixed wall spots) ------------------------------
+
+  private loadPosterTextures(): Promise<void> {
+    const items = content().shop ?? [];
+    return Promise.all(
+      items.map(
+        (it) =>
+          new Promise<void>((resolve) => {
+            const key = `poster:${it.id}`;
+            if (this.textures.exists(key)) return resolve();
+            const img = new Image();
+            img.onload = () => {
+              this.textures.addImage(key, img);
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = it.src;
+          }),
+      ),
+    ).then(() => this.refreshRoom());
+  }
+
+  /** The room as defined, plus the posters she has hung on its walls and today's dirt. */
+  private withPosters(def: RoomDef): RoomDef {
+    const placed = store.state.placed;
+    const extra: Placement[] = POSTER_SLOTS.filter((s) => s.room === def.id && placed[s.id]).map((s) => ({
+      sprite: 'posterFrame',
+      x: s.x,
+      y: 0,
+      dx: -2,
+      dy: 12,
+      layer: 'wall',
+      interact: `poster:${placed[s.id]}`,
+    }));
+    // cleaning day: stains (walk over them) and rubbish bags (solid, in spots that block no path)
+    for (const d of pendingDirt(store.state, clockNow(), DIRT_SPOTS).filter((x) => x.room === def.id)) {
+      extra.push({ sprite: d.kind === 'bag' ? 'trashBag' : 'dirtStain', x: d.x, y: d.y, solid: d.kind === 'bag', shadow: d.kind === 'bag', interact: `dirt:${d.id}` });
+    }
+    return extra.length ? { ...def, placements: [...def.placements, ...extra] } : def;
+  }
+
+  /** Rebuilds the current room in place (e.g. after buying a poster). */
+  private refreshRoom(): void {
+    if (this.sliding || !this.room) return;
+    const old = this.room;
+    const base = ROOMS[old.def.id];
+    if (!base) return;
+    this.room = this.buildRoom(base, old.regionX, old.regionY);
+    for (const o of old.objects) o.destroy();
+  }
+
+  override update(): void {
+    this.playerShadow.setPosition(this.player.x, this.player.y - 1);
+    this.updateHint();
+    if (this.sliding) return;
+    const { dialog, modals, phone } = services();
+    if (dialog.isOpen) {
+      if (input.consumeA() || input.consumeB()) dialog.advance();
+      input.consumePhone();
+      input.consumeDirPress();
+      return;
+    }
+    const modal = modals.active;
+    if (modal) {
+      const d = input.consumeDirPress();
+      if (d) {
+        sfx.move();
+        modal.onKey(d);
+      }
+      if (input.consumeA()) {
+        sfx.confirm();
+        modal.onKey('a');
+      }
+      if (input.consumeB()) {
+        sfx.cancel();
+        modal.onKey('b');
+      }
+      if (input.consumePhone()) modal.onKey('start');
+      return;
+    }
+    input.consumeDirPress();
+    if (this.busy) return; // a flow (fade, reward...) is running
+    if (input.consumePhone()) {
+      if (!this.moving) phone.open();
+      return;
+    }
+    if (this.moving) return;
+    input.consumeB();
+    if (input.consumeA()) {
+      this.interact();
+      return;
+    }
+    const dir = input.dir;
+    if (dir) this.tryStep(dir);
+  }
+
+  // --- movement -----------------------------------------------------------------
+
+  private tryStep(dir: Dir): void {
+    this.face(dir);
+    const { dx, dy } = DELTA[dir];
+    const nx = this.tx + dx;
+    const ny = this.ty + dy;
+    const def = this.room.def;
+    if (!isWalkable(def, nx, ny)) return;
+    const door = doorAt(def, nx, ny);
+    if (door && !ROOMS[door.to]) {
+      services().dialog.show(FLAVOR.cantiere ?? []);
+      return;
+    }
+
+    this.moving = true;
+    this.steps++;
+    sfx.step();
+    this.player.setFrame(`${dir}-${this.steps % 2 ? 1 : 2}`);
+    const to = this.worldOf(nx, ny);
+    this.player.setDepth(Math.max(this.player.y, to.y) + 0.1);
+    this.time.delayedCall(STEP_MS / 2, () => this.player.setFrame(`${this.facing}-0`));
+    this.tweens.add({
+      targets: this.player,
+      x: to.x,
+      y: to.y,
+      duration: STEP_MS,
+      onComplete: () => {
+        this.tx = nx;
+        this.ty = ny;
+        this.player.setDepth(to.y + 0.1);
+        this.moving = false;
+        emit('moved');
+        if (door) this.goThrough(door);
+      },
+    });
+  }
+
+  private face(dir: Dir): void {
+    this.facing = dir;
+    if (!this.moving) this.player.setFrame(`${dir}-0`);
+  }
+
+  private interact(): void {
+    const { dx, dy } = DELTA[this.facing];
+    const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
+    if (!id) return;
+    this.busy = true;
+    void interact(id)
+      .then(() => emit('interacted'))
+      .then(() => maybeEvent())
+      .finally(() => (this.busy = false));
+  }
+
+  // --- rooms -------------------------------------------------------------------
+
+  private goThrough(door: Door): void {
+    const target = ROOMS[door.to];
+    if (!target) return;
+    this.lighting = lightingAt(clockNow());
+    const dir = exitDirection(this.room.def, door);
+    const cam = this.cameras.main;
+    const { dx, dy } = DELTA[dir];
+    const regionX = cam.scrollX + dx * GAME_WIDTH;
+    const regionY = cam.scrollY + dy * GAME_HEIGHT;
+
+    const old = this.room;
+    this.room = this.buildRoom(target, regionX, regionY);
+    const arrive = this.worldOf(door.arrive.x, door.arrive.y);
+
+    this.sliding = true;
+    sfx.door();
+    this.player.setDepth(DEPTH_TINT - 1);
+    this.player.setFrame(`${dir}-1`);
+    this.tweens.add({ targets: cam, scrollX: regionX, scrollY: regionY, duration: SLIDE_MS, ease: 'Sine.easeInOut' });
+    this.tweens.add({
+      targets: this.player,
+      x: arrive.x,
+      y: arrive.y,
+      duration: SLIDE_MS,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        for (const o of old.objects) o.destroy();
+        this.placePlayer(door.arrive.x, door.arrive.y, door.arrive.facing);
+        this.sliding = false;
+        services().toast(target.name);
+      },
+    });
+  }
+
+  private placePlayer(x: number, y: number, facing: Dir): void {
+    this.tx = x;
+    this.ty = y;
+    const w = this.worldOf(x, y);
+    this.player.setPosition(w.x, w.y).setDepth(w.y + 0.1);
+    this.facing = facing;
+    this.player.setFrame(`${facing}-0`);
+  }
+
+  /** World position of the feet of a character standing on tile (x, y) of the current room. */
+  private worldOf(x: number, y: number): { x: number; y: number } {
+    return { x: this.room.ox + x * T + T / 2, y: this.room.oy + (y + 1) * T };
+  }
+
+  private buildRoom(baseDef: RoomDef, regionX: number, regionY: number): LoadedRoom {
+    const def = this.withPosters(baseDef);
+    const pending = pendingQuestObjects();
+    const ox = regionX + Math.floor((SCREEN_TILES_W - def.width) / 2) * T;
+    const oy = regionY + Math.floor((SCREEN_TILES_H - def.height) / 2) * T;
+    const objects: Phaser.GameObjects.GameObject[] = [];
+    const add = <O extends Phaser.GameObjects.GameObject>(o: O): O => {
+      objects.push(o);
+      return o;
+    };
+
+    for (let y = 0; y < def.height; y++) {
+      for (let x = 0; x < def.width; x++) {
+        add(this.add.image(ox + x * T, oy + y * T, `tile:${this.tileFor(def, x, y)}`).setOrigin(0, 0).setDepth(DEPTH_TILES));
+      }
+    }
+    // soft shadow the back wall casts on the floor
+    add(this.add.rectangle(ox + T, oy + WALL_ROWS * T, (def.width - 2) * T, 5, SHADOW_COLOR, 0.22).setOrigin(0, 0).setDepth(DEPTH_SHADOW));
+
+    for (const p of def.placements) {
+      const layer = p.layer ?? 'object';
+      const img = add(this.add.image(0, 0, `furn:${p.sprite}`));
+      const dx = p.dx ?? 0;
+      const dy = p.dy ?? 0;
+      if (layer === 'wall') {
+        img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_WALL_DECOR);
+      } else if (layer === 'floor') {
+        img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_FLOOR_DECOR);
+      } else {
+        const bottom = oy + (p.y + (p.h ?? 1)) * T;
+        img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, bottom + dy).setDepth(bottom);
+        if (p.shadow ?? true) this.addShadow(p, img, add);
+      }
+      if (p.light && this.lighting.lampsOn) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);
+      if (p.interact && pending.has(p.interact)) {
+        // the nook hides behind the wardrobe: put its sparkle where its edge peeks out
+        const sx = p.interact === 'ripostiglio' ? img.x - 1 : img.x - img.displayOriginX + img.width / 2;
+        const sy = p.interact === 'ripostiglio' ? img.y - 30 : img.y - img.displayOriginY - 2;
+        const spark = add(this.add.image(sx, sy, this.sparkleTexture()).setDepth(DEPTH_TINT + 5));
+        this.tweens.add({ targets: spark, alpha: 0.6, scale: 0.8, y: sy - 2, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Math.random() * 400 });
+      }
+      if (p.interact?.startsWith('poster:')) {
+        const key = `poster:${p.interact.slice(7)}`;
+        if (this.textures.exists(key)) add(this.add.image(img.x + 2, img.y + 2, key).setOrigin(0, 0).setDepth(DEPTH_WALL_DECOR - 1));
+      }
+    }
+
+    // windows glow in daylight
+    if (!this.lighting.windowsNight) {
+      for (const x of def.windows ?? []) this.addGlow(ox + x * T + 8, oy + T + 2, 34, add, 0xfff4dc, 0.35);
+    }
+
+    // time-of-day tint over the whole screen region
+    if (this.lighting.tintAlpha > 0) {
+      add(
+        this.add
+          .rectangle(regionX, regionY, GAME_WIDTH, GAME_HEIGHT, this.lighting.tint, this.lighting.tintAlpha)
+          .setOrigin(0, 0)
+          .setBlendMode(Phaser.BlendModes.MULTIPLY)
+          .setDepth(DEPTH_TINT),
+      );
+    }
+    return { def, ox, oy, objects, regionX, regionY };
+  }
+
+  /** Soft shadow under an object, as wide as its sprite, at its feet. */
+  private addShadow(p: Placement, img: Phaser.GameObjects.Image, add: <O extends Phaser.GameObjects.GameObject>(o: O) => O): void {
+    const w = Math.round(img.width);
+    const h = Math.min(6 + ((p.h ?? 1) - 1) * 3, 12);
+    const x = img.x + w / 2 + 1;
+    const y = img.y - h / 2 + 2;
+    add(this.add.image(x, y, this.shadowTexture(w, h)).setAlpha(0.3).setDepth(DEPTH_SHADOW));
+  }
+
+  /** Warm stepped light pool (pixel-art friendly), additive. */
+  private addGlow(x: number, y: number, r: number, add: <O extends Phaser.GameObjects.GameObject>(o: O) => O, color = 0xffc46a, alpha = 0.55): void {
+    const glow = add(this.add.image(x, y, this.glowTexture()).setScale(r / 32).setTint(color).setAlpha(alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH_GLOW));
+    this.tweens.add({ targets: glow, alpha: alpha * 0.85, duration: 900 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  /** Rounded pixel blob used for soft floor shadows, cached per size. */
+  private shadowTexture(w: number, h: number): string {
+    const key = `shadow:${w}x${h}`;
+    if (this.textures.exists(key)) return key;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    ctx.fillStyle = `#${SHADOW_COLOR.toString(16).padStart(6, '0')}`;
+    for (let y = 0; y < h; y++) {
+      const t = Math.abs(y - (h - 1) / 2) / (h / 2);
+      const inset = Math.round((1 - Math.sqrt(Math.max(0, 1 - t * t))) * (w / 2) * 0.9);
+      ctx.fillRect(inset, y, w - inset * 2, 1);
+    }
+    this.textures.addCanvas(key, canvas);
+    return key;
+  }
+
+  /** 64x64 concentric light rings, white (tinted at draw time). */
+  private glowTexture(): string {
+    const key = 'glow';
+    if (this.textures.exists(key)) return key;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    // many thin rings with small alpha steps: soft falloff that still reads as pixel light
+    for (let r = 32; r >= 2; r -= 2) {
+      const t = 1 - r / 32;
+      ctx.fillStyle = `rgba(255,255,255,${0.035 + t * t * 0.09})`;
+      for (let y = -r; y < r; y++) {
+        const half = Math.round(Math.sqrt(r * r - y * y));
+        ctx.fillRect(32 - half, 32 + y, half * 2, 1);
+      }
+    }
+    this.textures.addCanvas(key, canvas);
+    return key;
+  }
+
+  private tileFor(def: RoomDef, x: number, y: number): TileKey {
+    const last = def.height - 1;
+    const right = def.width - 1;
+    const door = doorAt(def, x, y);
+    if (x === 0 || x === right) {
+      if (door) return x === 0 ? 'sideDoorLeft' : 'sideDoorRight';
+      if (y === 0) return x === 0 ? 'trimTopLeft' : 'trimTopRight';
+      if (y === last) return x === 0 ? 'trimBottomLeft' : 'trimBottomRight';
+      return x === 0 ? 'trimLeft' : 'trimRight';
+    }
+    if (y === last) {
+      if (!door) return 'trimBottom';
+      return def.floor[0] === 'floorCementine' ? 'bottomDoorCementine' : 'bottomDoorCotto';
+    }
+    if (y < WALL_ROWS) {
+      if (doorAt(def, x, DOOR_ROW)) return (['doorTop', 'doorMid', 'doorBottom'] as const)[y] ?? 'doorBottom';
+      if (def.windows?.includes(x) && y < 2) {
+        const night = this.lighting.windowsNight;
+        if (y === 0) return night ? 'windowTopNight' : 'windowTopDay';
+        return night ? 'windowBottomNight' : 'windowBottomDay';
+      }
+      return (['wallTop', 'wallMid', 'wallBottom'] as const)[y] ?? 'wallBottom';
+    }
+    return this.floorFor(def, x, y);
+  }
+
+  private floorFor(def: RoomDef, x: number, y: number): TileKey {
+    const variants = def.floor;
+    return variants[(x * 7 + y * 13) % variants.length] ?? 'floorCotto0';
+  }
+}

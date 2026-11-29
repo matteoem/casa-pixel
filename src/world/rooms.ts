@@ -1,0 +1,160 @@
+import type { RoomDef, RoomId } from './types';
+
+/**
+ * The house, simplified from the real floor plan. Adjacent on screen the way they are in reality:
+ * kitchen (entrance) above the salone's right side, bedroom above its left side,
+ * corridor to its left, bathroom below the corridor.
+ * Rows 0-2 are the back wall; the floor starts at row 3.
+ */
+
+const salone: RoomDef = {
+  id: 'salone',
+  name: 'Salone',
+  width: 17,
+  height: 11,
+  floor: ['floorCotto0', 'floorCotto1', 'floorCotto2'],
+  windows: [6],
+  doors: [
+    { x: 3, y: 2, to: 'camera', arrive: { x: 5, y: 7, facing: 'up' } },
+    { x: 13, y: 2, to: 'cucina', arrive: { x: 8, y: 8, facing: 'up' } },
+    { x: 0, y: 4, to: 'corridoio', arrive: { x: 9, y: 4, facing: 'left' } },
+  ],
+  placements: [
+    // on the back wall
+    { sprite: 'sconce', x: 2, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
+    { sprite: 'wallClock', x: 4, y: 0, dy: 13, layer: 'wall', interact: 'orologio' },
+    { sprite: 'painting', x: 7, y: 0, w: 2, dy: 12, layer: 'wall', interact: 'quadro' },
+    { sprite: 'sconce', x: 9, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
+    { sprite: 'slidingGlass', x: 10, y: 0, layer: 'wall', interact: 'scorrevole' },
+    { sprite: 'slidingGlass', x: 11, y: 0, layer: 'wall', interact: 'scorrevole' },
+    { sprite: 'slidingGlass', x: 12, y: 0, layer: 'wall', interact: 'scorrevole' },
+    { sprite: 'wallPlates', x: 14, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'piatti' },
+    // on the floor
+    { sprite: 'rug', x: 6, y: 4, w: 6, h: 5, layer: 'floor' },
+    { sprite: 'floorLamp', x: 1, y: 3, interact: 'lampada', light: { r: 60, cx: 8, cy: 6 } },
+    { sprite: 'plantBushySmall', x: 4, y: 3, interact: 'pianta' },
+    { sprite: 'snakePlant', x: 14, y: 3, interact: 'pianta' },
+    { sprite: 'coffeeCabinet', x: 15, y: 3, interact: 'caffe' },
+    // the armchair comes right after the corridor door, then the sofa
+    { sprite: 'armchair', x: 1, y: 6, interact: 'poltrona' },
+    { sprite: 'sofa', x: 1, y: 7, w: 2, h: 3, interact: 'divano' },
+    // table: two chairs per long side, one at each head
+    { sprite: 'chairFront', x: 8, y: 4, w: 2, dx: 8, interact: 'sedia' },
+    { sprite: 'diningTable', x: 8, y: 5, w: 2, h: 3, interact: 'tavolo' },
+    { sprite: 'chairLeft', x: 7, y: 5, dy: 6, interact: 'sedia' },
+    { sprite: 'chairLeft', x: 7, y: 7, dy: -2, interact: 'sedia' },
+    { sprite: 'chairRight', x: 10, y: 5, dy: 6, interact: 'sedia' },
+    { sprite: 'chairRight', x: 10, y: 7, dy: -2, interact: 'sedia' },
+    { sprite: 'chairBack', x: 8, y: 8, w: 2, dx: 8, interact: 'sedia' },
+    { sprite: 'fireplace', x: 15, y: 7, w: 1, h: 2, interact: 'camino', light: { r: 18, cx: 10, cy: 6 } },
+    { sprite: 'plantBushy', x: 15, y: 9, interact: 'pianta' },
+  ],
+};
+
+const cucina: RoomDef = {
+  id: 'cucina',
+  name: 'Cucina',
+  width: 11,
+  height: 10,
+  floor: ['floorCementine'],
+  windows: [5],
+  doors: [{ x: 8, y: 9, to: 'salone', arrive: { x: 13, y: 3, facing: 'down' } }],
+  placements: [
+    // back wall: shelf over the counter, front door, coat hook
+    { sprite: 'kitchenShelf', x: 2, y: 1, w: 2, dy: -2, layer: 'wall', interact: 'mensola' },
+    { sprite: 'frontDoorDetailed', x: 8, y: 0, dy: 8, layer: 'wall', interact: 'portaIngresso' },
+    { sprite: 'coatHook', x: 9, y: 1, dy: -4, layer: 'wall', interact: 'appendiabiti' },
+    // L-shaped counter: shelf-counter along the back wall, stove and sink along the left wall
+    { sprite: 'counterCorner', x: 1, y: 3, interact: 'ripiano', shadow: false },
+    { sprite: 'counterJars', x: 2, y: 3, interact: 'ripiano', shadow: false },
+    { sprite: 'counterBread', x: 3, y: 3, interact: 'ripiano', shadow: false },
+    { sprite: 'counterFruit', x: 4, y: 3, interact: 'ripiano', shadow: false },
+    { sprite: 'sideStove', x: 1, y: 4, interact: 'fornelli', shadow: false },
+    { sprite: 'sideSink', x: 1, y: 5, interact: 'lavandino', shadow: false },
+    { sprite: 'sideEnd', x: 1, y: 6, dy: 12, interact: 'ripiano' },
+    // long narrow table against the right wall, chair at the short end and on the long side
+    { sprite: 'kitchenTable', x: 8, y: 4, w: 2, h: 3, dx: 8, interact: 'tavolino' },
+    { sprite: 'chairLeft', x: 7, y: 6, dx: 6, interact: 'sedia' },
+    { sprite: 'chairBack', x: 9, y: 7, dx: -4, interact: 'sedia' },
+    // ant bait in the corner, just in case
+    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche' },
+  ],
+};
+/** Small, cramped bedroom: double bed on the left, wardrobe on the right standing off the wall
+ *  (the gap behind it is her storage nook), just enough room to pass between them. */
+const camera: RoomDef = {
+  id: 'camera',
+  name: 'Camera',
+  width: 9,
+  height: 9,
+  floor: ['floorWood'],
+  windows: [5],
+  doors: [{ x: 5, y: 8, to: 'salone', arrive: { x: 3, y: 3, facing: 'down' } }],
+  placements: [
+    { sprite: 'framedPictures', x: 1, y: 1, w: 2, dy: 1, layer: 'wall', interact: 'quadretti' },
+    { sprite: 'bed', x: 1, y: 3, w: 3, h: 4, interact: 'letto' },
+    { sprite: 'nightstand', x: 4, y: 3, interact: 'comodino', light: { r: 34, cx: 8, cy: 4 } },
+    { sprite: 'nook', x: 6, y: 3, w: 2, interact: 'ripostiglio', shadow: false },
+    { sprite: 'wardrobe', x: 6, y: 4, w: 2, interact: 'armadio' },
+    { sprite: 'bedsideRug', x: 4, y: 5, w: 2, h: 2, layer: 'floor' },
+  ],
+};
+
+/** Narrow corridor: cupboards along the wall, the fridge at the far end, bathroom door on the left. */
+const corridoio: RoomDef = {
+  id: 'corridoio',
+  name: 'Corridoio',
+  width: 11,
+  height: 7,
+  floor: ['floorCotto0', 'floorCotto1', 'floorCotto2'],
+  doors: [
+    { x: 10, y: 4, to: 'salone', arrive: { x: 1, y: 4, facing: 'right' } },
+    { x: 8, y: 6, to: 'bagno', arrive: { x: 6, y: 3, facing: 'down' } },
+  ],
+  placements: [
+    { sprite: 'fridge', x: 1, y: 3, interact: 'frigo' },
+    { sprite: 'credenzaTowels', x: 3, y: 3, interact: 'credenze' },
+    { sprite: 'credenzaPot', x: 4, y: 3, interact: 'credenze' },
+    { sprite: 'credenzaTowels', x: 5, y: 3, interact: 'credenze' },
+    { sprite: 'credenzaPlant', x: 6, y: 3, interact: 'credenze' },
+    { sprite: 'painting', x: 7, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'quadro' },
+  ],
+};
+
+/** Bathroom: sink with mirror, bidet and toilet on the left wall, cabinet in the corner,
+ *  shower right in front of the door, towel rail next to it. */
+const bagno: RoomDef = {
+  id: 'bagno',
+  name: 'Bagno',
+  width: 9,
+  height: 9,
+  floor: ['floorBathRamp'],
+  doors: [{ x: 6, y: 2, to: 'corridoio', arrive: { x: 8, y: 5, facing: 'up' } }],
+  placements: [
+    { sprite: 'mirror', x: 2, y: 0, dy: 10, layer: 'wall', interact: 'specchio' },
+    { sprite: 'towelRack', x: 5, y: 1, dy: -2, layer: 'wall', interact: 'portasciugamani' },
+    { sprite: 'bathSink', x: 2, y: 3, interact: 'lavandinoBagno' },
+    { sprite: 'bidet', x: 1, y: 4, interact: 'bidet' },
+    { sprite: 'toilet', x: 1, y: 6, interact: 'water' },
+    { sprite: 'bathCabinet', x: 3, y: 7, interact: 'mobiletto' },
+    { sprite: 'bathMat', x: 3, y: 4, w: 2, layer: 'floor' },
+    { sprite: 'shower', x: 5, y: 5, w: 3, h: 3, interact: 'doccia' },
+    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche' },
+  ],
+};
+/** Rooms built so far. Doors to missing rooms show a "coming soon" line instead. */
+export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno };
+
+export const START = { room: 'cucina' as RoomId, x: 8, y: 3, facing: 'down' as const };
+
+/** Where to start: ?stanza=<id> (for previews) puts her just inside that room, else the kitchen. */
+export function startPosition(search: string): { room: RoomId; x: number; y: number; facing: 'up' | 'down' | 'left' | 'right' } {
+  const wanted = new URLSearchParams(search).get('stanza') as RoomId | null;
+  if (wanted && ROOMS[wanted]) {
+    for (const r of Object.values(ROOMS)) {
+      const door = r?.doors.find((d) => d.to === wanted);
+      if (door) return { room: wanted, ...door.arrive };
+    }
+  }
+  return START;
+}

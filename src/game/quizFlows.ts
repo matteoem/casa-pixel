@@ -1,0 +1,81 @@
+import { sfx } from '../audio/sfx';
+import { content, line } from '../content/bundle';
+import { levelForXp } from '../core/economy';
+import { buildExam, buildPractice, EXAM } from '../core/exam';
+import type { QuizBank } from '../core/quizBank';
+import { applyExam, applyPractice } from '../core/stats';
+import { loadBank } from '../quiz/bank';
+import { services } from '../services';
+import { think } from '../ui/overlays';
+import { runQuiz } from '../ui/quizRunner';
+import { now, store } from './store';
+import { tipOnce, TIPS } from './tips';
+
+/** The quiz flows: the in-game scheda (armchair) and the practice on a chapter (phone). */
+
+async function bankOrExplain(): Promise<QuizBank | null> {
+  try {
+    return await loadBank();
+  } catch {
+    const { hud, modals } = services();
+    await think(hud, modals, ['Le domande non si caricano…', 'La prima volta serve internet: poi funziona anche offline.']);
+    return null;
+  }
+}
+
+/** Level-up announcement shared by every reward (photo in the gallery, if there is one). */
+export async function announceLevelUp(xpBefore: number): Promise<void> {
+  const level = levelForXp(store.state.xp);
+  if (level <= levelForXp(xpBefore)) return;
+  const { hud, modals } = services();
+  sfx.levelUp();
+  services().toast(`Livello ${level}!`);
+  const hasPhoto = (content().gallery ?? []).some((p) => p.level === level);
+  await think(hud, modals, line('levelup', hasPhoto ? ['Livello {n}!', 'Sul telefono, nella Galleria, c\'è una foto nuova.'] : ['Livello {n}!'], { n: level }));
+}
+
+const rewardText = (r: { xp: number; coins: number } | null, again: string) =>
+  r ? `+${r.xp} XP, +${r.coins} monetine` : again;
+
+export async function runExamFlow(): Promise<void> {
+  const bank = await bankOrExplain();
+  if (!bank) return;
+  await tipOnce('scheda-gioco', TIPS['scheda-gioco']);
+  const { hud, modals } = services();
+  const xpBefore = store.state.xp;
+  await runQuiz(hud, modals, {
+    mode: 'exam',
+    title: 'Scheda d\'esame',
+    subtitle: `${EXAM.questions} domande vero/falso, ${EXAM.minutes} minuti, al massimo ${EXAM.maxErrors} errori. Come all'esame vero.`,
+    questions: buildExam(bank),
+    onFinish: (grade) => {
+      const r = applyExam(store.state, grade, now());
+      store.set(r.state);
+      return rewardText(r.reward, 'Il premio è per la prima scheda del giorno: questa è allenamento puro.');
+    },
+  });
+  await announceLevelUp(xpBefore);
+}
+
+export async function runPracticeFlow(chapterId: string): Promise<void> {
+  const bank = await bankOrExplain();
+  if (!bank) return;
+  const chapter = bank.chapters.find((c) => c.id === chapterId);
+  if (!chapter) return;
+  await tipOnce('allenamento', TIPS.allenamento);
+  const { hud, modals } = services();
+  const xpBefore = store.state.xp;
+  const questions = buildPractice(bank, chapterId);
+  await runQuiz(hud, modals, {
+    mode: 'practice',
+    title: chapter.title,
+    subtitle: `${questions.length} domande su questo argomento. Dopo ogni risposta vedi subito se è giusta.`,
+    questions,
+    onFinish: (grade) => {
+      const r = applyPractice(store.state, grade, now());
+      store.set(r.state);
+      return rewardText(r.reward, 'Il premio è per il primo allenamento del giorno.');
+    },
+  });
+  await announceLevelUp(xpBefore);
+}

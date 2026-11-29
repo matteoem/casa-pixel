@@ -1,0 +1,48 @@
+import type { InteractionId } from '../world/types';
+
+/**
+ * Generic flavour lines for the objects in the house (public: no names, no personal details).
+ * Personal lines will come from the encrypted content bundle.
+ */
+export const FLAVOR: Record<InteractionId, readonly string[]> = {
+  caffe: ['La macchinetta del caffè a cialde.', 'Qualcuno qui la mattina non può farne a meno.'],
+  poltrona: ['La poltrona più comoda del mondo.'],
+  tavolo: ['Il tavolo grande, di legno vecchio.', 'Sei posti… e di solito se ne usano due.'],
+  sedia: ['Una sedia di legno. Scricchiola un po\'.'],
+  divano: ['Il divano letto.', 'In teoria si apre. In pratica, nessuno l\'ha mai aperto.'],
+  camino: ['Il vecchio camino.', 'È pieno di roba e non si accende più da anni.'],
+  scorrevole: ['La parete scorrevole di legno e vetro.', 'Sempre chiusa a metà: ormai è una porta.'],
+  portaIngresso: ['La porta di casa.', 'Per oggi basta uscire.'],
+  mensola: ['Il ripiano con un po\' di tutto sopra.'],
+  ripiano: ['Il piano della cucina. C\'è sempre qualcosa appoggiato.'],
+  lavandino: ['Il lavandino.', 'Per fortuna i piatti sono già lavati.'],
+  fornelli: ['I fornelli.'],
+  tavolino: ['Il tavolino della cucina.'],
+  finestra: ['Una finestrella in alto.', 'Da qui si vede un pezzetto di cielo.'],
+  applique: ['Una vecchia applique d\'ottone.', 'Fa una luce gialla, calda.'],
+  orologio: ['L\'orologio da parete.', 'Tic, tac… è sempre più tardi di quanto pensi.'],
+  quadro: ['Un paesaggio di mare, in una cornice dorata.', 'C\'era già quando sei arrivata.'],
+  piatti: ['I piatti decorativi appesi al muro.', 'Nessuno ci ha mai mangiato sopra.'],
+  lampada: ['La lampada a stelo.', 'La sera è la luce più bella della casa.'],
+  pianta: ['Una pianta.', 'Sta bene. Più o meno.'],
+  appendiabiti: ['L\'appendiabiti: la borsa e la sciarpa.', 'Pronte per domattina.'],
+  letto: ['Il letto.', 'Quanto è comodo… resisti, è ancora presto.'],
+  comodino: ['Il comodino con l\'abat-jour.', 'Sopra, il telefono in carica e mille elastici per capelli.'],
+  armadio: ['L\'armadio, con lo specchio.', 'Un giorno qui dentro ci sarà tutto il guardaroba. (Presto!)'],
+  ripostiglio: ['Lo spazietto dietro l\'armadio.', 'Ci arrivo solo infilando il braccio: aspirapolvere, ventilatore…'],
+  quadretti: ['Le cornicette sopra il letto.'],
+  frigo: ['Il frigo.', 'Vediamo cosa c\'è…'],
+  credenze: ['Le credenze.', 'Asciugamani, tovaglie, pentole: qui dentro trova posto tutto.'],
+  specchio: ['Lo specchio.', 'Ok, si può uscire. Anzi no, si resta a casa.'],
+  lavandinoBagno: ['Il lavandino del bagno.'],
+  bidet: ['Il bidet.'],
+  water: ['Il water.', 'Meglio non indagare.'],
+  mobiletto: ['Il mobiletto.', 'Saponi, carta igienica e un po\' di roba buttata lì.'],
+  portasciugamani: ['Il portasciugamani.'],
+  doccia: ['La doccia.'],
+  formiche: ['Un\'esca per le formiche, nell\'angolo.', 'Nessuna formica in vista. Per ora.'],
+  muro: ['Un muro bianco.'],
+  cantiere: ['Questa stanza è ancora in costruzione!'],
+  telefono: ['Il telefono arriva nella prossima versione!'],
+  benvenuta: ['Finalmente a casa…', 'Che giornata lunga.'],
+};

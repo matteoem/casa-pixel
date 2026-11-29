@@ -1,0 +1,154 @@
+import { CHORE_REWARD, levelForXp, schedaReward, type SchedaReward } from './economy';
+import { dayKey, dayNumber, isWeekend } from './time';
+
+/** Everything that is saved. Pure data: every change returns a new object. */
+export interface GameState {
+  readonly version: 1;
+  readonly xp: number;
+  readonly coins: number;
+  readonly schede: readonly { readonly day: string; readonly errors: number; readonly at: string }[];
+  /** day -> chore ids done that day */
+  readonly chores: Readonly<Record<string, readonly string[]>>;
+  /** message ids already opened in the chat */
+  readonly readMessages: readonly string[];
+  /** last game day the evening "thought" was shown */
+  readonly lastGreetingDay: string | null;
+  /** shop: bought item ids, and which poster hangs in which wall spot */
+  readonly owned: readonly string[];
+  readonly placed: Readonly<Record<string, string>>;
+  /** game day of the last rare event (at most one a day) */
+  readonly lastEventDay: string | null;
+  /** game day of the last rewarded road-signs game */
+  readonly lastMinigameDay: string | null;
+  /** intro (first launch) and in-game tutorial */
+  readonly playerName: string | null;
+  readonly introDone: boolean;
+  readonly tutorialDone: boolean;
+  /** schede done inside the game (the official ones she declares are `schede`) */
+  readonly exams: readonly { readonly day: string; readonly errors: number; readonly at: string }[];
+  /** game day of the last rewarded in-game scheda */
+  readonly lastExamDay: string | null;
+  /** quiz answers per day and chapter, [answered, wrong]; only the last STATS_DAYS days are kept */
+  readonly quizDays: Readonly<Record<string, Readonly<Record<string, readonly [number, number]>>>>;
+  /** dirt spots cleaned today (only today's are kept) */
+  readonly dirtCleaned: { readonly day: string; readonly ids: readonly string[] } | null;
+  /** cooking minigame: stars earned at the stove (cooking level) and her recipe book */
+  readonly cookXp: number;
+  readonly cookBook: Readonly<Record<string, { readonly best: number; readonly times: number }>>;
+  /** first-time explanations already shown (cooking, in-game scheda, practice…) */
+  readonly tipsSeen: readonly string[];
+}
+
+/** Marks a first-time tip as shown; `first` says whether it is the first time. */
+export function markTipSeen(state: GameState, key: string): { state: GameState; first: boolean } {
+  if (state.tipsSeen.includes(key)) return { state, first: false };
+  return { state: { ...state, tipsSeen: [...state.tipsSeen, key] }, first: true };
+}
+
+export function newState(): GameState {
+  return { version: 1, xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [] };
+}
+
+export const MAX_ERRORS = 30;
+
+export interface SchedaResult {
+  readonly state: GameState;
+  readonly reward: SchedaReward;
+  /** the new level, if this scheda made her level up */
+  readonly levelUp: number | null;
+}
+
+export function applyScheda(state: GameState, errors: number, now: Date): SchedaResult {
+  if (!Number.isInteger(errors) || errors < 0 || errors > MAX_ERRORS) throw new Error(`errori non validi: ${errors}`);
+  const day = dayKey(now);
+  const firstOfDay = !state.schede.some((s) => s.day === day);
+  const reward = schedaReward(errors, firstOfDay);
+  const before = levelForXp(state.xp);
+  const next: GameState = {
+    ...state,
+    xp: state.xp + reward.xp,
+    coins: state.coins + reward.coins,
+    schede: [...state.schede, { day, errors, at: now.toISOString() }],
+  };
+  const after = levelForXp(next.xp);
+  return { state: next, reward, levelUp: after > before ? after : null };
+}
+
+// ---- daily quests ---------------------------------------------------------------------
+
+export interface Quest {
+  readonly id: string;
+  readonly title: string;
+  /** where in the house it is done (shown in the reminders app) */
+  readonly where: string;
+}
+
+export const SCHEDA_QUEST: Quest = { id: 'scheda', title: 'Fare una scheda della patente', where: 'poltrona, in salone' };
+
+/** Everyday chores; done in the game by the character (like The Sims), not in real life. */
+export const CHORES: readonly Quest[] = [
+  { id: 'cena', title: 'Cucinare la cena', where: 'fornelli, in cucina' },
+  { id: 'pranzo', title: 'Prepararsi il pranzo per domani', where: 'fornelli, in cucina' },
+  { id: 'doccia', title: 'Farsi la doccia', where: 'bagno' },
+  { id: 'letto', title: 'Rifare il letto', where: 'camera' },
+  { id: 'pulire', title: 'Pulire casa', where: 'macchie e sacchetti in giro per casa' },
+];
+
+function hash(n: number): number {
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** The scheda plus 2 chores on weekdays, 3 at the weekend; fixed for the whole day. */
+export function questsForDay(day: string, weekend = false): Quest[] {
+  const n = dayNumber(day);
+  const pool = [...CHORES];
+  const picked: Quest[] = [];
+  const count = weekend ? 3 : 2;
+  for (let i = 0; i < count; i++) {
+    const k = hash(n * 31 + i) % pool.length;
+    const [q] = pool.splice(k, 1);
+    if (q) picked.push(q);
+  }
+  return [SCHEDA_QUEST, ...picked];
+}
+
+export function todaysQuests(now: Date): Quest[] {
+  return questsForDay(dayKey(now), isWeekend(now));
+}
+
+export interface ChoreResult {
+  readonly ok: boolean;
+  readonly state: GameState;
+}
+
+export function applyChore(state: GameState, choreId: string, now: Date): ChoreResult {
+  const day = dayKey(now);
+  const done = state.chores[day] ?? [];
+  if (done.includes(choreId)) return { ok: false, state };
+  return {
+    ok: true,
+    state: {
+      ...state,
+      xp: state.xp + CHORE_REWARD.xp,
+      coins: state.coins + CHORE_REWARD.coins,
+      chores: { ...state.chores, [day]: [...done, choreId] },
+    },
+  };
+}
+
+export function questStatus(state: GameState, now: Date): (Quest & { done: boolean })[] {
+  const day = dayKey(now);
+  const chores = state.chores[day] ?? [];
+  return todaysQuests(now).map((q) => ({
+    ...q,
+    done: q.id === 'scheda' ? state.schede.some((s) => s.day === day) : chores.includes(q.id),
+  }));
+}
+
+export function schedeToday(state: GameState, now: Date): number {
+  const day = dayKey(now);
+  return state.schede.filter((s) => s.day === day).length;
+}

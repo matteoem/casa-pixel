@@ -1,0 +1,258 @@
+import type { Grid } from './grid';
+import { noise } from './kit';
+import { C } from './palette';
+import { RAMP } from './ramps';
+import { HOME_TILES } from './rooms2';
+
+/**
+ * 16x16 tiles. The back wall is 3 tiles tall (top with trim + cornice, middle, bottom with
+ * baseboard). Rooms are framed by a Stardew-like wooden trim over a dark void.
+ */
+
+function build(fn: (x: number, y: number) => string): string[] {
+  return Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_x, x) => fn(x, y)).join(''));
+}
+
+const g = (fn: (x: number, y: number) => string): Grid => ({ rows: build(fn), map: RAMP });
+
+// ---- floors ---------------------------------------------------------------------
+
+/** Old terracotta tiles (cotto), one per 16px tile: bevel, grout, mottled clay and wear. */
+function cotto(seed: number): Grid {
+  return g((x, y) => {
+    if (x === 15 || y === 15) return 'a';
+    if (x === 0 || y === 0) return noise(x, y, seed) < 0.2 ? 'd' : 'f';
+    if (x === 14 || y === 14) return 's';
+    // soft mottling: low-frequency blobs of lighter / darker clay
+    const blob = noise(x >> 2, y >> 2, seed + 7);
+    const n = noise(x, y, seed + 3);
+    if (n < 0.035) return 's';
+    if (n < 0.06) return 'g';
+    if (blob < 0.25) return 'f';
+    if (blob > 0.85) return 's';
+    return 'd';
+  });
+}
+
+/**
+ * Old cement tiles (cementine), one motif per 16px tile: white-blue four-petal flower,
+ * corner quarter-circles that join into rings across tiles, soft grout and wear.
+ */
+const cementine = g((x, y) => {
+  if (x === 15 || y === 15) return 'x';
+  if (x === 0 || y === 0) return 'b';
+  const cx = Math.abs(x - 7.5);
+  const cy = Math.abs(y - 7.5);
+  const corner = Math.hypot(Math.min(x, 15 - x), Math.min(y, 15 - y));
+  const petal = (cx < 1.6 && cy < 5) || (cy < 1.6 && cx < 5);
+  const n = noise(x, y, 11);
+  if (cx < 1 && cy < 1) return 'M';
+  if (petal) return cx + cy > 5 ? 'p' : 'o';
+  if (corner > 3.2 && corner < 4.6) return 'p';
+  if (Math.abs(cx - cy) < 0.6 && cx > 3 && cx < 6) return 'I';
+  return n < 0.04 ? 'c' : n < 0.06 ? 'b' : 'v';
+});
+
+const bathTiles: Grid = {
+  rows: build((x, y) => {
+    if (x % 8 === 0 || y % 8 === 0) return 'g';
+    if ((x % 8 === 1 && y % 8 < 4) || (y % 8 === 1 && x % 8 < 4)) return 'w';
+    return 'a';
+  }),
+  map: { a: C.silver, w: C.white, g: C.gray },
+};
+
+// ---- room trim ------------------------------------------------------------------
+
+/** Trim colour by distance from the room interior (0 = inner edge). Beyond 6 = void. */
+const TRIM = ['#', 'e', 'r', 't', 't', 'r', '#'];
+const trimAt = (d: number) => TRIM[d] ?? '%';
+
+/** Corner: a = distance from the vertical inner edge, b = from the horizontal one. Rounded outside. */
+const corner = (a: number, b: number) => (a + b >= 11 ? '%' : trimAt(Math.max(a, b)));
+
+const trimLeft = g((x) => trimAt(15 - x));
+const trimRight = g((x) => trimAt(x));
+const trimBottom = g((_x, y) => trimAt(y));
+const trimBottomLeft = g((x, y) => corner(15 - x, y));
+const trimBottomRight = g((x, y) => corner(x, y));
+const trimTopLeft = g((x, y) => (y > 6 ? trimAt(15 - x) : corner(15 - x, 6 - y)));
+const trimTopRight = g((x, y) => (y > 6 ? trimAt(x) : corner(x, 6 - y)));
+const voidTile = g(() => '%');
+
+/**
+ * Opening in a side wall: the trim ends with caps above and below, the floor runs out into
+ * a dark passage. Drawn for a door on the left wall; the right one is mirrored.
+ */
+function sideDoor(floorAt: (x: number, y: number) => string): Grid {
+  return g((x, y) => {
+    if (y <= 2 || y >= 13) {
+      if (x < 9) return '%';
+      if (y === 2 || y === 13) return '#'; // end caps of the trim
+      return trimAt(15 - x);
+    }
+    if (x < 6) return x < 3 ? '%' : 'Q';
+    if (x < 9) return 'W';
+    return floorAt(x, y);
+  });
+}
+
+// ---- back wall (3 tiles tall) -----------------------------------------------------
+
+function plaster(x: number, y: number, seed: number): string {
+  const n = noise(x, y, seed);
+  if (n < 0.025) return 'c';
+  if (n < 0.03) return 'x';
+  return (x + Math.floor(noise(x, 0, seed) * 3)) % 9 === 0 && noise(x, y >> 2, seed) < 0.5 ? 'c' : 'v';
+}
+
+/** Top of the wall: trim, then a moulded cornice, then plaster. */
+function wallTopRow(_x: number, y: number): string | null {
+  if (y <= 6) return trimAt(6 - y);
+  if (y === 7) return 'x';
+  if (y === 8) return 'b';
+  if (y === 9) return 'c';
+  if (y === 10) return 'x';
+  return null;
+}
+
+const wallTop = g((x, y) => wallTopRow(x, y) ?? plaster(x, y, 1));
+const wallMid = g((x, y) => (y === 15 && x % 5 === 2 && noise(x, 9, 4) < 0.3 ? 'c' : plaster(x, y + 16, 2)));
+
+/** Bottom of the wall: plaster, then an old wooden baseboard. */
+function baseboard(x: number, y: number): string | null {
+  if (y === 9) return 'c';
+  if (y === 10) return '#';
+  if (y === 11) return 't';
+  if (y === 12 || y === 13) return noise(x, y, 6) < 0.1 ? 'r' : 'e';
+  if (y === 14) return 'w';
+  if (y === 15) return '#';
+  return null;
+}
+const wallBottom = g((x, y) => baseboard(x, y) ?? plaster(x, y + 32, 3));
+
+// ---- doorway in the back wall -----------------------------------------------------
+
+function doorFrame(x: number): string | null {
+  if (x === 0 || x === 15) return '#';
+  if (x === 1) return 't';
+  if (x === 2) return 'e';
+  if (x === 13) return 'w';
+  if (x === 14) return 'e';
+  return null;
+}
+
+const doorTop = g((x, y) => {
+  if (y <= 6) return trimAt(6 - y);
+  if (y === 7) return '#';
+  if (y === 8) return 't';
+  if (y === 9) return 'e';
+  if (y === 10) return '#';
+  return doorFrame(x) ?? (y < 13 ? '%' : 'Q');
+});
+const doorMid = g((x, y) => doorFrame(x) ?? (y < 8 ? 'Q' : 'W'));
+const doorBottom = g((x, y) => {
+  const f = doorFrame(x);
+  if (f) return f;
+  if (y < 10) return 'W';
+  if (y < 13) return 'E';
+  return y === 15 ? 'w' : 'e';
+});
+
+// ---- small high window of the semi-basement -------------------------------------
+
+/** Window glass: night or day. */
+function glass(x: number, y: number, night: boolean): string {
+  const diag = (x + y) % 9;
+  if (night) return diag === 0 && y % 3 === 0 ? 'o' : noise(x, y, 8) < 0.02 ? 'l' : y < 3 ? 'u' : 'i';
+  return diag === 0 || diag === 1 ? 'B' : y < 4 ? 'I' : 'p';
+}
+
+function windowTop(night: boolean): Grid {
+  return g((x, y) => {
+    const w = wallTopRow(x, y);
+    if (w) return w;
+    if (y === 11) return x === 0 || x === 15 ? plaster(x, y, 1) : '#';
+    if (x === 0 || x === 15) return plaster(x, y, 1);
+    if (x === 1 || x === 14) return '#';
+    if (x === 2) return 't';
+    if (x === 13) return 'w';
+    if (y === 12) return x === 7 || x === 8 ? 'e' : 'r';
+    if (x === 7 || x === 8) return x === 7 ? 't' : 'w';
+    return glass(x, y - 13, night);
+  });
+}
+
+function windowBottom(night: boolean): Grid {
+  return g((x, y) => {
+    if (y <= 5) {
+      if (x === 0 || x === 15) return plaster(x, y + 16, 2);
+      if (x === 1 || x === 14) return '#';
+      if (x === 2) return 't';
+      if (x === 13) return 'w';
+      if (x === 7) return 't';
+      if (x === 8) return 'w';
+      return glass(x, y + 3, night);
+    }
+    if (y === 6) return '#';
+    if (y === 7) return 'y';
+    if (y === 8) return 't';
+    if (y === 9) return 'e';
+    if (y === 10) return x === 0 || x === 15 ? 'x' : '#';
+    if (y === 11) return x > 1 && x < 14 ? 'c' : plaster(x, y + 16, 2);
+    return plaster(x, y + 16, 2);
+  });
+}
+
+/** Opening in the bottom trim: caps left and right, the floor runs out into a dark passage. */
+function bottomDoor(floor: Grid): Grid {
+  return g((x, y) => {
+    if (x <= 2 || x >= 13) {
+      if (y > 6) return '%';
+      if (x === 2 || x === 13) return '#';
+      return trimAt(y);
+    }
+    if (y > 9) return y > 12 ? '%' : 'Q';
+    if (y > 6) return 'W';
+    return floor.rows[y]?.[x] ?? 'd';
+  });
+}
+
+const cottoForDoor = cotto(1);
+const bottomDoorCotto = bottomDoor(cottoForDoor);
+const bottomDoorCementine = bottomDoor(cementine);
+const sideDoorLeft = sideDoor((x, y) => cottoForDoor.rows[y]?.[x] ?? 'd');
+const sideDoorRight: Grid = { rows: sideDoorLeft.rows.map((r) => [...r].reverse().join('')), map: RAMP };
+
+export const TILES = {
+  ...HOME_TILES,
+  sideDoorLeft,
+  sideDoorRight,
+  bottomDoorCotto,
+  bottomDoorCementine,
+  floorCotto0: cotto(1),
+  floorCotto1: cotto(2),
+  floorCotto2: cotto(5),
+  floorCementine: cementine,
+  floorBath: bathTiles,
+  trimLeft,
+  trimRight,
+  trimBottom,
+  trimBottomLeft,
+  trimBottomRight,
+  trimTopLeft,
+  trimTopRight,
+  void: voidTile,
+  wallTop,
+  wallMid,
+  wallBottom,
+  doorTop,
+  doorMid,
+  doorBottom,
+  windowTopNight: windowTop(true),
+  windowBottomNight: windowBottom(true),
+  windowTopDay: windowTop(false),
+  windowBottomDay: windowBottom(false),
+} satisfies Record<string, Grid>;
+
+export type TileKey = keyof typeof TILES;
