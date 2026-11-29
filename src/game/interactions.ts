@@ -3,7 +3,7 @@ import { cleanDirt, pendingDirt } from '../core/dirt';
 import { DIRT_SPOTS } from '../world/dirt';
 import { FLAVOR } from '../content/flavor';
 import { RECIPE_BOOK } from '../content/cookbook';
-import { applyCooking, cookLevelFor, unlockedRecipes, type Recipe } from '../core/cooking';
+import { applyCooking, cookLevelFor, unlockedRecipes } from '../core/cooking';
 import { sfx } from '../audio/sfx';
 import { emit } from './signals';
 import { EVENT_REWARD, eventDue, markEvent } from '../core/events';
@@ -14,6 +14,7 @@ import { choose, fade, pickNumber, think } from '../ui/overlays';
 import { cook } from './kitchen';
 import { addToPantry, missingFor, pantryView, schedaGroceries } from '../core/pantry';
 import { openPantry } from '../ui/pantryMenu';
+import { chooseRecipe } from '../ui/recipeMenu';
 import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames } from './delivery';
 import { tipOnce, TIPS } from './tips';
@@ -197,19 +198,15 @@ async function cookAtStove(): Promise<void> {
   const pantry = store.state.pantry;
   // what can be cooked now first; the others say what is missing
   const book = unlockedRecipes(RECIPE_BOOK, level).sort((a, b) => missingFor(a, pantry).length - missingFor(b, pantry).length);
-  const label = (r: Recipe) => {
-    const missing = missingFor(r, pantry);
-    if (missing.length) return `${r.title} (manca: ${ingredientNames(missing)})`;
-    const best = store.state.cookBook[r.id]?.best;
-    return best ? `${r.title} ${stars(best)}` : r.title;
-  };
-  const quick = chore && store.state.tutorialDone;
-  const options = [...book.map(label), ...(quick ? ['Cucino veloce (senza minigioco)'] : [])];
   const ask = chore === 'pranzo' ? 'Cosa mi preparo per domani?' : chore === 'cena' ? 'Cosa cucino stasera?' : 'Cosa cucino?';
-  const pick = await choose(hud, modals, ask, options);
+  const pick = await chooseRecipe(hud, modals, {
+    title: ask,
+    choices: book.map((r) => ({ recipe: r, missing: ingredientNames(missingFor(r, pantry)), best: store.state.cookBook[r.id]?.best ?? 0 })),
+    quick: Boolean(chore && store.state.tutorialDone),
+  });
   if (pick === null) return;
-  const recipe = book[pick];
-  if (!recipe) return quickCook(chore, t);
+  if (pick === 'quick') return quickCook(chore, t);
+  const recipe = pick;
   const missing = missingFor(recipe, pantry);
   if (missing.length) {
     await say([

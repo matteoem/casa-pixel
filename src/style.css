@@ -2166,3 +2166,94 @@ img.delivery-logo {
   filter: brightness(0);
   opacity: 0.3;
 }
+
+/* ---- the stove: recipe picker grid ------------------------------------------------------- */
+.panel.recipe-menu {
+  position: relative;
+  width: 88%;
+  max-width: 88%;
+  height: 90%;
+  max-height: 90%;
+  box-sizing: border-box;
+  gap: calc(var(--px) * 2);
+}
+
+.recipe-close {
+  top: calc(var(--px) * 2) !important;
+  right: calc(var(--px) * 2) !important;
+}
+
+.recipe-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(var(--px) * 2);
+  padding: calc(var(--px) * 1);
+  align-content: start;
+}
+
+.recipe-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 0.6);
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 1);
+  background: var(--paper);
+  border: calc(var(--px) * 0.7) solid var(--wood);
+  border-radius: calc(var(--px) * 2.5);
+  font-family: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.recipe-tile.selected,
+.recipe-tile:hover {
+  border-color: var(--wood-dark);
+  background: #fde9b8;
+  box-shadow: 0 0 0 calc(var(--px) * 0.8) var(--gold);
+}
+
+.recipe-tile.missing .recipe-tile-pic {
+  opacity: 0.55;
+}
+
+.recipe-tile-pic {
+  width: calc(var(--px) * 26);
+  height: calc(var(--px) * 26);
+  image-rendering: pixelated;
+}
+
+.recipe-tile-name {
+  font-size: calc(var(--px) * 4.6);
+  line-height: 1;
+  text-align: center;
+}
+
+.recipe-tile-stars {
+  font-size: calc(var(--px) * 4.2);
+  color: var(--gold);
+}
+
+.recipe-tile-status {
+  font-size: calc(var(--px) * 3.8);
+  line-height: 1;
+  text-align: center;
+  color: #3d7a52;
+}
+
+.recipe-tile-status.missing {
+  color: #b4473f;
+}
+
+.recipe-menu-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+
+.recipe-quick.selected {
+  outline: calc(var(--px) * 0.8) solid var(--gold);
+}
