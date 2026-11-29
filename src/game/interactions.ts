@@ -12,7 +12,8 @@ import { partOfDay } from '../core/time';
 import { services } from '../services';
 import { choose, fade, pickNumber, think } from '../ui/overlays';
 import { cook } from './kitchen';
-import { addToPantry, missingFor, schedaGroceries } from '../core/pantry';
+import { addToPantry, missingFor, pantryView, schedaGroceries } from '../core/pantry';
+import { openPantry } from '../ui/pantryMenu';
 import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames } from './delivery';
 import { tipOnce, TIPS } from './tips';
@@ -245,13 +246,15 @@ async function cookAtStove(): Promise<void> {
 
 /** The fridge in the corridor: what is in stock (base ingredients are always in the pantry). */
 async function openFridge(): Promise<void> {
-  const inside = Object.entries(store.state.pantry).flatMap(([i, n]) => Array.from({ length: n }, () => i));
+  const { hud, modals } = services();
   const delivery = isUnlocked(store.state, 'delivery');
-  await say([
-    ...variantLines('frigo', FLAVOR.frigo ?? ['Il frigo.']),
-    inside.length ? `Dentro: ${ingredientNames(inside)}.` : 'Vuoto. Solo pasta, olio e acqua in dispensa.',
-    ...(!inside.length && delivery ? [`Ci vorrebbe una spesa su ${DELIVERY_NAME}…`] : []),
-  ]);
+  // his line about the fridge (one of the variants) as a note on top of the inventory
+  const note = variantLines('frigo', FLAVOR.frigo ?? []).slice(1).join(' ');
+  await openPantry(hud, modals, {
+    view: pantryView(store.state.pantry, RECIPE_BOOK, cookLevelFor(store.state.cookXp)),
+    note,
+    hint: delivery ? `La spesa si ordina su ${DELIVERY_NAME}, dal telefono.` : 'Si cucina ai fornelli, in cucina.',
+  });
 }
 
 /** The old way: a fade and done (for tired evenings). Counts the chore, no cooking stars. */

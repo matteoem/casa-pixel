@@ -9,7 +9,7 @@ import { think } from '../ui/overlays';
 import { schedeToday } from '../core/state';
 import { RECIPE_BOOK } from '../content/cookbook';
 import { addToPantry, missingFor } from '../core/pantry';
-import { DELIVERY_NAME } from './delivery';
+import { DELIVERY_NAME, QUIZ_PER_ORDER } from './delivery';
 import { waitFor } from './signals';
 import { now, store } from './store';
 
@@ -121,7 +121,7 @@ export async function runTutorial(): Promise<void> {
   await waitFor('deliveryOpened');
   done();
   off();
-  done = goal('Ordina la spesa per una ricetta: paghi con 5 quiz');
+  done = goal(`Ordina la spesa per una ricetta: paghi con ${QUIZ_PER_ORDER} quiz`);
   await waitFor('delivered');
   done();
 

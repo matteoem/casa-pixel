@@ -1992,3 +1992,134 @@ body {
 .receipt-line {
   font-size: calc(var(--px) * 5);
 }
+
+/* ---- the fridge: ingredient inventory ---------------------------------------------------- */
+.panel.pantry {
+  width: 82%;
+  max-width: 82%;
+  height: 88%;
+  max-height: 88%;
+  box-sizing: border-box;
+  gap: calc(var(--px) * 2);
+}
+
+.pantry-note {
+  font-size: calc(var(--px) * 4.6);
+  color: var(--wood);
+  text-align: center;
+  font-style: italic;
+}
+
+.pantry-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+  padding-right: calc(var(--px) * 1);
+}
+
+.pantry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--px) * 26), 1fr));
+  gap: calc(var(--px) * 2);
+}
+
+.pantry-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 0.8);
+}
+
+.pantry-pic {
+  position: relative;
+  width: calc(var(--px) * 20);
+  height: calc(var(--px) * 20);
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+}
+
+.pantry-icon {
+  width: calc(var(--px) * 16);
+  height: calc(var(--px) * 16);
+  image-rendering: pixelated;
+}
+
+.pantry-badge {
+  position: absolute;
+  right: calc(var(--px) * -2);
+  bottom: calc(var(--px) * -2);
+  min-width: calc(var(--px) * 7);
+  padding: 0 calc(var(--px) * 1);
+  background: var(--wood);
+  color: var(--paper-light);
+  border: calc(var(--px) * 0.5) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 4.4);
+  text-align: center;
+}
+
+.pantry-name {
+  font-size: calc(var(--px) * 4);
+  text-align: center;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.pantry-tile.base .pantry-pic {
+  background: #f1e6cc;
+}
+
+.pantry-tile.missing .pantry-pic {
+  border-style: dashed;
+  background: transparent;
+}
+
+.pantry-tile.missing .pantry-icon {
+  opacity: 0.4;
+}
+
+.pantry-tile.missing .pantry-name {
+  color: #b4473f;
+}
+
+.pantry-tile.locked .pantry-icon {
+  filter: brightness(0);
+  opacity: 0.35;
+}
+
+.pantry-tile.locked .pantry-name {
+  color: var(--wood);
+}
+
+.pantry-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+
+.cook-label {
+  position: absolute;
+  translate: -50% 0;
+  text-align: center;
+  font-size: calc(var(--px) * 5.6);
+  line-height: 1;
+  color: var(--wood-dark);
+  text-shadow:
+    0 calc(var(--px) * 0.5) 0 var(--paper-light),
+    0 calc(var(--px) * -0.5) 0 var(--paper-light),
+    calc(var(--px) * 0.5) 0 0 var(--paper-light),
+    calc(var(--px) * -0.5) 0 0 var(--paper-light);
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.cook-label.gone {
+  opacity: 0;
+}

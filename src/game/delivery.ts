@@ -13,11 +13,13 @@ import { now, store } from './store';
 
 /**
  * Patentino Delivery: groceries delivered at home for whoever is tired after work. You don't
- * pay in euro, you pay with 5 quiz questions (3 on the chapters to review). The recipe kit
- * always arrives; each right answer adds an extra, 5 out of 5 a rare one.
+ * pay in euro, you pay with 10 quiz questions (6 on the chapters to review). The recipe kit
+ * always arrives; every 2 right answers add an extra, all right a rare one.
  */
 export const DELIVERY_NAME = 'Patentino Delivery';
-export const QUIZ_PER_ORDER = 5;
+export const QUIZ_PER_ORDER = 10;
+/** of which on the chapters she should review (if any) */
+const FROM_REVIEW = 6;
 
 export const ingredientNames = (ids: readonly string[]): string => {
   const counts = new Map<string, number>();
@@ -40,16 +42,16 @@ export async function payOrder(recipe: Recipe): Promise<Order | null> {
     return null;
   }
   const review = statsView(store.state, now(), bank.chapters).review.map((t) => t.chapter);
-  const questions = buildMixed(bank, review, Math.random, QUIZ_PER_ORDER);
+  const questions = buildMixed(bank, review, Math.random, QUIZ_PER_ORDER, FROM_REVIEW);
   let order: Order | null = null;
   const grade = await runQuiz(hud, modals, {
     mode: 'practice',
     title: `${DELIVERY_NAME} · pagamento`,
-    subtitle: `Ordine: ${recipe.title}. Paghi con ${QUIZ_PER_ORDER} quiz: la spesa arriva comunque, ogni risposta giusta aggiunge un ingrediente in più.`,
+    subtitle: `Ordine: ${recipe.title}. Paghi con ${QUIZ_PER_ORDER} quiz: la spesa arriva comunque, ogni 2 risposte giuste aggiungono un ingrediente in più.`,
     questions,
     onFinish: (g) => {
       const correct = questions.length - g.errors;
-      const basket = deliveryBasket(recipe, correct, RECIPE_BOOK, cookLevelFor(store.state.cookXp));
+      const basket = deliveryBasket(recipe, correct, questions.length, RECIPE_BOOK, cookLevelFor(store.state.cookXp));
       const r = applyDelivery(recordAnswers(store.state, g.byChapter, now()), basket, correct, now());
       store.set(r.state);
       order = { basket, correct, reward: r.reward };

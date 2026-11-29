@@ -33,17 +33,28 @@ export function consumeFor(recipe: Recipe, pantry: Pantry): Record<string, numbe
 export interface Basket {
   /** what the recipe needs: always delivered, even with 0 right answers */
   readonly kit: readonly string[];
-  /** one per right answer (+ a rare one for a perfect order) */
+  /** one every 2 right answers (+ a rare one when all are right) */
   readonly extras: readonly string[];
 }
 
 const uniq = (list: string[]) => [...new Set(list)];
 
-export function deliveryBasket(recipe: Recipe, correct: number, book: readonly Recipe[], level: number, rng: () => number = Math.random): Basket {
+/**
+ * The bag of an order paid with `total` quiz answers: the recipe kit always, one extra every 2
+ * right answers (from the unlocked recipes), and a rare one when all answers are right.
+ */
+export function deliveryBasket(
+  recipe: Recipe,
+  correct: number,
+  total: number,
+  book: readonly Recipe[],
+  level: number,
+  rng: () => number = Math.random,
+): Basket {
   const pool = uniq(book.filter((r) => r.unlock <= level).flatMap(fresh));
   const extras: string[] = [];
-  for (let i = 0; i < correct && pool.length; i++) extras.push(pool[Math.floor(rng() * pool.length)] as string);
-  if (correct >= 5) {
+  for (let i = 0; i < Math.floor(correct / 2) && pool.length; i++) extras.push(pool[Math.floor(rng() * pool.length)] as string);
+  if (total > 0 && correct >= total) {
     const rare = uniq(book.filter((r) => r.unlock > level).flatMap(fresh));
     const from = rare.length ? rare : pool;
     if (from.length) extras.push(from[Math.floor(rng() * from.length)] as string);
@@ -87,4 +98,29 @@ export function addToPantry(pantry: Pantry, items: readonly string[]): Record<st
   const out: Record<string, number> = { ...pantry };
   for (const i of items) out[i] = (out[i] ?? 0) + 1;
   return out;
+}
+
+export interface PantryView {
+  /** in the fridge, with how many */
+  readonly have: readonly { readonly id: string; readonly count: number }[];
+  /** needed by the unlocked recipes and not in the fridge */
+  readonly missing: readonly string[];
+  /** used only by recipes still locked: to discover */
+  readonly locked: readonly string[];
+  /** always in the cupboard */
+  readonly base: readonly string[];
+}
+
+export function pantryView(pantry: Pantry, book: readonly Recipe[], level: number): PantryView {
+  const has = (i: string) => (pantry[i] ?? 0) > 0;
+  const open = uniq(book.filter((r) => r.unlock <= level).flatMap(fresh));
+  const closed = uniq(book.filter((r) => r.unlock > level).flatMap(fresh)).filter((i) => !open.includes(i));
+  return {
+    have: Object.entries(pantry)
+      .filter(([, n]) => n > 0)
+      .map(([id, count]) => ({ id, count })),
+    missing: open.filter((i) => !has(i)),
+    locked: closed.filter((i) => !has(i)),
+    base: BASE_INGREDIENTS,
+  };
 }

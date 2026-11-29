@@ -71,8 +71,10 @@ const INGREDIENT_ART = {
     blob(p, 8, 4, 3.8, 3.4, ['S', 'D', 'G'], 6);
   }),
   potato: ingredient((p) => {
-    blob(p, 8, 9, 6.5, 5, ['e', 't', 'y'], 7);
-    p.px(5, 8, 'e').px(10, 11, 'e').px(11, 7, 'e');
+    // brown, lumpy, with the dark "eyes": not orange (that was too close to the noodles)
+    blob(p, 8, 9.5, 6.6, 4.8, ['w', 'e', 'r'], 7);
+    p.px(4, 9, 'q').px(5, 8, 'q').px(9, 7, 'q').px(11, 11, 'q').px(7, 12, 'q');
+    p.px(5, 7, 't').px(6, 7, 't');
   }),
   springOnion: ingredient((p) => {
     p.rect(2, 7, 9, 3, 'F').rect(2, 7, 9, 1, 'G').rect(2, 9, 9, 1, 'D').frame(1, 6, 10, 5, '#');
@@ -99,14 +101,50 @@ const INGREDIENT_ART = {
     p.stamp(3, 1, ['.########.', '#oppppppo#', '#pIIIIIIp#', '#pyyyyyyp#', '#pyttytyp#', '#pytyytyp#', '#pyyyyyyp#', '#pppppppp#', '#pbbbbbbp#', '#pb9999bp#', '#pbbbbbbp#', '#oooooooo#', '#iiiiiiii#', '.########.']);
   }),
   noodles: ingredient((p) => {
-    blob(p, 8, 9, 6.5, 5, ['j', 'k', 'l'], 13);
-    for (let y = 5; y < 14; y++) for (let x = 3; x < 14; x++) if ((x + y * 2) % 4 === 0 && noise(x, y, 2) < 0.7) p.px(x, y, 'j');
+    // a nest of wavy yellow strands, with dark gaps between them
+    for (let y = 3; y < 14; y++) {
+      for (let x = 2; x < 14; x++) {
+        const dx = (x + 0.5 - 8) / 6;
+        const dy = (y + 0.5 - 8.5) / 5.5;
+        const d = dx * dx + dy * dy;
+        if (d > 1.15) continue;
+        if (d > 0.85) p.px(x, y, '#');
+        else p.px(x, y, (y + Math.round(Math.sin(x * 1.3) * 1.2)) % 3 === 0 ? 'h' : y < 7 ? 'l' : 'k');
+      }
+    }
   }),
   rice: ingredient((p) => {
-    p.stamp(3, 2, ['.########.', '#cbbbbbbc#', '#bbxbbxbb#', '#bxbbxbbb#', '#bbbxbbxb#', '#xbbbbbxb#', '#bbxbbbbb#', '#oooooooo#', '#oIIIIIIo#', '#oooooooo#', '#bbbbbbbb#', '#xxxxxxxx#', '.########.']);
+    // a blue bowl with a white mound of rice
+    p.stamp(1, 3, [
+      '....######....',
+      '..##bbbbbb##..',
+      '.#bbcbbbbcbb#.',
+      '#bbbbbcbbbbbb#',
+      '##############',
+      '#ooIIIIIIIIoo#',
+      '#oppppppppppo#',
+      '.#oppppppppo#.',
+      '..#oooooooo#..',
+      '...########...',
+    ]);
   }),
   couscous: ingredient((p) => {
-    p.stamp(3, 2, ['.########.', '#yyyyyyyy#', '#ytyytyty#', '#yyyyyyyy#', '#9999999 #'.replace(' ', '9'), '#90000009#', '#99999999#', '#ytyyytyy#', '#yyytyyyy#', '#tyyyytyy#', '#yyyyyyyy#', '#tttttttt#', '.########.']);
+    // a burlap sack, open, full of yellow grains
+    p.stamp(2, 1, [
+      '...######...',
+      '..#kjkjkjk#.',
+      '.#jkljkljkj#',
+      '.##########.',
+      '#ttyttyttyt#',
+      '#tyttyttytt#',
+      '#yttyttyttt#',
+      '#ttyttyttyt#',
+      '#tyttyttytt#',
+      '#yttyttyttt#',
+      '#rtttttttrr#',
+      '.#rrrrrrrr#.',
+      '..########..',
+    ]);
   }),
   peanutButter: ingredient((p) => {
     p.stamp(3, 1, ['.########.', '#99999999#', '#88888888#', '##########', '#eettteee#', '#ebbbbbbe#', '#eb0b0bbe#', '#ebbbbbbe#', '#eettteee#', '#eeeeeeee#', '#weeeeeew#', '#wwwwwwww#', '.########.']);
@@ -121,18 +159,35 @@ const INGREDIENT_ART = {
     p.stamp(3, 1, ['..######..', '.#BBBBBB#.', '#IIIIIIII###', '#pIIIIIIp#.#', '#ppIIIIpp#.#', '#ppppppppp##', '#poppppop#..', '#ooooooooo#.', '#ooooooooo#.', '#oiiiiiiio#.', '.#########..']);
   }),
   broth: ingredient((p) => {
-    p.stamp(4, 0, ['..####..', '.#9999#.', '########', '#kkkkkk#', '#kllllk#', '#kbbbbk#', '#kb88bk#', '#kbbbbk#', '#kllllk#', '#kkkkkk#', '#jjjjjj#', '#jjjjjj#', '#hhhhhh#', '########']);
+    // the stock cube: a gold foil wrapper, seen in 3/4
+    p.stamp(2, 3, [
+      '...########.',
+      '..#llllllk##',
+      '.#llllllkk#h',
+      '############',
+      '#kkkkkkkkk#h',
+      '#kbbbbbbbk#h',
+      '#kb8bb8bbk#h',
+      '#kbbbbbbbk#h',
+      '#kkkkkkkkk#.',
+      '###########.',
+    ]);
   }),
   tuna: ingredient((p) => {
     p.stamp(2, 4, ['.##########.', '#VVVVVVVVVV#', '#BVCCCCCCVB#', '#CCCCCCCCCC#', '#oooooooooo#', '#oIpIpIpIIo#', '#oooooooooo#', '#XXXXXXXXXX#', '.##########.']);
   }),
   vegBurger: ingredient((p) => {
-    blob(p, 8, 9, 6.5, 4.5, ['w', 'e', 'r'], 14);
-    for (let i = 0; i < 6; i++) p.px(4 + i * 2, 8 + (i % 2), noise(i, 2, 3) < 0.5 ? 'D' : 'F');
+    // a patty on a green leaf, flecked with vegetables
+    blob(p, 8, 10.5, 7, 3.6, ['S', 'D', 'F'], 21);
+    blob(p, 8, 8.5, 5.8, 3.8, ['w', 'e', 'r'], 14);
+    for (const [x, y] of [[5, 8], [8, 7], [11, 9], [7, 10], [10, 7]] as const) p.px(x, y, (x + y) % 2 ? 'F' : '0');
   }),
   steak: ingredient((p) => {
-    blob(p, 8, 9, 6.8, 4.8, ['7', '8', '9'], 15);
-    p.rect(3, 7, 2, 4, 'L').px(3, 6, 'L').rect(9, 11, 3, 1, 'L');
+    // red meat with a white fat edge and the bone
+    blob(p, 8.5, 9, 6.5, 5, ['7', '8', '9'], 15);
+    for (let x = 4; x < 14; x++) p.px(x, 13 - Math.round(Math.abs(x - 9) * 0.25), 'L');
+    p.rect(6, 6, 2, 5, 'c').frame(5, 5, 4, 7, '#').px(6, 6, 'b');
+    p.px(11, 8, '0').px(12, 10, '0');
   }),
 } satisfies Record<string, Grid>;
 

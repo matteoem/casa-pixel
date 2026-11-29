@@ -342,8 +342,8 @@ export class Phone implements Modal {
     void tipOnce('delivery-app', [
       `Benvenuta su ${DELIVERY_NAME}!`,
       'L\'app nuova che porta la spesa a casa a chi torna distrutto dal lavoro.',
-      `Scegli cosa vuoi cucinare e paghi con ${QUIZ_PER_ORDER} quiz della patente: la spesa arriva comunque, e ogni risposta giusta aggiunge un ingrediente in più.`,
-      'Con 5 su 5, il rider ti lascia anche una sorpresa.',
+      `Scegli cosa vuoi cucinare e paghi con ${QUIZ_PER_ORDER} quiz della patente: la spesa arriva comunque, e ogni 2 risposte giuste aggiungono un ingrediente in più.`,
+      'Se le fai tutte giuste, il rider ti lascia anche una sorpresa.',
     ]);
   }
 

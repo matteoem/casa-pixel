@@ -200,6 +200,20 @@ export class KitchenScene extends Phaser.Scene {
     this.layer = [];
     for (const [ev, fn] of this.listeners) this.input.off(ev, fn);
     this.listeners = [];
+    for (const el of this.domLabels) el.remove();
+    this.domLabels = [];
+  }
+
+  /** Captions in HTML over the canvas (crisp, same font as the UI), removed with the step. */
+  private domLabels: HTMLElement[] = [];
+  private ingredientLabel(x: number, y: number, text: string, width: number): HTMLElement {
+    const el = h('div', 'cook-label', text);
+    el.style.left = `${(x / W) * 100}%`;
+    el.style.top = `${(y / H) * 100}%`;
+    el.style.width = `${(width / W) * 100}%`;
+    this.ui.root.append(el);
+    this.domLabels.push(el);
+    return el;
   }
 
   /** Pointer listeners of the current step (removed when the step ends). */
@@ -242,7 +256,9 @@ export class KitchenScene extends Phaser.Scene {
     const items = shelf.map((id, i) => {
       const img = this.keep(this.add.image(x0 + i * spacing, 72, `cook:ing:${id}`).setScale(1.75).setInteractive({ useHandCursor: true }));
       img.on('pointerdown', () => choose(i));
-      return { id, img, taken: false };
+      // the name under each ingredient: no guessing what a 16-pixel drawing is
+      const label = this.ingredientLabel(img.x, 88, INGREDIENTS[id]?.name ?? id, spacing - 1);
+      return { id, img, label, taken: false };
     });
     const place = () => {
       const it = items[sel];
@@ -269,6 +285,7 @@ export class KitchenScene extends Phaser.Scene {
         got++;
         sfx.blip();
         busy = true;
+        it.label.classList.add('gone');
         this.tweens.add({
           targets: it.img,
           x: bowl.x - 20 + got * 9,
