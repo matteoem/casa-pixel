@@ -11,3 +11,4 @@ reference/
 # Local secrets (save token, etc.)
 .env
 .env.*
+__pycache__/
