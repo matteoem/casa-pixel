@@ -204,7 +204,7 @@ async function announceRecipes(titles: readonly string[], ingredientIds: readonl
 async function phaseChanged(): Promise<void> {
   const c = store.state.calendar;
   services().toast(`Giorno ${c.day} · ${PHASE_LABEL[c.phase]}`);
-  await greet();
+  if (store.state.tutorialDone) await greet(); // during the tutorial its own lines guide her
 }
 
 /**

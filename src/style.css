@@ -1762,7 +1762,8 @@ body {
 #app.cooking .quests,
 #app.cooking .badge,
 #app.cooking .btn-phone,
-#app.cooking .toast {
+#app.cooking .toast,
+#app.cooking .tutorial-goal {
   display: none !important;
 }
 
