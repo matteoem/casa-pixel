@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+
+# Original photos and references: only the pixelated versions go into the repo.
+reference/
+
+# Local secrets (save token, etc.)
+.env
+.env.*
