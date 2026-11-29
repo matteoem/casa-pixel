@@ -10,6 +10,10 @@ import { buy, movePoster, POSTER_SLOTS, posterSlotOf } from '../core/shop';
 import { music } from '../audio/music';
 import { audioSettings, saveAudioSettings } from '../audio/settings';
 import { statsView } from '../core/stats';
+import { missingFor } from '../core/pantry';
+import { isUnlocked } from '../core/unlocks';
+import { DELIVERY_NAME, ingredientNames, payOrder, QUIZ_PER_ORDER } from '../game/delivery';
+import { tipOnce } from '../game/tips';
 import { cookLevelFor, cookXpForLevel } from '../core/cooking';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { runPracticeFlow } from '../game/quizFlows';
@@ -21,7 +25,7 @@ import { choose, think } from './overlays';
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'cartelli' | 'statistiche' | 'ricettario' | 'profilo' | 'impostazioni';
+type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'profilo' | 'impostazioni';
 
 const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'promemoria', label: 'Promemoria', icon: '📝', color: '#e3ae3d' },
@@ -31,9 +35,20 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'statistiche', label: 'Statistiche', icon: '📊', color: '#3f7f8c' },
   { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
+  { id: 'delivery', label: 'Patentino Delivery', icon: '🛵', color: '#d8924f' },
   { id: 'profilo', label: 'Profilo', icon: '⭐', color: '#b4473f' },
   { id: 'impostazioni', label: 'Impostazioni', icon: '⚙️', color: '#5a6988' },
 ];
+
+/** Apps that appear only once unlocked (the others are there from the start). */
+const GATED: Partial<Record<AppId, string>> = {
+  ricettario: 'ricettario',
+  delivery: 'delivery',
+  cartelli: 'allenamento',
+  statistiche: 'statistiche',
+  negozio: 'negozio',
+};
+const visibleApps = () => APPS.filter((a) => !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string));
 
 export class Phone implements Modal {
   private veil: HTMLElement | null = null;
@@ -91,15 +106,16 @@ export class Phone implements Modal {
     }
     if (this.view === 'home') {
       const cols = 2;
-      if (k === 'left') this.sel = (this.sel + APPS.length - 1) % APPS.length;
-      if (k === 'right') this.sel = (this.sel + 1) % APPS.length;
-      if (k === 'up') this.sel = (this.sel + APPS.length - cols) % APPS.length;
-      if (k === 'down') this.sel = (this.sel + cols) % APPS.length;
-      if (k === 'a') return this.go(APPS[this.sel]?.id ?? 'home');
+      const apps = visibleApps();
+      if (k === 'left') this.sel = (this.sel + apps.length - 1) % apps.length;
+      if (k === 'right') this.sel = (this.sel + 1) % apps.length;
+      if (k === 'up') this.sel = (this.sel + apps.length - cols) % apps.length;
+      if (k === 'down') this.sel = (this.sel + cols) % apps.length;
+      if (k === 'a') return this.go(apps[this.sel]?.id ?? 'home');
       return this.highlight();
     }
     if (this.view === 'negozio' && (k === 'left' || k === 'right') && this.shopTabKey(k)) return;
-    if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche') {
+    if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery') {
       const cols = this.view === 'galleria' ? 3 : 1;
       const n = this.items.length;
       if (n === 0) return;
@@ -118,7 +134,7 @@ export class Phone implements Modal {
   private go(view: AppId | 'home' | 'foto'): void {
     if (this.view === 'home') this.homeSel = this.sel;
     if (view === 'home') this.sel = this.homeSel;
-    else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche') this.sel = 0;
+    else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche' || view === 'delivery') this.sel = 0;
     this.view = view;
     this.items = [];
     this.screen.replaceChildren();
@@ -131,6 +147,7 @@ export class Phone implements Modal {
     else if (view === 'cartelli') void this.renderCartelli();
     else if (view === 'statistiche') void this.renderStatistiche();
     else if (view === 'ricettario') this.renderRicettario();
+    else if (view === 'delivery') this.renderDelivery();
     else if (view === 'impostazioni') this.renderImpostazioni();
     else this.renderFoto();
   }
@@ -272,6 +289,7 @@ export class Phone implements Modal {
       return h('div', 'recipe', undefined, [
         h('div', 'recipe-head', undefined, [h('span', 'recipe-title', r.title), h('span', 'recipe-stars', mine ? '★'.repeat(mine.best) + '☆'.repeat(3 - mine.best) : 'nuova!')]),
         h('div', 'recipe-sub', r.ingredients.map((i) => INGREDIENTS[i]?.name ?? i).join(' · ')),
+        h('div', `recipe-sub ${missingFor(r, s.pantry).length ? 'missing' : 'ready'}`, missingFor(r, s.pantry).length ? `In frigo manca: ${ingredientNames(missingFor(r, s.pantry))}` : 'In frigo c\'è tutto ✓'),
         h('div', 'recipe-sub', mine ? `Cucinata ${mine.times} ${mine.times === 1 ? 'volta' : 'volte'}` : 'Mai cucinata'),
       ]);
     });
@@ -282,6 +300,69 @@ export class Phone implements Modal {
         bar,
         h('div', 'app-sub', `${s.cookXp - from} / ${to - from} stelle per il prossimo livello. Si cucina ai fornelli.`),
         ...rows,
+      ]),
+    );
+  }
+
+  // ---- Patentino Delivery: groceries paid with quiz answers -------------------------------
+
+  private renderDelivery(): void {
+    emit('deliveryOpened');
+    const s = store.state;
+    const level = cookLevelFor(s.cookXp);
+    const book = RECIPE_BOOK.filter((r) => r.unlock <= level && missingFor(r, {}).length > 0);
+    // what she can't cook right now comes first: that's what she needs to order
+    book.sort((a, b) => Number(missingFor(b, s.pantry).length > 0) - Number(missingFor(a, s.pantry).length > 0));
+    this.items = book.map((r) => {
+      const missing = missingFor(r, s.pantry);
+      const b = h('button', 'choice order-item', undefined, [
+        h('span', 'order-title', r.title),
+        h('span', `order-status ${missing.length ? 'missing' : 'ready'}`, missing.length ? `manca: ${ingredientNames(missing)}` : 'in frigo c\'è tutto'),
+      ]);
+      b.onclick = () => void this.order(r.id);
+      return b;
+    });
+    this.screen.append(
+      h('div', 'app-header delivery-header', undefined, [
+        Object.assign(h('button', 'app-back', '‹'), { onclick: () => this.go('home') }),
+        h('span', '', DELIVERY_NAME),
+      ]),
+      h('div', 'delivery-hero', undefined, [
+        h('div', 'delivery-logo', '🛵'),
+        h('div', '', undefined, [
+          h('div', 'delivery-claim', 'La spesa a casa per chi torna stanco dal lavoro.'),
+          h('div', 'delivery-pay', `Qui non paghi in euro: paghi con ${QUIZ_PER_ORDER} quiz della patente.`),
+        ]),
+      ]),
+      h('div', 'app-sub', 'Cosa vuoi cucinare? Ordini la spesa per quella ricetta.'),
+      h('div', 'app-body chapter-list', undefined, this.items),
+    );
+    this.highlight();
+    // first time: the app introduces itself
+    void tipOnce('delivery-app', [
+      `Benvenuta su ${DELIVERY_NAME}!`,
+      'L\'app nuova che porta la spesa a casa a chi torna distrutto dal lavoro.',
+      `Scegli cosa vuoi cucinare e paghi con ${QUIZ_PER_ORDER} quiz della patente: la spesa arriva comunque, e ogni risposta giusta aggiunge un ingrediente in più.`,
+      'Con 5 su 5, il rider ti lascia anche una sorpresa.',
+    ]);
+  }
+
+  private async order(recipeId: string): Promise<void> {
+    const recipe = RECIPE_BOOK.find((r) => r.id === recipeId);
+    if (!recipe) return;
+    const done = await payOrder(recipe);
+    if (!this.isOpen) return;
+    if (!done) return this.go('delivery');
+    this.screen.replaceChildren(
+      this.header('Ordine consegnato'),
+      h('div', 'app-body receipt', undefined, [
+        h('div', 'receipt-title', `${recipe.title}`),
+        h('div', 'receipt-line', `Risposte giuste: ${done.correct} / ${QUIZ_PER_ORDER}`),
+        h('div', 'quest-title', 'Nelle buste'),
+        h('div', 'receipt-line', ingredientNames(done.basket.kit) || 'Avevi già tutto: solo extra!'),
+        ...(done.basket.extras.length ? [h('div', 'quest-title', 'Extra per le risposte giuste'), h('div', 'receipt-line', ingredientNames(done.basket.extras))] : []),
+        h('div', 'app-sub', done.reward ? `+${done.reward.xp} XP, +${done.reward.coins} monetine` : ''),
+        h('div', 'app-sub', 'È tutto nel frigo, in corridoio. Buona cena!'),
       ]),
     );
   }
@@ -506,7 +587,9 @@ export class Phone implements Modal {
     const time = now();
     const clock = h('div', 'phone-clock', `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`);
     const grid = h('div', 'app-grid');
-    APPS.forEach((app, i) => {
+    const apps = visibleApps();
+    if (this.sel >= apps.length) this.sel = 0;
+    apps.forEach((app, i) => {
       const badge = app.id === 'messaggi' && unread ? unread : app.id === 'promemoria' && todo ? todo : 0;
       const tile = h('button', 'app-tile', undefined, [
         h('span', 'app-icon', app.icon),

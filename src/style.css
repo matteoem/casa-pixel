@@ -1904,3 +1904,91 @@ body {
   font-size: calc(var(--px) * 4.2);
   color: var(--wood);
 }
+
+/* ---- phone: Patentino Delivery ----------------------------------------------------------- */
+.delivery-header {
+  background: #d8924f !important;
+  color: #fffaf0 !important;
+}
+
+.delivery-hero {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+  margin: calc(var(--px) * 2) calc(var(--px) * 3) 0;
+  padding: calc(var(--px) * 2) calc(var(--px) * 3);
+  background: #fff3df;
+  border: calc(var(--px) * 0.6) dashed #d8924f;
+  border-radius: calc(var(--px) * 2.5);
+}
+
+.delivery-logo {
+  flex: none;
+  width: calc(var(--px) * 14);
+  height: calc(var(--px) * 14);
+  display: grid;
+  place-items: center;
+  background: #d8924f;
+  border-radius: 50%;
+  font-size: calc(var(--px) * 8);
+}
+
+.delivery-claim {
+  font-size: calc(var(--px) * 5);
+  color: var(--wood-dark);
+}
+
+.delivery-pay {
+  font-size: calc(var(--px) * 4.4);
+  color: #b4473f;
+}
+
+.order-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--px) * 0.5);
+  font-family: inherit;
+  color: var(--ink);
+}
+
+.order-title {
+  font-size: calc(var(--px) * 5.4);
+}
+
+.order-status,
+.recipe-sub.missing,
+.recipe-sub.ready {
+  font-size: calc(var(--px) * 4.2);
+}
+
+.order-status.missing,
+.recipe-sub.missing {
+  color: #b4473f;
+}
+
+.order-status.ready,
+.recipe-sub.ready {
+  color: #3d7a52;
+}
+
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 1.5);
+  padding: calc(var(--px) * 3) calc(var(--px) * 4);
+  margin: calc(var(--px) * 2) calc(var(--px) * 3);
+  background: #fffdf6;
+  border: calc(var(--px) * 0.6) dashed var(--wood);
+  border-radius: calc(var(--px) * 1.5);
+}
+
+.receipt-title {
+  font-size: calc(var(--px) * 7);
+  color: var(--wood-dark);
+  text-align: center;
+}
+
+.receipt-line {
+  font-size: calc(var(--px) * 5);
+}

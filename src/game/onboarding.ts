@@ -7,6 +7,9 @@ import { runIntro, type IntroStep } from '../ui/intro';
 import { h } from '../ui/modal';
 import { think } from '../ui/overlays';
 import { schedeToday } from '../core/state';
+import { RECIPE_BOOK } from '../content/cookbook';
+import { addToPantry, missingFor } from '../core/pantry';
+import { DELIVERY_NAME } from './delivery';
 import { waitFor } from './signals';
 import { now, store } from './store';
 
@@ -91,15 +94,44 @@ export async function runTutorial(): Promise<void> {
 
   const s = store.state;
   const gift = tutorialGift(s.xp);
-  store.set({ ...s, xp: s.xp + gift.xp, coins: s.coins + gift.coins, tutorialDone: true });
+  store.set({ ...s, xp: s.xp + gift.xp, coins: s.coins + gift.coins });
   sfx.levelUp();
-  await say(L('fine', ['Bravissima!', 'E questo è il mio primo regalo: sali subito di livello.', 'Apri la Galleria sul telefono: c\'è una sorpresa.']));
-  // what else there is: each one explains itself the first time she uses it
+  await say(L('fine', ['Bravissima!', 'E questo è il mio primo regalo: sali subito di livello.', 'Nella Galleria, sul telefono, c\'è una sorpresa.']));
+
+  // cooking demo: the fridge has what one recipe needs
+  const demo = RECIPE_BOOK.find((r) => r.id === 'peanut-noodles');
+  if (demo && missingFor(demo, store.state.pantry).length) {
+    store.set({ ...store.state, pantry: addToPantry(store.state.pantry, missingFor(demo, store.state.pantry)) });
+  }
+  await say(L('cucina', ['E adesso si mangia!', 'Nel frigo c\'è quello che serve per i peanut butter noodles: vai ai fornelli, in cucina.']));
+  done = goal('Cucina qualcosa ai fornelli, in cucina');
+  await waitFor('cooked');
+  done();
+
+  // out of groceries: Patentino Delivery to the rescue
   await say(
-    L('novita', [
-      'Ultime due cose, poi ti lascio in pace.',
-      'Ai fornelli in cucina si cucina davvero: ricette, stelle e un Ricettario che si riempie piano piano.',
-      'E sulla poltrona, oltre a registrare le schede dell\'app, puoi farne una di allenamento con le domande vere del Ministero. Sul telefono trovi anche Allenamento e Statistiche.',
+    L('spesa', [
+      'Buonissimi… ma adesso il frigo piange.',
+      'Andrei a fare la spesa, ma sono distrutta.',
+      `Per fortuna c'è ${DELIVERY_NAME}: la spesa a casa, e si paga con i quiz della patente!`,
+    ]),
+  );
+  off = pulse('.btn-phone');
+  done = goal(`Apri ${DELIVERY_NAME} sul telefono`);
+  await waitFor('deliveryOpened');
+  done();
+  off();
+  done = goal('Ordina la spesa per una ricetta: paghi con 5 quiz');
+  await waitFor('delivered');
+  done();
+
+  store.set({ ...store.state, tutorialDone: true });
+  await say(
+    L('chiusura', [
+      'Fatto! La spesa è nel frigo, in corridoio.',
+      'Da adesso funziona così: quiz, spesa, si cucina.',
+      'E le schede vere sull\'app restano la cosa più importante: ogni scheda registrata sulla poltrona ti porta anche una spesa in regalo.',
+      'Il resto lo scopri piano piano. Buona serata, {nome}.',
     ]),
   );
 }

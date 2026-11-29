@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExam, buildPractice, EXAM, gradeAnswers } from './exam';
+import { buildExam, buildMixed, buildPractice, EXAM, gradeAnswers } from './exam';
 import type { Question, QuizBank } from './quizBank';
 
 /** Deterministic rng (mulberry32). */
@@ -78,5 +78,22 @@ describe('gradeAnswers', () => {
 
   it('more than 3 errors fails', () => {
     expect(gradeAnswers(questions, [false, true, false, true]).passed).toBe(false);
+  });
+});
+
+describe('buildMixed (paying a delivery)', () => {
+  it('3 questions from the chapters to review, 2 from anywhere, never the same quesito twice', () => {
+    for (let seed = 0; seed < 30; seed++) {
+      const q = buildMixed(fakeBank(), ['c3', 'c7'], seeded(seed));
+      expect(q).toHaveLength(5);
+      expect(q.filter((x) => x.chapter === 'c3' || x.chapter === 'c7').length).toBeGreaterThanOrEqual(3);
+      expect(new Set(q.map((x) => x.group)).size).toBe(5);
+    }
+  });
+
+  it('with nothing to review, 5 from anywhere', () => {
+    const q = buildMixed(fakeBank(), [], seeded(4));
+    expect(q).toHaveLength(5);
+    expect(new Set(q.map((x) => x.chapter)).size).toBeGreaterThan(1);
   });
 });

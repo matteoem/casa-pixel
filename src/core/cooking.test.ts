@@ -136,4 +136,13 @@ describe('applyCooking', () => {
     const first = applyCooking(newState(), { recipeId: recipe, stepStars: [3] }, 'cena', t).state;
     expect(applyCooking(first, { recipeId: recipe, stepStars: [3] }, 'cena', t).reward).toBeNull();
   });
+
+  it('cooking for real uses the fresh ingredients in the fridge', () => {
+    const t = dayWith('cena');
+    const book = RECIPE_BOOK.find((r) => r.id === 'peanut-noodles');
+    if (!book) throw new Error('missing recipe');
+    const s = { ...newState(), pantry: { noodles: 2, peanutButter: 1, soySauce: 1, springOnion: 1 } };
+    const r = applyCooking(s, { recipeId: book.id, stepStars: [3], uses: book }, null, t);
+    expect(r.state.pantry).toEqual({ noodles: 1 });
+  });
 });

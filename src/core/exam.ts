@@ -37,6 +37,33 @@ export function buildPractice(bank: QuizBank, chapter: string, rng: () => number
   return pick(bank, chapter, size, rng);
 }
 
+/**
+ * A short mixed session (paying a Patentino Delivery order): `fromReview` questions from the
+ * chapters she should review (if any), the rest from anywhere; never the same quesito twice.
+ */
+export function buildMixed(
+  bank: QuizBank,
+  reviewChapters: readonly string[],
+  rng: () => number = Math.random,
+  size = 5,
+  fromReview = 3,
+): Question[] {
+  const out: Question[] = [];
+  const groups = new Set<string>();
+  const take = (pool: readonly Question[], n: number) => {
+    for (const q of shuffle(pool, rng)) {
+      if (n <= 0) break;
+      if (groups.has(q.group)) continue;
+      groups.add(q.group);
+      out.push(q);
+      n--;
+    }
+  };
+  if (reviewChapters.length) take(bank.questions.filter((q) => reviewChapters.includes(q.chapter)), fromReview);
+  take(bank.questions, size - out.length);
+  return shuffle(out, rng);
+}
+
 export interface ChapterTally {
   readonly answered: number;
   readonly wrong: number;

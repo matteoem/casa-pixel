@@ -16,7 +16,7 @@ export function examReward(passed: boolean): { xp: number; coins: number } {
 }
 
 /** Adds the answers to today's tallies and forgets the days outside the window. */
-function record(state: GameState, byChapter: Grade['byChapter'], now: Date): GameState {
+export function recordAnswers(state: GameState, byChapter: Grade['byChapter'], now: Date): GameState {
   const day = dayKey(now);
   const today = dayNumber(day);
   const days: Record<string, Record<string, readonly [number, number]>> = {};
@@ -32,7 +32,7 @@ function record(state: GameState, byChapter: Grade['byChapter'], now: Date): Gam
 
 export function applyExam(state: GameState, grade: Grade, now: Date): { state: GameState; reward: { xp: number; coins: number } | null } {
   const day = dayKey(now);
-  let s = record(state, grade.byChapter, now);
+  let s = recordAnswers(state, grade.byChapter, now);
   s = { ...s, exams: [...s.exams, { day, errors: grade.errors, at: now.toISOString() }] };
   if (state.lastExamDay === day) return { state: s, reward: null };
   const reward = examReward(grade.passed);
@@ -42,7 +42,7 @@ export function applyExam(state: GameState, grade: Grade, now: Date): { state: G
 /** Practice on a chapter: the first game of the day is rewarded (like the old signs minigame). */
 export function applyPractice(state: GameState, grade: Grade, now: Date): { state: GameState; reward: { xp: number; coins: number } | null } {
   const total = Object.values(grade.byChapter).reduce((n, t) => n + t.answered, 0);
-  return applyMinigame(record(state, grade.byChapter, now), Math.max(0, total - grade.errors), now);
+  return applyMinigame(recordAnswers(state, grade.byChapter, now), Math.max(0, total - grade.errors), now);
 }
 
 export interface TopicStat extends ChapterTally {

@@ -94,6 +94,10 @@ const INGREDIENT_ART = {
     blob(p, 8, 9, 3.5, 3, ['F', 'G', 'G'], 12);
     p.px(8, 6, 'b').px(8, 7, 'G').px(5, 9, 'D').px(11, 10, 'D');
   }),
+  pasta: ingredient((p) => {
+    // a blue pasta box with a window showing the penne
+    p.stamp(3, 1, ['.########.', '#oppppppo#', '#pIIIIIIp#', '#pyyyyyyp#', '#pyttytyp#', '#pytyytyp#', '#pyyyyyyp#', '#pppppppp#', '#pbbbbbbp#', '#pb9999bp#', '#pbbbbbbp#', '#oooooooo#', '#iiiiiiii#', '.########.']);
+  }),
   noodles: ingredient((p) => {
     blob(p, 8, 9, 6.5, 5, ['j', 'k', 'l'], 13);
     for (let y = 5; y < 14; y++) for (let x = 3; x < 14; x++) if ((x + y * 2) % 4 === 0 && noise(x, y, 2) < 0.7) p.px(x, y, 'j');

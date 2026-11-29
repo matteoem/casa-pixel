@@ -12,6 +12,9 @@ import { partOfDay } from '../core/time';
 import { services } from '../services';
 import { choose, fade, pickNumber, think } from '../ui/overlays';
 import { cook } from './kitchen';
+import { addToPantry, missingFor, schedaGroceries } from '../core/pantry';
+import { isUnlocked } from '../core/unlocks';
+import { DELIVERY_NAME, ingredientNames } from './delivery';
 import { tipOnce, TIPS } from './tips';
 import { announceLevelUp, runExamFlow } from './quizFlows';
 import { now, store } from './store';
@@ -65,6 +68,7 @@ export async function interact(id: string): Promise<void> {
   }
   if (id.startsWith('dirt:')) return cleanSpot(id.slice(5));
   if (id === 'fornelli') return cookAtStove();
+  if (id === 'frigo') return openFridge();
   const chore = CHORE_OF[id];
   if (chore) return doChore(id, chore);
   if (id === 'scorrevole') sfx.screech();
@@ -95,8 +99,10 @@ async function registerScheda(): Promise<void> {
   const t = now();
   const already = schedeToday(store.state, t);
   await say(variantLines('poltrona', ['La poltrona più comoda del mondo.']));
-  const pick = await choose(hud, modals, 'Cosa faccio?', ['Registro la scheda fatta sull\'app', 'Faccio una scheda qui', 'Niente, mi riposo']);
-  if (pick === 1) return runExamFlow();
+  const canExam = isUnlocked(store.state, 'scheda-gioco');
+  const options = ['Registro la scheda fatta sull\'app', ...(canExam ? ['Faccio una scheda qui'] : []), 'Niente, mi riposo'];
+  const pick = await choose(hud, modals, 'Cosa faccio?', options);
+  if (pick !== null && options[pick] === 'Faccio una scheda qui') return runExamFlow();
   if (pick !== 0) return;
   if (already > 0) await say([`Oggi ne hai già registrate ${already}: un'altra ancora? Bravissima.`]);
   const errors = await pickNumber(hud, modals, {
@@ -120,6 +126,14 @@ async function registerScheda(): Promise<void> {
     services().toast(`Livello ${result.levelUp}!`);
     const hasPhoto = (content().gallery ?? []).some((p) => p.level === result.levelUp);
     await say(line('levelup', hasPhoto ? ['Livello {n}!', 'Sul telefono, nella Galleria, c\'è una foto nuova.'] : ['Livello {n}!'], { n: result.levelUp }));
+  }
+  if (isUnlocked(store.state, 'delivery')) {
+    const bag = schedaGroceries(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.pantry);
+    if (bag.length) {
+      store.set({ ...store.state, pantry: addToPantry(store.state.pantry, bag) });
+      sfx.door();
+      await say(['Ding dong!', `${DELIVERY_NAME} ti regala la spesa per la scheda fatta: ${ingredientNames(bag)}.`, 'È tutto nel frigo.']);
+    }
   }
   emit('scheda');
 }
@@ -174,28 +188,41 @@ async function cookAtStove(): Promise<void> {
     const pick = await choose(hud, modals, 'Cosa preparo?', ['La cena', 'Il pranzo per domani']);
     if (pick === null) return;
     chore = pick === 0 ? 'cena' : 'pranzo';
-  } else if (!chore) {
+  } else if (!chore && store.state.tutorialDone) {
     const pick = await choose(hud, modals, 'Oggi niente da cucinare per forza. Cucino qualcosa per sfizio?', ['Sì, dai', 'No']);
     if (pick !== 0) return;
   }
   const level = cookLevelFor(store.state.cookXp);
-  const book = unlockedRecipes(RECIPE_BOOK, level);
+  const pantry = store.state.pantry;
+  // what can be cooked now first; the others say what is missing
+  const book = unlockedRecipes(RECIPE_BOOK, level).sort((a, b) => missingFor(a, pantry).length - missingFor(b, pantry).length);
   const label = (r: Recipe) => {
+    const missing = missingFor(r, pantry);
+    if (missing.length) return `${r.title} (manca: ${ingredientNames(missing)})`;
     const best = store.state.cookBook[r.id]?.best;
     return best ? `${r.title} ${stars(best)}` : r.title;
   };
-  const options = [...book.map(label), ...(chore ? ['Cucino veloce (senza minigioco)'] : [])];
+  const quick = chore && store.state.tutorialDone;
+  const options = [...book.map(label), ...(quick ? ['Cucino veloce (senza minigioco)'] : [])];
   const ask = chore === 'pranzo' ? 'Cosa mi preparo per domani?' : chore === 'cena' ? 'Cosa cucino stasera?' : 'Cosa cucino?';
   const pick = await choose(hud, modals, ask, options);
   if (pick === null) return;
   const recipe = book[pick];
   if (!recipe) return quickCook(chore, t);
+  const missing = missingFor(recipe, pantry);
+  if (missing.length) {
+    await say([
+      `Per ${recipe.title} nel frigo manca: ${ingredientNames(missing)}.`,
+      isUnlocked(store.state, 'delivery') ? `Si ordina su ${DELIVERY_NAME}, dal telefono.` : 'Magari un\'altra volta.',
+    ]);
+    return;
+  }
 
   await tipOnce('cucina', TIPS.cucina);
   const played = await cook(recipe);
   if (!played) return;
   const xpBefore = store.state.xp;
-  const r = applyCooking(store.state, { recipeId: recipe.id, stepStars: played }, chore, now());
+  const r = applyCooking(store.state, { recipeId: recipe.id, stepStars: played, uses: recipe }, chore, now());
   store.set(r.state);
   const portrait = content().portraits?.['lei-contenta'];
   const verdict = r.dish === 3 ? 'Perfetto!' : r.dish === 2 ? 'Buono!' : 'Mangiabile. Dai, la prossima viene meglio.';
@@ -212,7 +239,19 @@ async function cookAtStove(): Promise<void> {
     await say([`Livello di cucina ${r.cookLevelUp}!`, ...(fresh.length ? [`Nuova ricetta nel ricettario: ${fresh.join(', ')}.`] : [])]);
   }
   await announceLevelUp(xpBefore);
+  emit('cooked');
   if (chore) await nudge(now());
+}
+
+/** The fridge in the corridor: what is in stock (base ingredients are always in the pantry). */
+async function openFridge(): Promise<void> {
+  const inside = Object.entries(store.state.pantry).flatMap(([i, n]) => Array.from({ length: n }, () => i));
+  const delivery = isUnlocked(store.state, 'delivery');
+  await say([
+    ...variantLines('frigo', FLAVOR.frigo ?? ['Il frigo.']),
+    inside.length ? `Dentro: ${ingredientNames(inside)}.` : 'Vuoto. Solo pasta, olio e acqua in dispensa.',
+    ...(!inside.length && delivery ? [`Ci vorrebbe una spesa su ${DELIVERY_NAME}…`] : []),
+  ]);
 }
 
 /** The old way: a fade and done (for tired evenings). Counts the chore, no cooking stars. */

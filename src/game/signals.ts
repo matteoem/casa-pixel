@@ -1,7 +1,7 @@
 /**
  * Tiny signal bus: the scene and the UI announce what she did; the tutorial waits for it.
  */
-export type Signal = 'moved' | 'interacted' | 'phoneOpened' | 'phoneClosed' | 'scheda';
+export type Signal = 'moved' | 'interacted' | 'phoneOpened' | 'phoneClosed' | 'scheda' | 'cooked' | 'deliveryOpened' | 'delivered';
 
 const listeners = new Map<Signal, Set<() => void>>();
 

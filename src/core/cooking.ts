@@ -1,4 +1,5 @@
 import { CHORE_REWARD } from './economy';
+import { consumeFor } from './pantry';
 import { applyChore, questStatus, type GameState } from './state';
 
 /**
@@ -96,7 +97,8 @@ export interface CookingResult {
 
 export function applyCooking(
   state: GameState,
-  played: { readonly recipeId: string; readonly stepStars: readonly number[] },
+  /** `uses`: the recipe cooked for real, whose fresh ingredients leave the fridge */
+  played: { readonly recipeId: string; readonly stepStars: readonly number[]; readonly uses?: Recipe },
   chore: 'cena' | 'pranzo' | null,
   now: Date,
 ): CookingResult {
@@ -105,6 +107,7 @@ export function applyCooking(
   const before = state.cookBook[played.recipeId];
   let s: GameState = {
     ...state,
+    pantry: played.uses ? consumeFor(played.uses, state.pantry) : state.pantry,
     cookXp: state.cookXp + earned,
     cookBook: { ...state.cookBook, [played.recipeId]: { best: Math.max(before?.best ?? 0, dish), times: (before?.times ?? 0) + 1 } },
   };

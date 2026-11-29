@@ -5,7 +5,8 @@ import { fetchSealed, savedPassphrase, unlock } from './content/bundle';
 import { startCloudSync } from './game/cloudSync';
 import { pendingQuestObjects } from './game/interactions';
 import { music } from './audio/music';
-import { unlockAudioOnGesture } from './audio/sfx';
+import { sfx, unlockAudioOnGesture } from './audio/sfx';
+import { checkUnlocks, UNLOCKS } from './core/unlocks';
 import { store } from './game/store';
 import { bindKeyboard, input } from './input/input';
 import { BootScene } from './scenes/BootScene';
@@ -62,6 +63,16 @@ void startCloudSync().then((restored) => {
   if (restored) services().toast('Progressi ripristinati dal backup');
 });
 unlockAudioOnGesture();
+// progressive unlocks: whatever opens up is announced once ("nuova app sul telefono")
+store.subscribe(() => queueMicrotask(announceUnlocks));
+function announceUnlocks(): void {
+  const r = checkUnlocks(store.state);
+  if (!r.newly.length) return;
+  store.set(r.state);
+  const labels = UNLOCKS.filter((u) => r.newly.includes(u.id)).map((u) => u.label);
+  sfx.sparkle();
+  services().toast(`Novità: ${labels.join(', ')}!`);
+}
 mountControls(app, input);
 bindKeyboard(input);
 

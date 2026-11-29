@@ -10,6 +10,7 @@ import type { Recipe } from '../core/cooking';
  */
 /** `packaged`: jars, bottles, cans… used in the steps but not drawn on the finished plate. */
 export const INGREDIENTS: Readonly<Record<string, { readonly name: string; readonly packaged?: true }>> = {
+  pasta: { name: 'Pasta', packaged: true },
   noodles: { name: 'Noodles' },
   peanutButter: { name: 'Burro di arachidi', packaged: true },
   soySauce: { name: 'Salsa di soia', packaged: true },
@@ -32,6 +33,20 @@ export const INGREDIENTS: Readonly<Record<string, { readonly name: string; reado
 };
 
 export const RECIPE_BOOK: readonly Recipe[] = [
+  {
+    // only base ingredients (pasta, oil, water): always possible, even with an empty fridge
+    id: 'pasta-bianco',
+    title: 'Pasta in bianco',
+    unlock: 1,
+    color: '#f1d58a',
+    ingredients: ['pasta', 'water', 'oil'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'pour', ingredient: 'water', target: 0.7 },
+      { kind: 'heat', seconds: 5 },
+      { kind: 'pour', ingredient: 'oil', target: 0.25 },
+    ],
+  },
   {
     id: 'peanut-noodles',
     title: 'Peanut butter noodles',

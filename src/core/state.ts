@@ -37,6 +37,13 @@ export interface GameState {
   readonly cookBook: Readonly<Record<string, { readonly best: number; readonly times: number }>>;
   /** first-time explanations already shown (cooking, in-game scheda, practice…) */
   readonly tipsSeen: readonly string[];
+  /** the fridge: fresh ingredients in stock (base ones are always there) */
+  readonly pantry: Readonly<Record<string, number>>;
+  /** Patentino Delivery: orders today (rewarded only the first few) and in total */
+  readonly deliveries: { readonly day: string; readonly count: number } | null;
+  readonly deliveriesTotal: number;
+  /** features unlocked so far (phone apps, the in-game scheda…): once in, they stay */
+  readonly unlocked: readonly string[];
 }
 
 /** Marks a first-time tip as shown; `first` says whether it is the first time. */
@@ -46,7 +53,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 1, xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [] };
+  return { version: 1, xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [] };
 }
 
 export const MAX_ERRORS = 30;
