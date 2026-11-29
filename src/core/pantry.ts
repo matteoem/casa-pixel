@@ -8,7 +8,7 @@ import { dayKey } from './time';
  * uses up; groceries are paid with quiz answers, not money. Base ingredients are always there,
  * so a simple dish is always possible and the dinner quest can never get stuck.
  */
-export const BASE_INGREDIENTS: readonly string[] = ['water', 'oil', 'pasta'];
+export const BASE_INGREDIENTS: readonly string[] = ['water', 'oil', 'pasta', 'salt', 'pepper'];
 
 export type Pantry = Readonly<Record<string, number>>;
 

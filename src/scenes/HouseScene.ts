@@ -12,7 +12,7 @@ import { DIRT_SPOTS } from '../world/dirt';
 import { greet, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
 import { setKitchenLauncher } from '../game/kitchen';
 import { introIfNeeded, runTutorial } from '../game/onboarding';
-import { emit } from '../game/signals';
+import { emit, on } from '../game/signals';
 import { music } from '../audio/music';
 import { now as clockNow, store } from '../game/store';
 import { input, type Dir } from '../input/input';
@@ -129,7 +129,12 @@ export class HouseScene extends Phaser.Scene {
       }
     });
     // "!" over her head when she faces something she can examine
-    this.hint = this.add.image(0, 0, this.hintTexture()).setOrigin(0.5, 1).setDepth(DEPTH_TINT + 10).setVisible(false);
+    // the generated '!' balloon when available, the drawn one otherwise
+    const bang = this.textures.exists('emotes:exclaim') ? 'emotes:exclaim' : this.hintTexture();
+    this.hint = this.add.image(0, 0, bang).setOrigin(0.5, 1).setDepth(DEPTH_TINT + 10).setVisible(false);
+    // little reactions over her head
+    on('cooked', () => this.showEmote('heart'));
+    on('scheda', () => this.showEmote('sparkles'));
     this.tweens.add({ targets: this.hint, y: '-=2', duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
@@ -159,6 +164,16 @@ export class HouseScene extends Phaser.Scene {
   }
 
   /** 9x11 speech bubble with an exclamation mark. */
+  /** A balloon (heart, sparkles…) that pops over her head and fades away. */
+  private showEmote(name: string): void {
+    const key = `emotes:${name}`;
+    if (!this.textures.exists(key) || !this.player) return;
+    const e = this.add.image(this.player.x, this.player.y - this.player.height - 1, key).setOrigin(0.5, 1).setDepth(DEPTH_TINT + 11);
+    e.setScale(0.4);
+    this.tweens.add({ targets: e, scale: 1, duration: 180, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: e, y: e.y - 6, alpha: 0, delay: 1300, duration: 400, onComplete: () => e.destroy() });
+  }
+
   private hintTexture(): string {
     const key = 'hint:bang';
     if (this.textures.exists(key)) return key;

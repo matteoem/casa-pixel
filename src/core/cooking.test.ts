@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hasSprite } from '../art/sprites';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import {
   applyCooking,
@@ -76,6 +77,16 @@ describe('recipe book data', () => {
       for (const s of r.steps) if (s.kind === 'cut' || s.kind === 'pour') expect(r.ingredients, `${r.id}: ${s.ingredient}`).toContain(s.ingredient);
       expect(r.unlock, r.id).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  it('every ingredient and every recipe has its sprite', () => {
+    for (const id of Object.keys(INGREDIENTS)) expect(hasSprite('ingredients', id), id).toBe(true);
+    for (const r of RECIPE_BOOK) expect(hasSprite('dishes', r.id), r.id).toBe(true);
+  });
+
+  it('the new dishes are in the book: pizza, carbonara, amatriciana, ramen, cakes', () => {
+    const ids = RECIPE_BOOK.map((r) => r.id);
+    for (const id of ['pizza', 'carbonara', 'amatriciana', 'ramen', 'riso-zucchine', 'polpette', 'torta-cioccolato', 'torta-fragole']) expect(ids, id).toContain(id);
   });
 
   it('there is always something to cook at the start, and more to unlock later', () => {

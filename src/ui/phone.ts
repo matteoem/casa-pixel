@@ -10,6 +10,7 @@ import { buy, movePoster, POSTER_SLOTS, posterSlotOf } from '../core/shop';
 import { music } from '../audio/music';
 import { audioSettings, saveAudioSettings } from '../audio/settings';
 import { statsView } from '../core/stats';
+import { spriteUrl } from '../art/sprites';
 import { missingFor } from '../core/pantry';
 import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames, payOrder, QUIZ_PER_ORDER } from '../game/delivery';
@@ -48,6 +49,17 @@ const GATED: Partial<Record<AppId, string>> = {
   statistiche: 'statistiche',
   negozio: 'negozio',
 };
+/** The pixel-art icon of an app (from the generated sheet), or its emoji if there is none. */
+/** The picture of a finished dish (generated sprite). */
+function dishPic(recipeId: string): HTMLElement {
+  return Object.assign(h('img', 'recipe-pic'), { src: spriteUrl('dishes', recipeId), alt: '' });
+}
+
+function appIcon(app: { id: AppId; icon: string }): HTMLElement {
+  const url = spriteUrl('ui', `app-${app.id}`);
+  if (!url) return h('span', 'app-icon', app.icon);
+  return h('span', 'app-icon sprite', undefined, [Object.assign(h('img', ''), { src: url, alt: '' })]);
+}
 const visibleApps = () => APPS.filter((a) => !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string));
 
 export class Phone implements Modal {
@@ -284,13 +296,19 @@ export class Phone implements Modal {
     const rows = RECIPE_BOOK.map((r) => {
       const mine = s.cookBook[r.id];
       if (r.unlock > level) {
-        return h('div', 'recipe locked', undefined, [h('div', 'recipe-title', '???'), h('div', 'recipe-sub', `Si sblocca al livello di cucina ${r.unlock}`)]);
+        return h('div', 'recipe locked', undefined, [
+          dishPic(r.id),
+          h('div', 'recipe-info', undefined, [h('div', 'recipe-title', '???'), h('div', 'recipe-sub', `Si sblocca al livello di cucina ${r.unlock}`)]),
+        ]);
       }
       return h('div', 'recipe', undefined, [
+        dishPic(r.id),
+        h('div', 'recipe-info', undefined, [
         h('div', 'recipe-head', undefined, [h('span', 'recipe-title', r.title), h('span', 'recipe-stars', mine ? '★'.repeat(mine.best) + '☆'.repeat(3 - mine.best) : 'nuova!')]),
         h('div', 'recipe-sub', r.ingredients.map((i) => INGREDIENTS[i]?.name ?? i).join(' · ')),
         h('div', `recipe-sub ${missingFor(r, s.pantry).length ? 'missing' : 'ready'}`, missingFor(r, s.pantry).length ? `In frigo manca: ${ingredientNames(missingFor(r, s.pantry))}` : 'In frigo c\'è tutto ✓'),
         h('div', 'recipe-sub', mine ? `Cucinata ${mine.times} ${mine.times === 1 ? 'volta' : 'volte'}` : 'Mai cucinata'),
+        ]),
       ]);
     });
     this.screen.append(
@@ -328,7 +346,7 @@ export class Phone implements Modal {
         h('span', '', DELIVERY_NAME),
       ]),
       h('div', 'delivery-hero', undefined, [
-        h('div', 'delivery-logo', '🛵'),
+        Object.assign(h('img', 'delivery-logo'), { src: spriteUrl('ui', 'rider'), alt: '' }),
         h('div', '', undefined, [
           h('div', 'delivery-claim', 'La spesa a casa per chi torna stanco dal lavoro.'),
           h('div', 'delivery-pay', `Qui non paghi in euro: paghi con ${QUIZ_PER_ORDER} quiz della patente.`),
@@ -592,7 +610,7 @@ export class Phone implements Modal {
     apps.forEach((app, i) => {
       const badge = app.id === 'messaggi' && unread ? unread : app.id === 'promemoria' && todo ? todo : 0;
       const tile = h('button', 'app-tile', undefined, [
-        h('span', 'app-icon', app.icon),
+        appIcon(app),
         h('span', 'app-label', app.label),
         ...(badge ? [h('span', 'app-badge', String(badge))] : []),
       ]);
