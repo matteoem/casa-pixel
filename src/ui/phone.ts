@@ -483,7 +483,7 @@ export class Phone implements Modal {
 
   private fillPosterShop(body: HTMLElement): void {
     const s = store.state;
-    const items = content().shop ?? [];
+    const items = (content().shop ?? []).filter((it) => !it.gift); // presents are not on sale
     if (items.length === 0) body.append(h('div', 'empty', 'Il negozio è chiuso.'));
     for (const it of items) {
       const owned = s.owned.includes(it.id);

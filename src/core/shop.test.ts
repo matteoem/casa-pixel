@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, movePoster, POSTER_SLOTS, posterSlotOf } from './shop';
+import { buy, movePoster, POSTER_SLOTS, posterSlotOf, receiveGifts } from './shop';
 import { newState, type GameState } from './state';
 import { isWalkable } from '../world/geometry';
 import { ROOMS } from '../world/rooms';
@@ -121,5 +121,25 @@ describe('moving posters', () => {
   it('only posters she owns can be moved', () => {
     const s = owning('gatto');
     expect(movePoster(s, 'non-mio', b)).toBe(s);
+  });
+});
+
+describe('gifted posters', () => {
+  it('arrive already owned and hung in the first free spot; only once', () => {
+    const s = { ...newState(), placed: { [POSTER_SLOTS[0]?.id ?? '']: 'altro' }, owned: ['altro'] };
+    const r = receiveGifts(s, [{ id: 'dono', gift: true }, { id: 'in-vendita' }]);
+    expect(r.newly).toEqual(['dono']);
+    expect(r.state.owned).toContain('dono');
+    expect(posterSlotOf(r.state, 'dono')).toBe(POSTER_SLOTS[1]?.id);
+    expect(posterSlotOf(r.state, 'in-vendita')).toBeNull();
+    const again = receiveGifts(r.state, [{ id: 'dono', gift: true }]);
+    expect(again.newly).toEqual([]);
+    expect(again.state).toBe(r.state);
+  });
+
+  it('a gift she took down stays down', () => {
+    const r = receiveGifts(newState(), [{ id: 'dono', gift: true }]);
+    const down = movePoster(r.state, 'dono', null);
+    expect(posterSlotOf(receiveGifts(down, [{ id: 'dono', gift: true }]).state, 'dono')).toBeNull();
   });
 });

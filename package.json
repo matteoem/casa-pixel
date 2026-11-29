@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seal": "node tools/seal.mjs"
+    "seal": "node tools/seal.mjs",
+    "nuovi": "python tools/nuovi.py && npm run seal"
   },
   "dependencies": {
     "@fontsource/jersey-15": "5.3.0",

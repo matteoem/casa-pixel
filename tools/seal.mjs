@@ -57,7 +57,7 @@ const bundle = {
   lines: src.lines,
   portraits: Object.fromEntries(Object.entries(src.portraits ?? {}).map(([k, p]) => [k, inline(p)])),
   gallery: (src.gallery ?? []).map((g) => ({ id: g.id, title: g.title, level: g.level, src: inline(g.src) })),
-  shop: (src.shop ?? []).map((s) => ({ id: s.id, title: s.title, price: s.price, src: inline(s.src), big: inline(s.big) })),
+  shop: (src.shop ?? []).map((s) => ({ id: s.id, title: s.title, price: s.price, ...(s.gift ? { gift: true } : {}), src: inline(s.src), big: inline(s.big) })),
   music: (src.music ?? []).map((m) => ({ id: m.id, title: m.title, price: m.price, file: `music/${m.id}.enc` })),
 };
 

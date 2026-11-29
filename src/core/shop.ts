@@ -74,3 +74,21 @@ export function movePoster(state: GameState, posterId: string, slotId: string | 
   }
   return { ...state, placed };
 }
+
+/**
+ * Posters he gives her (`gift`): they arrive already hers, hung in the first free spot, once.
+ * If she takes one down or moves it, it stays where she put it.
+ */
+export function receiveGifts(
+  state: GameState,
+  items: readonly { readonly id: string; readonly gift?: boolean }[],
+): { state: GameState; newly: string[] } {
+  const newly = items.filter((i) => i.gift && !state.owned.includes(i.id)).map((i) => i.id);
+  if (!newly.length) return { state, newly };
+  let s: GameState = state;
+  for (const id of newly) {
+    const free = POSTER_SLOTS.find((slot) => !s.placed[slot.id]);
+    s = { ...s, owned: [...s.owned, id], placed: free ? { ...s.placed, [free.id]: id } : s.placed };
+  }
+  return { state: s, newly };
+}

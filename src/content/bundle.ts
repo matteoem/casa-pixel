@@ -23,6 +23,8 @@ export interface ShopItem {
   readonly price: number;
   readonly src: string;
   readonly big: string;
+  /** a present from him: already hers and hung on the wall, never on sale */
+  readonly gift?: boolean;
 }
 
 export interface ContentBundle {

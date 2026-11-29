@@ -6,7 +6,7 @@ import { FLAVOR } from '../content/flavor';
 import { lightingAt, type Lighting } from '../core/lighting';
 import { sfx } from '../audio/sfx';
 import { content } from '../content/bundle';
-import { POSTER_SLOTS } from '../core/shop';
+import { POSTER_SLOTS, receiveGifts } from '../core/shop';
 import { pendingDirt } from '../core/dirt';
 import { DIRT_SPOTS } from '../world/dirt';
 import { greet, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
@@ -88,7 +88,15 @@ export class HouseScene extends Phaser.Scene {
     // once the personal content is unlocked (or skipped): posters, then the evening thought
     this.busy = true;
     void services()
-      .ready.then(() => this.loadPosterTextures())
+      .ready.then(() => {
+        // posters he added as presents: already hers, hung on the wall
+        const gifts = receiveGifts(store.state, content().shop ?? []);
+        if (gifts.newly.length) {
+          store.set(gifts.state);
+          services().toast(gifts.newly.length === 1 ? 'C’è un regalo appeso al muro!' : `Ci sono ${gifts.newly.length} regali appesi ai muri!`);
+        }
+      })
+      .then(() => this.loadPosterTextures())
       .then(() => introIfNeeded())
       .then(() => music.start(store.state.owned))
       .finally(() => {
