@@ -107,27 +107,31 @@ const fridge = sketch(16, 44, R, (p) => {
   p.rect(1, 41, 14, 2, 'x');
 });
 
+/** Sideboard in 3/4 view: a deep lit top (things rest ON it, with a contact shadow), two doors. */
 function credenza(top: (p: Pen) => void, seed: number): Grid {
   return sketch(16, 30, R, (p) => {
-    box(p, 0, 8, 16, 20, 4, WOOD);
-    grain(p, 1, 14, 14, 12, 'w', seed, 0.06);
-    p.rect(7, 14, 2, 12, 'q');
-    p.frame(2, 15, 4, 10, 'w').frame(10, 15, 4, 10, 'w');
-    p.px(6, 20, 'k').px(9, 20, 'k');
+    box(p, 0, 6, 16, 22, 7, WOOD);
+    grain(p, 1, 15, 14, 11, 'w', seed, 0.06);
+    p.rect(7, 15, 2, 11, 'q');
+    p.frame(2, 16, 4, 9, 'w').frame(10, 16, 4, 9, 'w');
+    p.px(6, 21, 'k').px(9, 21, 'k');
     legs(p, [1, 13], 28, 2);
     top(p);
   });
 }
 
 const credenzaTowels = credenza((p) => {
-  p.stamp(2, 2, ['##########', '#pppppppp#', '##########', '#99999999#', '##########', '#NNNNNNNN#', '##########'].map((r) => r.slice(0, 12)));
+  p.rect(2, 11, 12, 1, 'e'); // contact shadow on the top
+  p.stamp(2, 4, ['##########', '#pppppppp#', '##########', '#99999999#', '##########', '#NNNNNNNN#', '##########']);
 }, 71);
 const credenzaPot = credenza((p) => {
-  p.stamp(2, 1, ['..####..', '.#XXXX#.', '#XCCCCX#', '#XVVVVX#', '#XCCCCX#', '.######.']);
-  p.stamp(11, 3, ['.#.', '#k#', '#j#', '###']);
+  p.rect(2, 11, 8, 1, 'e').rect(11, 11, 3, 1, 'e');
+  p.stamp(2, 5, ['..####..', '.#XXXX#.', '#XCCCCX#', '#XVVVVX#', '#XCCCCX#', '.######.']);
+  p.stamp(11, 7, ['.#.', '#k#', '#j#', '###']);
 }, 73);
 const credenzaPlant = credenza((p) => {
-  p.stamp(4, 0, ['..#S#..', '.#DFD#.', '#SDGDS#', '.#mMm#.', '.#mmm#.', '..###..']);
+  p.rect(4, 11, 7, 1, 'e');
+  p.stamp(4, 5, ['..#S#..', '.#DFD#.', '#SDGDS#', '.#mMm#.', '.#mmm#.', '..###..']);
 }, 75);
 
 // ---- bathroom ---------------------------------------------------------------------------
