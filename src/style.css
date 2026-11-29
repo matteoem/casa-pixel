@@ -285,7 +285,8 @@ body {
 
 /* Only on touch devices: a tall desktop window (e.g. an editor side panel) must still show the game. */
 @media (orientation: portrait) and (pointer: coarse) {
-  #rotate-hint {
+  /* only once the secret phrase is entered or skipped: she types it holding the phone upright */
+  body.ready #rotate-hint {
     display: flex;
   }
 }

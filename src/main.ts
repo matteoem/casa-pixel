@@ -51,7 +51,8 @@ provideServices({
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1600);
   },
-  ready: initContent(),
+  // the "turn the phone" overlay waits for this: the phrase is typed holding the phone upright
+  ready: initContent().finally(() => document.body.classList.add('ready')),
 });
 
 mountBadge(hud, (l) => store.subscribe(l));

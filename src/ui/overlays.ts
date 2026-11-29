@@ -149,12 +149,15 @@ export function fade(hud: HTMLElement, caption: string, ms = 1100): Promise<void
 
 export function askPassphrase(root: HTMLElement, tryIt: (p: string) => Promise<boolean>): Promise<void> {
   return new Promise((resolve) => {
-    const input = Object.assign(h('input', 'pass-input'), { type: 'password', autocomplete: 'off', placeholder: 'parola segreta' });
+    // a long phrase is easier to type when she can see it; iOS must not "correct" the words
+    const input = Object.assign(h('input', 'pass-input'), { type: 'text', autocomplete: 'off', placeholder: 'frase segreta', spellcheck: false });
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('autocapitalize', 'none');
     const msg = h('div', 'pass-msg', '');
     const go = h('button', 'picker-ok', 'Entra');
     const skip = h('button', 'pass-skip', 'Entra senza');
     const box = h('div', 'panel pass', undefined, [
-      h('div', 'panel-title', 'Ciao! Qual è la parola segreta?'),
+      h('div', 'panel-title', 'Ciao! Qual è la frase segreta?'),
       input,
       msg,
       h('div', 'panel-buttons', undefined, [skip, go]),
