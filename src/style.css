@@ -2257,3 +2257,68 @@ img.delivery-logo {
 .recipe-quick.selected {
   outline: calc(var(--px) * 0.8) solid var(--gold);
 }
+
+.quests-next {
+  padding: 0 calc(var(--px) * 1.5) calc(var(--px) * 0.6);
+  color: #ffe9ad;
+  font-size: calc(var(--px) * 4.2);
+  white-space: nowrap;
+}
+
+.bubble.mine {
+  align-self: flex-end;
+  background: #d8efc6;
+  margin-left: auto;
+}
+
+.chat-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--px) * 1.5);
+}
+
+.chat-choice {
+  padding: calc(var(--px) * 1) calc(var(--px) * 3);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 3);
+  background: var(--paper-light);
+  font-family: inherit;
+  font-size: calc(var(--px) * 4.6);
+  color: var(--ink);
+}
+
+.chat-choice.vero {
+  background: #d8efc6;
+}
+
+.chat-choice.falso {
+  background: #f4c9c2;
+}
+
+.chat-quiz-text {
+  margin-top: calc(var(--px) * 1);
+  font-size: calc(var(--px) * 4.6);
+  font-style: italic;
+}
+
+.chat-quiz-img {
+  display: block;
+  width: calc(var(--px) * 40);
+  margin-top: calc(var(--px) * 1);
+  background: #fff;
+  border-radius: calc(var(--px) * 1.5);
+}
+
+.recipe-next {
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 3);
+  background: #fff3df;
+  border: calc(var(--px) * 0.6) dashed var(--wood);
+  border-radius: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 4.4);
+  color: var(--wood-dark);
+}
+
+.receipt-bonus {
+  color: #3d7a52;
+}

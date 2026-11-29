@@ -44,3 +44,23 @@ describe('daily messages', () => {
     expect(night.map((m) => m.slot)).toEqual(['pranzo', 'sera']);
   });
 });
+
+describe('messages with replies to choose', () => {
+  it('a message can carry options and his answers; plain strings still work', () => {
+    const pool = {
+      slots: {
+        sera: {
+          time: '21:00',
+          weekday: [{ text: 'Hai fatto la scheda?', options: ['Sì!', 'Non ancora'], replies: ['Brava!', 'Dai che ce la fai'] }],
+          weekend: ['Buonanotte'],
+        },
+      },
+    };
+    const [m] = messagesForDay(pool, new Date(2026, 11, 2, 22));
+    expect(m?.text).toBe('Hai fatto la scheda?');
+    expect(m?.choices).toEqual({ options: ['Sì!', 'Non ancora'], replies: ['Brava!', 'Dai che ce la fai'] });
+    const [w] = messagesForDay(pool, new Date(2026, 11, 5, 22));
+    expect(w?.text).toBe('Buonanotte');
+    expect(w?.choices).toBeUndefined();
+  });
+});

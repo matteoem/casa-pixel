@@ -1,3 +1,4 @@
+import { gameNowOf } from '../core/calendar';
 import { browserStore, loadState, saveState } from '../core/save';
 import type { GameState } from '../core/state';
 
@@ -46,4 +47,12 @@ export function now(): Date {
   const forced = new URLSearchParams(window.location.search).get('ora');
   if (forced !== null && /^\d{1,2}$/.test(forced)) d.setHours(Number(forced), 0, 0, 0);
   return d;
+}
+
+/**
+ * The current game day as a date (see core/calendar.ts): day-based logic (chores, dirt, events)
+ * and the light use this; the official scheda, limited rewards and messages use `now()`.
+ */
+export function gameNow(): Date {
+  return gameNowOf(store.state.calendar);
 }

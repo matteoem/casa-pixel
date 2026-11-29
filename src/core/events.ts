@@ -28,11 +28,11 @@ export function eventForDay(day: string, weekend: boolean): EventId | null {
   return pool[Math.floor(h / 100) % pool.length] ?? null;
 }
 
-/** The event to run now, if any. */
-export function eventDue(state: GameState, now: Date): EventId | null {
+/** The event to run now, if any: once per game day (`now`), after today's real scheda (`realNow`). */
+export function eventDue(state: GameState, now: Date, realNow: Date = now): EventId | null {
   const day = dayKey(now);
   if (state.lastEventDay === day) return null;
-  if (schedeToday(state, now) === 0) return null;
+  if (schedeToday(state, realNow) === 0) return null;
   return eventForDay(day, isWeekend(now));
 }
 

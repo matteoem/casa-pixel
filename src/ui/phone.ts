@@ -3,13 +3,19 @@ import { PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
 import { messagesForDay, type ChatMessage } from '../core/messages';
 import { questStatus, schedeToday, type GameState } from '../core/state';
 import { backupNow, cloudConfig, lastBackup, restoreFromCloud, setCloudToken } from '../game/cloudSync';
-import { now, store } from '../game/store';
+import { gameNow, now, store } from '../game/store';
 import { sfx } from '../audio/sfx';
 import { emit } from '../game/signals';
 import { buy, movePoster, POSTER_SLOTS, posterSlotOf } from '../core/shop';
 import { music } from '../audio/music';
 import { audioSettings, saveAudioSettings } from '../audio/settings';
 import { statsView } from '../core/stats';
+import { answerChatQuiz, chatQuizzesDue, pickChoice, pickQuestionIndex } from '../core/chat';
+import { callHim } from '../core/calendar';
+import { nextLockedRecipe } from '../core/pantry';
+import { unlockedRecipes } from '../core/cooking';
+import { imageSrc } from '../quiz/bank';
+import { dayKey } from '../core/time';
 import { spriteUrl } from '../art/sprites';
 import { missingFor } from '../core/pantry';
 import { isUnlocked } from '../core/unlocks';
@@ -26,11 +32,12 @@ import { choose, think } from './overlays';
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'profilo' | 'impostazioni';
+type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
 
 const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'promemoria', label: 'Promemoria', icon: '📝', color: '#e3ae3d' },
   { id: 'messaggi', label: 'Messaggi', icon: '💬', color: '#4f8a63' },
+  { id: 'chiama', label: 'Chiamata', icon: '📞', color: '#4f8a63' },
   { id: 'galleria', label: 'Galleria', icon: '🖼️', color: '#5b83bf' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
@@ -56,7 +63,7 @@ function dishPic(recipeId: string): HTMLElement {
 }
 
 function appIcon(app: { id: AppId; icon: string }): HTMLElement {
-  const url = spriteUrl('ui', `app-${app.id}`);
+  const url = spriteUrl('ui', app.id === 'chiama' ? 'heart' : `app-${app.id}`);
   if (!url) return h('span', 'app-icon', app.icon);
   return h('span', 'app-icon sprite', undefined, [Object.assign(h('img', ''), { src: url, alt: '' })]);
 }
@@ -160,6 +167,7 @@ export class Phone implements Modal {
     else if (view === 'statistiche') void this.renderStatistiche();
     else if (view === 'ricettario') this.renderRicettario();
     else if (view === 'delivery') this.renderDelivery();
+    else if (view === 'chiama') void this.renderChiama();
     else if (view === 'impostazioni') this.renderImpostazioni();
     else this.renderFoto();
   }
@@ -293,9 +301,10 @@ export class Phone implements Modal {
     const to = cookXpForLevel(level + 1);
     const bar = h('div', 'xp-bar', undefined, [h('div', 'xp-fill')]);
     (bar.firstChild as HTMLElement).style.width = `${Math.round(((s.cookXp - from) / (to - from)) * 100)}%`;
+    const next = nextLockedRecipe(RECIPE_BOOK, level, s.bonusRecipes);
     const rows = RECIPE_BOOK.map((r) => {
       const mine = s.cookBook[r.id];
-      if (r.unlock > level) {
+      if (r.unlock > level && !s.bonusRecipes.includes(r.id)) {
         return h('div', 'recipe locked', undefined, [
           dishPic(r.id),
           h('div', 'recipe-info', undefined, [h('div', 'recipe-title', '???'), h('div', 'recipe-sub', `Si sblocca al livello di cucina ${r.unlock}`)]),
@@ -317,6 +326,17 @@ export class Phone implements Modal {
         h('div', 'quest-title', `Livello di cucina ${level}`),
         bar,
         h('div', 'app-sub', `${s.cookXp - from} / ${to - from} stelle per il prossimo livello. Si cucina ai fornelli.`),
+        ...(next
+          ? [
+              h(
+                'div',
+                'recipe-next',
+                next.unlock === level + 1
+                  ? `Prossima ricetta: ${next.title}, ti mancano ${to - s.cookXp} stelle. Oppure fai 10/10 in una spesa e la sblocchi subito.`
+                  : `Prossima ricetta: ${next.title} (livello di cucina ${next.unlock}). Con un 10/10 in una spesa la sblocchi subito.`,
+              ),
+            ]
+          : []),
         ...rows,
       ]),
     );
@@ -328,7 +348,7 @@ export class Phone implements Modal {
     emit('deliveryOpened');
     const s = store.state;
     const level = cookLevelFor(s.cookXp);
-    const book = RECIPE_BOOK.filter((r) => r.unlock <= level && missingFor(r, {}).length > 0);
+    const book = unlockedRecipes(RECIPE_BOOK, level, s.bonusRecipes).filter((r) => missingFor(r, {}).length > 0);
     // what she can't cook right now comes first: that's what she needs to order
     book.sort((a, b) => Number(missingFor(b, s.pantry).length > 0) - Number(missingFor(a, s.pantry).length > 0));
     this.items = book.map((r) => {
@@ -361,7 +381,7 @@ export class Phone implements Modal {
       `Benvenuta su ${DELIVERY_NAME}!`,
       'L\'app nuova che porta la spesa a casa a chi torna distrutto dal lavoro.',
       `Scegli cosa vuoi cucinare e paghi con ${QUIZ_PER_ORDER} quiz della patente: la spesa arriva comunque, e ogni 2 risposte giuste aggiungono un ingrediente in più.`,
-      'Se le fai tutte giuste, il rider ti lascia anche una sorpresa.',
+      'Se le fai tutte giuste, sblocchi subito una ricetta nuova.',
     ]);
   }
 
@@ -380,6 +400,12 @@ export class Phone implements Modal {
         h('div', 'receipt-line', ingredientNames(done.basket.kit) || 'Avevi già tutto: solo extra!'),
         ...(done.basket.extras.length ? [h('div', 'quest-title', 'Extra per le risposte giuste'), h('div', 'receipt-line', ingredientNames(done.basket.extras))] : []),
         h('div', 'app-sub', done.reward ? `+${done.reward.xp} XP, +${done.reward.coins} monetine` : ''),
+        ...(done.basket.bonusRecipe
+          ? [
+              h('div', 'quest-title', 'Tutte giuste!'),
+              h('div', 'receipt-line receipt-bonus', `Ricetta sbloccata: ${RECIPE_BOOK.find((r) => r.id === done.basket.bonusRecipe)?.title ?? ''}. I suoi ingredienti ora si possono ordinare.`),
+            ]
+          : []),
         h('div', 'app-sub', 'È tutto nel frigo, in corridoio. Buona cena!'),
       ]),
     );
@@ -601,7 +627,7 @@ export class Phone implements Modal {
   private renderHome(): void {
     const s = store.state;
     const unread = this.todaysMessages().filter((m) => !s.readMessages.includes(m.id)).length;
-    const todo = questStatus(s, now()).filter((q) => !q.done).length;
+    const todo = questStatus(s, gameNow(), now()).filter((q) => !q.done).length;
     const time = now();
     const clock = h('div', 'phone-clock', `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`);
     const grid = h('div', 'app-grid');
@@ -624,7 +650,7 @@ export class Phone implements Modal {
   }
 
   private renderPromemoria(): void {
-    const status = questStatus(store.state, now());
+    const status = questStatus(store.state, gameNow(), now());
     const body = h(
       'div',
       'app-body',
@@ -644,17 +670,136 @@ export class Phone implements Modal {
     return pool ? messagesForDay(pool, now()) : [];
   }
 
-  private renderMessaggi(): void {
-    const msgs = this.todaysMessages();
+  /**
+   * The chat with him: today's messages (some with replies to choose), his reactions to what she
+   * did, and two quiz questions a day to answer right there. All on the real clock.
+   */
+  private async renderMessaggi(): Promise<void> {
     const name = line('chat.name', ['Amo ❤️'])[0] ?? 'Messaggi';
     const body = h('div', 'app-body chat');
-    if (msgs.length === 0) body.append(h('div', 'empty', 'Ancora nessun messaggio oggi.'));
-    for (const m of msgs) body.append(h('div', 'bubble', undefined, [h('div', '', m.text), h('div', 'bubble-time', m.time)]));
     this.screen.append(this.header(name), body);
-    requestAnimationFrame(() => (body.scrollTop = body.scrollHeight));
     const s = store.state;
-    const fresh = msgs.map((m) => m.id).filter((id) => !s.readMessages.includes(id));
-    if (fresh.length) store.set({ ...s, readMessages: [...s.readMessages, ...fresh] });
+    const t = now();
+    const today = this.todaysMessages();
+    type Entry = { time: string; nodes: HTMLElement[] };
+    const entries: Entry[] = [];
+    const his = (text: string, time: string, extra: HTMLElement[] = []) => h('div', 'bubble', undefined, [h('div', '', text), ...extra, h('div', 'bubble-time', time)]);
+    const hers = (text: string) => h('div', 'bubble mine', text);
+
+    for (const m of today) {
+      const nodes = [his(m.text, m.time)];
+      if (m.choices) {
+        const picked = s.chatChoices[m.id];
+        if (picked !== undefined) {
+          nodes.push(hers(m.choices.options[picked] ?? ''));
+          if (m.choices.replies[picked]) nodes.push(his(m.choices.replies[picked] ?? '', m.time));
+        } else {
+          nodes.push(
+            h(
+              'div',
+              'chat-choices',
+              undefined,
+              m.choices.options.map((o, i) => {
+                const b = h('button', 'chat-choice', o);
+                b.onclick = () => {
+                  store.set(pickChoice(store.state, m.id, i));
+                  sfx.confirm();
+                  this.go('messaggi');
+                };
+                return b;
+              }),
+            ),
+          );
+        }
+      }
+      entries.push({ time: m.time, nodes });
+    }
+    const todayKey = dayKey(t);
+    for (const e of s.chatLog.filter((x) => x.day === todayKey)) entries.push({ time: e.time, nodes: [his(e.text, e.time)] });
+
+    // quiz questions from him
+    const due = chatQuizzesDue(t);
+    if (due.length) {
+      const bank = await loadBank().catch(() => null);
+      if (this.view !== 'messaggi') return;
+      if (bank) {
+        for (const q of due) {
+          const question = bank.questions[pickQuestionIndex(q.id, bank.questions.length)];
+          if (!question) continue;
+          const img = question.image ? [Object.assign(h('img', 'chat-quiz-img'), { src: imageSrc(question.image), alt: '' })] : [];
+          const nodes = [his(line('chat.quiz', ['Domanda per te, amore: vero o falso?'])[0] ?? '', q.time, [h('div', 'chat-quiz-text', question.text), ...img])];
+          const answered = s.chatQuiz[q.id];
+          if (answered === undefined) {
+            const btn = (value: boolean) => {
+              const b = h('button', `chat-choice ${value ? 'vero' : 'falso'}`, value ? 'Vero' : 'Falso');
+              b.onclick = () => {
+                const r = answerChatQuiz(store.state, q.id, value === question.answer);
+                store.set(r.state);
+                if (value === question.answer) sfx.coin();
+                else sfx.cancel();
+                if (r.reward) this.toastReward(r.reward);
+                this.go('messaggi');
+              };
+              return b;
+            };
+            nodes.push(h('div', 'chat-choices', undefined, [btn(true), btn(false)]));
+          } else {
+            const given = answered ? question.answer : !question.answer;
+            nodes.push(hers(given ? 'Vero' : 'Falso'));
+            nodes.push(
+              his(
+                answered
+                  ? (line('chat.quiz.giusto', ['Esatto! Brava 👏'])[0] ?? '')
+                  : `${line('chat.quiz.sbagliato', ['Eh no…'])[0] ?? ''} Era ${question.answer ? 'vero' : 'falso'}.`,
+                q.time,
+              ),
+            );
+          }
+          entries.push({ time: q.time, nodes });
+        }
+      }
+    }
+
+    entries.sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0));
+    if (!entries.length) body.append(h('div', 'empty', 'Ancora nessun messaggio oggi.'));
+    for (const e of entries) body.append(...e.nodes);
+    requestAnimationFrame(() => (body.scrollTop = body.scrollHeight));
+    const fresh = today.map((m) => m.id).filter((id) => !store.state.readMessages.includes(id));
+    if (fresh.length) store.set({ ...store.state, readMessages: [...store.state.readMessages, ...fresh] });
+  }
+
+  private toastReward(r: { xp: number; coins: number }): void {
+    const t = document.querySelector('.toast');
+    if (t) {
+      t.textContent = `+${r.xp} XP, +${r.coins} monetine`;
+      t.classList.add('show');
+      window.setTimeout(() => t.classList.remove('show'), 1600);
+    }
+  }
+
+  /** A phone call to him, in the afternoon: his portrait, one of his lines, a little reward. */
+  private async renderChiama(): Promise<void> {
+    const name = line('chat.name', ['Amo ❤️'])[0] ?? 'Chiamata';
+    const s = store.state;
+    const portrait = content().portraits?.['lui-normale'];
+    this.screen.append(this.header('Chiamata'));
+    if (s.calendar.phase !== 'pomeriggio') {
+      this.screen.append(h('div', 'empty', `${name} adesso non risponde… si chiama di pomeriggio.`));
+      return;
+    }
+    if (s.calledDay === s.calendar.day) {
+      this.screen.append(h('div', 'empty', 'Vi siete già sentiti oggi ❤️'));
+      return;
+    }
+    sfx.open();
+    const lines = content().lines ?? {};
+    const keys = Object.keys(lines).filter((k) => k === 'chiamata' || k.startsWith('chiamata#'));
+    const key = keys[Math.floor(Math.random() * keys.length)] ?? 'chiamata';
+    await think(this.hud, this.modals, line(key, ['Pronto? Ehi, ciao!', 'Com\'è andata oggi?', 'Dai, ci sentiamo stasera ❤️']), portrait);
+    const r = callHim(store.state, gameNow());
+    store.set(r.state);
+    if (r.reward) this.toastReward(r.reward);
+    if (this.isOpen) this.go('home');
   }
 
   private renderGalleria(): void {
@@ -696,11 +841,41 @@ export class Phone implements Modal {
       ['Promosse (≤ 3 errori)', String(passed)],
       ['Monetine', String(s.coins)],
     ];
+    const stat = ([k, v]: [string, string]) => h('div', 'stat', undefined, [h('span', '', k), h('b', '', v)]);
+    // cooking
+    const cooked = Object.entries(s.cookBook);
+    const dishes = cooked.reduce((n, [, r]) => n + r.times, 0);
+    const perfect = cooked.filter(([, r]) => r.best === 3).length;
+    const favourite = [...cooked].sort((a, b) => b[1].times - a[1].times)[0];
+    const favTitle = favourite ? RECIPE_BOOK.find((r) => r.id === favourite[0])?.title : null;
+    const open = unlockedRecipes(RECIPE_BOOK, cookLevelFor(s.cookXp), s.bonusRecipes).length;
+    const cooking: [string, string][] = [
+      ['Livello di cucina', String(cookLevelFor(s.cookXp))],
+      ['Piatti cucinati', String(dishes)],
+      ['Stelle in cucina', String(s.cookXp)],
+      ['Ricette con 3 stelle', `${perfect} / ${cooked.length}`],
+      ['Ricetta preferita', favTitle ?? '–'],
+      ['Ricette sbloccate', `${open} / ${RECIPE_BOOK.length}`],
+    ];
+    // quiz
+    const answered = Object.values(s.quizDays).reduce((n, d) => n + Object.values(d).reduce((m, [a]) => m + a, 0), 0);
+    const wrong = Object.values(s.quizDays).reduce((n, d) => n + Object.values(d).reduce((m, [, w]) => m + w, 0), 0);
+    const quiz: [string, string][] = [
+      ['Quiz fatti (ultimi 30 giorni)', String(answered)],
+      ['Risposte giuste', answered ? `${Math.round(((answered - wrong) / answered) * 100)}%` : '–'],
+      ['Schede nel gioco', `${s.exams.length} (${s.exams.filter((e) => e.errors <= PASS_MAX_ERRORS).length} promosse)`],
+      ['Spese su Patentino Delivery', String(s.deliveriesTotal)],
+    ];
     const body = h('div', 'app-body', undefined, [
       h('div', 'profile-level', `Livello ${level}`),
       bar,
-      h('div', 'app-sub', `${into} / ${needed} XP per il prossimo livello`),
-      ...rows.map(([k, v]) => h('div', 'stat', undefined, [h('span', '', k), h('b', '', v)])),
+      h('div', 'app-sub', `${into} / ${needed} XP per il prossimo livello · Giorno ${s.calendar.day}`),
+      h('div', 'quest-title', 'Schede della patente (app)'),
+      ...rows.map(stat),
+      h('div', 'quest-title', 'Quiz nel gioco'),
+      ...quiz.map(stat),
+      h('div', 'quest-title', 'Cucina'),
+      ...cooking.map(stat),
     ]);
     this.screen.append(this.header('Profilo'), body);
   }

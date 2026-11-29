@@ -31,10 +31,12 @@ describe('in-game scheda', () => {
 });
 
 describe('practice', () => {
-  it('rewards the first game of the day like the old minigame, and feeds the stats', () => {
+  it('is rewarded (less and less during the day) and feeds the stats', () => {
     const r = applyPractice(newState(), grade(2, { a: { answered: 10, wrong: 2 } }), at(10));
     expect(r.reward).not.toBeNull();
-    expect(applyPractice(r.state, grade(0, {}), at(10)).reward).toBeNull();
+    let s = r.state;
+    for (let i = 0; i < 2; i++) s = applyPractice(s, grade(0, {}), at(10)).state;
+    expect(applyPractice(s, grade(0, {}), at(10)).reward).toBeNull();
     expect(statsView(r.state, at(10), chapters).topics[0]).toMatchObject({ chapter: 'a', answered: 10, wrong: 2 });
   });
 });

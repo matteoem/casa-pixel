@@ -1,6 +1,7 @@
 import { CHORE_REWARD } from './economy';
 import { consumeFor } from './pantry';
-import { applyChore, questStatus, type GameState } from './state';
+import { eatMeal, mealDue, type Meal } from './calendar';
+import type { GameState } from './state';
 
 /**
  * The cooking minigame: a recipe is a short sequence of symbolic steps (pick the ingredients,
@@ -83,8 +84,8 @@ export function cookLevelFor(xp: number): number {
   return level;
 }
 
-export function unlockedRecipes(book: readonly Recipe[], level: number): Recipe[] {
-  return book.filter((r) => r.unlock <= level);
+export function unlockedRecipes(book: readonly Recipe[], level: number, bonus: readonly string[] = []): Recipe[] {
+  return book.filter((r) => r.unlock <= level || bonus.includes(r.id));
 }
 
 export interface CookingResult {
@@ -99,8 +100,9 @@ export function applyCooking(
   state: GameState,
   /** `uses`: the recipe cooked for real, whose fresh ingredients leave the fridge */
   played: { readonly recipeId: string; readonly stepStars: readonly number[]; readonly uses?: Recipe },
-  chore: 'cena' | 'pranzo' | null,
-  now: Date,
+  /** the meal she is cooking: rewarded (and the day moves on) only if it is the phase's meal */
+  meal: Meal | null,
+  _now: Date,
 ): CookingResult {
   const dish = dishStars(played.stepStars);
   const earned = played.stepStars.reduce((a, b) => a + b, 0);
@@ -112,12 +114,10 @@ export function applyCooking(
     cookBook: { ...state.cookBook, [played.recipeId]: { best: Math.max(before?.best ?? 0, dish), times: (before?.times ?? 0) + 1 } },
   };
   let reward: CookingResult['reward'] = null;
-  const pending = chore && questStatus(s, now).some((q) => q.id === chore && !q.done);
-  if (chore && pending) {
-    const r = applyChore(s, chore, now);
+  if (meal && mealDue(s.calendar) === meal) {
     const bonus = cookBonus(dish);
-    s = { ...r.state, coins: r.state.coins + bonus };
     reward = { xp: CHORE_REWARD.xp, coins: CHORE_REWARD.coins + bonus };
+    s = eatMeal({ ...s, xp: s.xp + reward.xp, coins: s.coins + reward.coins }, meal);
   }
   const oldLevel = cookLevelFor(state.cookXp);
   const newLevel = cookLevelFor(s.cookXp);

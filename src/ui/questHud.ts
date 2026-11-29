@@ -1,4 +1,5 @@
-import { questStatus, type GameState } from '../core/state';
+import { gameNowOf, mealDue, PHASE_LABEL, quizToday } from '../core/calendar';
+import { QUIZ_GOAL, questStatus, type GameState } from '../core/state';
 import { now } from '../game/store';
 import { h } from './modal';
 
@@ -8,9 +9,9 @@ import { h } from './modal';
  */
 const SHORT: Record<string, string> = {
   scheda: 'Scheda della patente',
-  cena: 'Cucinare la cena',
-  pranzo: 'Pranzo per domani',
+  quiz: 'Fare 10 quiz',
   doccia: 'Doccia',
+  chiama: 'Telefonata',
   letto: 'Rifare il letto',
   pulire: 'Pulire casa',
 };
@@ -35,14 +36,19 @@ export function mountQuestHud(
   let last: GameState | null = null;
   const render = (s: GameState) => {
     last = s;
-    const status = questStatus(s, now());
+    const status = questStatus(s, gameNowOf(s.calendar), now());
     const todo = status.filter((q) => !q.done).length;
-    title.textContent = folded ? `▸ Oggi: ${todo === 0 ? 'tutto fatto ✓' : `${todo} da fare`}` : `▾ Oggi${todo === 0 ? ' · tutto fatto ✓' : ''}`;
+    const day = `Giorno ${s.calendar.day} · ${PHASE_LABEL[s.calendar.phase]}`;
+    title.textContent = folded ? `▸ ${day}: ${todo === 0 ? 'tutto fatto ✓' : `${todo} da fare`}` : `▾ ${day}${todo === 0 ? ' · tutto fatto ✓' : ''}`;
+    // what moves the day on: the meal of the phase, or the bed in the evening
+    const meal = mealDue(s.calendar);
+    const next = h('div', 'quests-next', meal === 'pranzo' ? '🍝 Pranzo ai fornelli' : meal === 'cena' ? '🍲 Cena ai fornelli' : '🛏 A letto, per il giorno dopo');
     list.replaceChildren(
+      next,
       ...status.map((q) => {
         const row = h('button', `quests-row ${q.done ? 'done' : ''} ${q.id === 'scheda' ? 'main' : ''}`, undefined, [
           h('span', 'quests-check', q.done ? '✓' : ''),
-          h('span', '', SHORT[q.id] ?? q.title),
+          h('span', '', q.id === 'quiz' && !q.done ? `Fare 10 quiz (${Math.min(quizToday(s), QUIZ_GOAL)}/${QUIZ_GOAL})` : (SHORT[q.id] ?? q.title)),
         ]);
         row.onclick = openReminders;
         return row;

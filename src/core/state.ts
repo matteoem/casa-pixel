@@ -1,4 +1,6 @@
 import { CHORE_REWARD, levelForXp, schedaReward, type SchedaReward } from './economy';
+import { newCalendar, quizToday, type Calendar } from './calendar';
+import type { ChatLogEntry } from './chat';
 import { dayKey, dayNumber, isWeekend } from './time';
 
 /** Everything that is saved. Pure data: every change returns a new object. */
@@ -44,6 +46,20 @@ export interface GameState {
   readonly deliveriesTotal: number;
   /** features unlocked so far (phone apps, the in-game scheda…): once in, they stay */
   readonly unlocked: readonly string[];
+  /** the game's own clock: day number and phase (see calendar.ts) */
+  readonly calendar: Calendar;
+  /** quiz answers given on the current game day (the "10 quiz" quest) */
+  readonly quizCount: { readonly day: number; readonly count: number };
+  /** game day of the last phone call to him */
+  readonly calledDay: number | null;
+  /** practice sessions today (real day): the reward shrinks after the first */
+  readonly practiceToday: { readonly day: string; readonly count: number } | null;
+  /** recipes unlocked early (a perfect delivery), on top of the cooking level */
+  readonly bonusRecipes: readonly string[];
+  /** chat beyond his daily messages: reactions, quiz answers, chosen replies (chat.ts) */
+  readonly chatLog: readonly ChatLogEntry[];
+  readonly chatQuiz: Readonly<Record<string, boolean>>;
+  readonly chatChoices: Readonly<Record<string, number>>;
 }
 
 /** Marks a first-time tip as shown; `first` says whether it is the first time. */
@@ -53,7 +69,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 1, xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [] };
+  return { version: 1, xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], chatLog: [], chatQuiz: {}, chatChoices: {} };
 }
 
 export const MAX_ERRORS = 30;
@@ -90,15 +106,19 @@ export interface Quest {
   readonly where: string;
 }
 
-export const SCHEDA_QUEST: Quest = { id: 'scheda', title: 'Fare una scheda della patente', where: 'poltrona, in salone' };
+export const SCHEDA_QUEST: Quest = { id: 'scheda', title: 'Fare una scheda della patente', where: 'sull\'app, poi la registri in poltrona' };
+export const QUIZ_QUEST: Quest = { id: 'quiz', title: 'Fare 10 quiz', where: 'spesa, allenamento o scheda nel gioco' };
+export const QUIZ_GOAL = 10;
 
-/** Everyday chores; done in the game by the character (like The Sims), not in real life. */
+/**
+ * Everyday chores, done in the game by the character (like The Sims). Lunch and dinner are not
+ * here: they are the meals that move the day on (calendar.ts).
+ */
 export const CHORES: readonly Quest[] = [
-  { id: 'cena', title: 'Cucinare la cena', where: 'fornelli, in cucina' },
-  { id: 'pranzo', title: 'Prepararsi il pranzo per domani', where: 'fornelli, in cucina' },
   { id: 'doccia', title: 'Farsi la doccia', where: 'bagno' },
   { id: 'letto', title: 'Rifare il letto', where: 'camera' },
   { id: 'pulire', title: 'Pulire casa', where: 'macchie e sacchetti in giro per casa' },
+  { id: 'chiama', title: 'Fare una telefonata', where: 'telefono, il pomeriggio' },
 ];
 
 function hash(n: number): number {
@@ -108,7 +128,7 @@ function hash(n: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** The scheda plus 2 chores on weekdays, 3 at the weekend; fixed for the whole day. */
+/** The scheda, 10 quiz, and 2 chores on weekdays (3 at the weekend); fixed for the whole day. */
 export function questsForDay(day: string, weekend = false): Quest[] {
   const n = dayNumber(day);
   const pool = [...CHORES];
@@ -119,7 +139,7 @@ export function questsForDay(day: string, weekend = false): Quest[] {
     const [q] = pool.splice(k, 1);
     if (q) picked.push(q);
   }
-  return [SCHEDA_QUEST, ...picked];
+  return [SCHEDA_QUEST, QUIZ_QUEST, ...picked];
 }
 
 export function todaysQuests(now: Date): Quest[] {
@@ -146,12 +166,17 @@ export function applyChore(state: GameState, choreId: string, now: Date): ChoreR
   };
 }
 
-export function questStatus(state: GameState, now: Date): (Quest & { done: boolean })[] {
-  const day = dayKey(now);
-  const chores = state.chores[day] ?? [];
+/**
+ * Today's quests and whether they are done. `now` is the game day (chores); the official scheda
+ * follows the real date (`realNow`).
+ */
+export function questStatus(state: GameState, now: Date, realNow: Date = now): (Quest & { done: boolean })[] {
+  const chores = state.chores[dayKey(now)] ?? [];
+  const realDay = dayKey(realNow);
   return todaysQuests(now).map((q) => ({
     ...q,
-    done: q.id === 'scheda' ? state.schede.some((s) => s.day === day) : chores.includes(q.id),
+    done:
+      q.id === 'scheda' ? state.schede.some((s) => s.day === realDay) : q.id === 'quiz' ? quizToday(state) >= QUIZ_GOAL : chores.includes(q.id),
   }));
 }
 

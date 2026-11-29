@@ -14,7 +14,7 @@ import { setKitchenLauncher } from '../game/kitchen';
 import { introIfNeeded, runTutorial } from '../game/onboarding';
 import { emit, on } from '../game/signals';
 import { music } from '../audio/music';
-import { now as clockNow, store } from '../game/store';
+import { gameNow, store } from '../game/store';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
 import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } from '../world/geometry';
@@ -64,7 +64,7 @@ export class HouseScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.lighting = lightingAt(clockNow());
+    this.lighting = lightingAt(gameNow());
     const start = startPosition(window.location.search);
     const def = ROOMS[start.room];
     if (!def) throw new Error(`start room ${start.room} missing`);
@@ -148,7 +148,8 @@ export class HouseScene extends Phaser.Scene {
 
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
-    return JSON.stringify(store.state.placed) + [...pendingQuestObjects()].join(',');
+    const c = store.state.calendar;
+    return `${c.day}:${c.phase}|` + JSON.stringify(store.state.placed) + [...pendingQuestObjects()].join(',');
   }
 
   private updateHint(): void {
@@ -261,7 +262,7 @@ export class HouseScene extends Phaser.Scene {
       interact: `poster:${placed[s.id]}`,
     }));
     // cleaning day: stains (walk over them) and rubbish bags (solid, in spots that block no path)
-    for (const d of pendingDirt(store.state, clockNow(), DIRT_SPOTS).filter((x) => x.room === def.id)) {
+    for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS).filter((x) => x.room === def.id)) {
       extra.push({ sprite: d.kind === 'bag' ? 'trashBag' : 'dirtStain', x: d.x, y: d.y, solid: d.kind === 'bag', shadow: d.kind === 'bag', interact: `dirt:${d.id}` });
     }
     return extra.length ? { ...def, placements: [...def.placements, ...extra] } : def;
@@ -273,6 +274,7 @@ export class HouseScene extends Phaser.Scene {
     const old = this.room;
     const base = ROOMS[old.def.id];
     if (!base) return;
+    this.lighting = lightingAt(gameNow()); // the phase may have changed (lunch, dinner, a new day)
     this.room = this.buildRoom(base, old.regionX, old.regionY);
     for (const o of old.objects) o.destroy();
   }
@@ -381,7 +383,7 @@ export class HouseScene extends Phaser.Scene {
   private goThrough(door: Door): void {
     const target = ROOMS[door.to];
     if (!target) return;
-    this.lighting = lightingAt(clockNow());
+    this.lighting = lightingAt(gameNow());
     const dir = exitDirection(this.room.def, door);
     const cam = this.cameras.main;
     const { dx, dy } = DELTA[dir];

@@ -2,13 +2,13 @@ import { content, line } from '../content/bundle';
 import { cleanDirt, pendingDirt } from '../core/dirt';
 import { DIRT_SPOTS } from '../world/dirt';
 import { FLAVOR } from '../content/flavor';
-import { RECIPE_BOOK } from '../content/cookbook';
+import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { applyCooking, cookLevelFor, unlockedRecipes } from '../core/cooking';
+import { mealDue, PHASE_LABEL, quickMeal, sleep, type Meal } from '../core/calendar';
 import { sfx } from '../audio/sfx';
 import { emit } from './signals';
 import { EVENT_REWARD, eventDue, markEvent } from '../core/events';
 import { applyChore, applyScheda, MAX_ERRORS, questStatus, schedeToday, todaysQuests } from '../core/state';
-import { partOfDay } from '../core/time';
 import { services } from '../services';
 import { choose, fade, pickNumber, think } from '../ui/overlays';
 import { cook } from './kitchen';
@@ -19,12 +19,16 @@ import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames } from './delivery';
 import { tipOnce, TIPS } from './tips';
 import { announceLevelUp, runExamFlow } from './quizFlows';
-import { now, store } from './store';
+import { gameNow, now, store } from './store';
+import { chatAbout } from './chat';
 
 /**
  * What happens when she presses A on something. Gameplay objects (armchair, stove, fridge,
- * shower, bed, storage nook) run little flows; everything else shows its flavour lines.
+ * shower, bed, dirt) run little flows; everything else shows its flavour lines.
  * Returns a promise that resolves when the flow is over (the scene waits, controls blocked).
+ *
+ * Time: the house lives on the game's own clock (gameNow: day N, mattina / pomeriggio / sera,
+ * moved on by meals and sleep); the official scheda and the limited rewards use the real date.
  */
 const say = (lines: readonly string[]) =>
   new Promise<void>((resolve) => services().dialog.show(lines, resolve));
@@ -34,19 +38,26 @@ const CHORE_OF: Record<string, string> = {
   letto: 'letto',
 };
 
-/** Objects (interaction ids) that still have a quest to do today: they sparkle in the house. */
-export function pendingQuestObjects(t: Date = now()): Set<string> {
-  // lunch for tomorrow and dinner are both cooked at the stove
-  const objectOf: Record<string, string> = { scheda: 'poltrona', cena: 'fornelli', pranzo: 'fornelli' };
+/** Recipes she can cook: cooking level + the ones unlocked early by perfect deliveries. */
+export function openRecipes() {
+  return unlockedRecipes(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.bonusRecipes);
+}
+
+/** Objects (interaction ids) that still have something to do today: they sparkle in the house. */
+export function pendingQuestObjects(): Set<string> {
+  const objectOf: Record<string, string> = { scheda: 'poltrona' };
   for (const [obj, chore] of Object.entries(CHORE_OF)) objectOf[chore] = obj;
   const pending = new Set(
-    questStatus(store.state, t)
+    questStatus(store.state, gameNow(), now())
       .filter((q) => !q.done)
       .map((q) => objectOf[q.id])
       .filter((o): o is string => Boolean(o)),
   );
+  // meal time: the stove sparkles; in the evening, the bed (sleep moves on to the next day)
+  if (mealDue(store.state.calendar)) pending.add('fornelli');
+  else pending.add('letto');
   // cleaning day: every stain and bag still around sparkles
-  for (const d of pendingDirt(store.state, t, DIRT_SPOTS)) pending.add(`dirt:${d.id}`);
+  for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS)) pending.add(`dirt:${d.id}`);
   return pending;
 }
 
@@ -71,6 +82,7 @@ export async function interact(id: string): Promise<void> {
   if (id.startsWith('dirt:')) return cleanSpot(id.slice(5));
   if (id === 'fornelli') return cookAtStove();
   if (id === 'frigo') return openFridge();
+  if (id === 'letto' && store.state.calendar.phase === 'sera') return goToBed();
   const chore = CHORE_OF[id];
   if (chore) return doChore(id, chore);
   if (id === 'scorrevole') sfx.screech();
@@ -80,13 +92,12 @@ export async function interact(id: string): Promise<void> {
 
 async function cleanSpot(spotId: string): Promise<void> {
   const { hud } = services();
-  const t = now();
   const spot = DIRT_SPOTS.find((d) => d.id === spotId);
   if (!spot) return;
   if (spot.kind === 'bag') sfx.whoosh();
   else sfx.scrub();
   await fade(hud, spot.kind === 'bag' ? 'giù le scale, nel bidone…' : 'strofina, strofina…', 900);
-  const r = cleanDirt(store.state, spotId, t, DIRT_SPOTS);
+  const r = cleanDirt(store.state, spotId, gameNow(), DIRT_SPOTS);
   store.set(r.state);
   if (r.finished) {
     sfx.levelUp();
@@ -123,14 +134,16 @@ async function registerScheda(): Promise<void> {
     `+${reward.xp} XP, +${reward.coins} monetine${reward.firstOfDay ? ' (bonus prima scheda del giorno!)' : ''}`,
   ];
   await say(lines);
+  chatAbout('scheda', { errori: errors });
   if (result.levelUp) {
     sfx.levelUp();
     services().toast(`Livello ${result.levelUp}!`);
     const hasPhoto = (content().gallery ?? []).some((p) => p.level === result.levelUp);
     await say(line('levelup', hasPhoto ? ['Livello {n}!', 'Sul telefono, nella Galleria, c\'è una foto nuova.'] : ['Livello {n}!'], { n: result.levelUp }));
+    chatAbout('livello', { n: result.levelUp });
   }
   if (isUnlocked(store.state, 'delivery')) {
-    const bag = schedaGroceries(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.pantry);
+    const bag = schedaGroceries(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.pantry, store.state.bonusRecipes);
     if (bag.length) {
       store.set({ ...store.state, pantry: addToPantry(store.state.pantry, bag) });
       sfx.door();
@@ -140,19 +153,19 @@ async function registerScheda(): Promise<void> {
   emit('scheda');
 }
 
-const CHORE_TEXT: Record<string, { ask: string; fade: string; done: string[] }> = {
-  doccia: { ask: '', fade: 'splash, splash…', done: ['Ah, che bello. Rinata.'] },
-  letto: { ask: '', fade: 'sprimaccia, tira, liscia…', done: ['Letto fatto. Sembra un albergo.'] },
+const CHORE_TEXT: Record<string, { fade: string; done: string[] }> = {
+  doccia: { fade: 'splash, splash…', done: ['Ah, che bello. Rinata.'] },
+  letto: { fade: 'sprimaccia, tira, liscia…', done: ['Letto fatto. Sembra un albergo.'] },
 };
 
 async function doChore(objectId: string, chore: string): Promise<void> {
-  const t = now();
+  const g = gameNow();
   const flavor = variantLines(objectId, FLAVOR[objectId] ?? []);
-  if (!todaysQuests(t).some((q) => q.id === chore)) {
+  if (!todaysQuests(g).some((q) => q.id === chore)) {
     await say([...flavor, 'Per oggi non serve.']);
     return;
   }
-  if (questStatus(store.state, t).find((q) => q.id === chore)?.done) {
+  if (questStatus(store.state, g, now()).find((q) => q.id === chore)?.done) {
     await say([...flavor, 'Già fatto oggi!']);
     return;
   }
@@ -161,51 +174,61 @@ async function doChore(objectId: string, chore: string): Promise<void> {
   if (chore === 'doccia') sfx.splash();
   else sfx.whoosh();
   await fade(services().hud, text.fade);
-  const r = applyChore(store.state, chore, t);
+  const r = applyChore(store.state, chore, g);
   store.set(r.state);
   await say([...variantLines(`chore.${chore}`, text.done), '+8 XP, +3 monetine']);
-  await nudge(t);
+  await nudge();
 }
 
-/** Gentle push, Duolingo style, once the evening chores are piling up and no scheda yet. */
-async function nudge(t: Date): Promise<void> {
-  if (partOfDay(t) === 'sera' && schedeToday(store.state, t) === 0) {
+/** Gentle push, Duolingo style, in the evening when the real scheda of today is still missing. */
+async function nudge(): Promise<void> {
+  if (store.state.calendar.phase === 'sera' && schedeToday(store.state, now()) === 0) {
     await say(line('nudge', ['Brava! Manca solo la scheda della patente… la poltrona mi aspetta.']));
   }
 }
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
+/** Recipes and their new ingredients, announced when they open up. */
+async function announceRecipes(titles: readonly string[], ingredientIds: readonly string[]): Promise<void> {
+  if (!titles.length) return;
+  const names = [...new Set(ingredientIds)].map((i) => INGREDIENTS[i]?.name ?? i);
+  await say([
+    `Nuova ricetta nel ricettario: ${titles.join(', ')}!`,
+    ...(names.length && isUnlocked(store.state, 'delivery') ? [`Nuovi ingredienti su ${DELIVERY_NAME}: ${names.join(', ')}.`] : []),
+  ]);
+  chatAbout('ricetta', { ricetta: titles.join(', ') });
+}
+
+/** After a meal the day moves on: a new phase, a new light, a little thought. */
+async function phaseChanged(): Promise<void> {
+  const c = store.state.calendar;
+  services().toast(`Giorno ${c.day} · ${PHASE_LABEL[c.phase]}`);
+  await greet();
+}
+
 /**
- * The stove: dinner and tomorrow's lunch are both cooking. She picks what (if both are due),
- * then a recipe from her book, then plays the cooking minigame (or cooks quickly, as before).
- * With nothing due she can still cook for fun: the recipe book and the cooking level grow.
+ * The stove: the meal of the phase (lunch in the morning, dinner in the afternoon) is cooked
+ * here and moves the day on. In the evening she can still cook for fun.
  */
 async function cookAtStove(): Promise<void> {
   const { hud, modals } = services();
-  const t = now();
-  const due = (['cena', 'pranzo'] as const).filter((c) => questStatus(store.state, t).some((q) => q.id === c && !q.done));
-  let chore: 'cena' | 'pranzo' | null = due[0] ?? null;
-  if (due.length === 2) {
-    const pick = await choose(hud, modals, 'Cosa preparo?', ['La cena', 'Il pranzo per domani']);
-    if (pick === null) return;
-    chore = pick === 0 ? 'cena' : 'pranzo';
-  } else if (!chore && store.state.tutorialDone) {
-    const pick = await choose(hud, modals, 'Oggi niente da cucinare per forza. Cucino qualcosa per sfizio?', ['Sì, dai', 'No']);
+  const meal = mealDue(store.state.calendar);
+  if (!meal && store.state.tutorialDone) {
+    const pick = await choose(hud, modals, 'La cena è fatta. Cucino qualcosa per sfizio?', ['Sì, dai', 'No']);
     if (pick !== 0) return;
   }
-  const level = cookLevelFor(store.state.cookXp);
   const pantry = store.state.pantry;
   // what can be cooked now first; the others say what is missing
-  const book = unlockedRecipes(RECIPE_BOOK, level).sort((a, b) => missingFor(a, pantry).length - missingFor(b, pantry).length);
-  const ask = chore === 'pranzo' ? 'Cosa mi preparo per domani?' : chore === 'cena' ? 'Cosa cucino stasera?' : 'Cosa cucino?';
+  const book = openRecipes().sort((a, b) => missingFor(a, pantry).length - missingFor(b, pantry).length);
+  const ask = meal === 'pranzo' ? 'Cosa preparo per pranzo?' : meal === 'cena' ? 'Cosa cucino per cena?' : 'Cosa cucino?';
   const pick = await chooseRecipe(hud, modals, {
     title: ask,
     choices: book.map((r) => ({ recipe: r, missing: ingredientNames(missingFor(r, pantry)), best: store.state.cookBook[r.id]?.best ?? 0 })),
-    quick: Boolean(chore && store.state.tutorialDone),
+    quick: Boolean(meal && store.state.tutorialDone),
   });
   if (pick === null) return;
-  if (pick === 'quick') return quickCook(chore, t);
+  if (pick === 'quick') return meal ? quickCook(meal) : undefined;
   const recipe = pick;
   const missing = missingFor(recipe, pantry);
   if (missing.length) {
@@ -220,7 +243,8 @@ async function cookAtStove(): Promise<void> {
   const played = await cook(recipe);
   if (!played) return;
   const xpBefore = store.state.xp;
-  const r = applyCooking(store.state, { recipeId: recipe.id, stepStars: played, uses: recipe }, chore, now());
+  const openBefore = new Set(openRecipes().map((r) => r.id));
+  const r = applyCooking(store.state, { recipeId: recipe.id, stepStars: played, uses: recipe }, meal, now());
   store.set(r.state);
   const portrait = content().portraits?.['lei-contenta'];
   const verdict = r.dish === 3 ? 'Perfetto!' : r.dish === 2 ? 'Buono!' : 'Mangiabile. Dai, la prossima viene meglio.';
@@ -233,12 +257,17 @@ async function cookAtStove(): Promise<void> {
   if (r.cookLevelUp) {
     sfx.levelUp();
     services().toast(`Cucina: livello ${r.cookLevelUp}!`);
-    const fresh = RECIPE_BOOK.filter((x) => x.unlock === r.cookLevelUp).map((x) => x.title);
-    await say([`Livello di cucina ${r.cookLevelUp}!`, ...(fresh.length ? [`Nuova ricetta nel ricettario: ${fresh.join(', ')}.`] : [])]);
+    await say([`Livello di cucina ${r.cookLevelUp}!`]);
+    const fresh = openRecipes().filter((x) => !openBefore.has(x.id));
+    await announceRecipes(
+      fresh.map((x) => x.title),
+      fresh.flatMap((x) => missingFor(x, {})),
+    );
   }
   await announceLevelUp(xpBefore);
   emit('cooked');
-  if (chore) await nudge(now());
+  if (r.reward) await phaseChanged();
+  await nudge();
 }
 
 /** The fridge in the corridor: what is in stock (base ingredients are always in the pantry). */
@@ -248,34 +277,50 @@ async function openFridge(): Promise<void> {
   // his line about the fridge (one of the variants) as a note on top of the inventory
   const note = variantLines('frigo', FLAVOR.frigo ?? []).slice(1).join(' ');
   await openPantry(hud, modals, {
-    view: pantryView(store.state.pantry, RECIPE_BOOK, cookLevelFor(store.state.cookXp)),
+    view: pantryView(store.state.pantry, RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.bonusRecipes),
     note,
     hint: delivery ? `La spesa si ordina su ${DELIVERY_NAME}, dal telefono.` : 'Si cucina ai fornelli, in cucina.',
   });
 }
 
-/** The old way: a fade and done (for tired evenings). Counts the chore, no cooking stars. */
-async function quickCook(chore: 'cena' | 'pranzo' | null, t: Date): Promise<void> {
-  if (!chore) return;
+/** "Cucino veloce": the meal of the phase without the minigame, for tired evenings. */
+async function quickCook(meal: Meal): Promise<void> {
   sfx.whoosh();
-  await fade(services().hud, chore === 'cena' ? 'sfrigola… ♨' : 'taglia, mescola, chiudi…');
-  const r = applyChore(store.state, chore, t);
+  await fade(services().hud, meal === 'cena' ? 'sfrigola… ♨' : 'taglia, mescola, chiudi…');
+  const r = quickMeal(store.state, meal);
   store.set(r.state);
-  await say([...variantLines(`chore.${chore}`, chore === 'cena' ? ['Fatto. Ora sì che si ragiona.'] : ['Pranzo di domani: pronto!']), '+8 XP, +3 monetine']);
-  await nudge(t);
+  if (r.reward) await say([...variantLines(`chore.${meal}`, meal === 'cena' ? ['Cena fatta. Ora sì che si ragiona.'] : ['Pranzo fatto!']), `+${r.reward.xp} XP, +${r.reward.coins} monetine`]);
+  if (r.reward) await phaseChanged();
+  await nudge();
 }
 
-/** Runs today's rare event if it is due (after the scheda of the day). */
+/** The bed in the evening: sleep, and the next game day starts (at most 2 a real day). */
+async function goToBed(): Promise<void> {
+  const { hud, modals } = services();
+  const pick = await choose(hud, modals, 'Vado a dormire?', ['Sì, buonanotte', 'Non ancora']);
+  if (pick !== 0) return;
+  const r = sleep(store.state, now());
+  if (r.ok === 'tired') {
+    await think(hud, modals, line('sonno.basta', ['Per oggi basta, sono distrutta.', 'Ci vediamo domani ❤️']), content().portraits?.['lui-normale']);
+    return;
+  }
+  if (r.ok !== 'ok') return;
+  await fade(hud, 'zzz…', 1600);
+  store.set(r.state);
+  await phaseChanged();
+}
+
+/** Runs today's rare event if it is due (once per game day, after the real scheda of today). */
 export async function maybeEvent(): Promise<void> {
   if (!store.state.tutorialDone) return; // nothing extra while the tutorial guides her
-  const t = now();
-  const ev = eventDue(store.state, t);
+  const g = gameNow();
+  const ev = eventDue(store.state, g, now());
   if (!ev) return;
   const { hud, modals, toast } = services();
   const portrait = content().portraits?.['lei-contenta'];
   const r = EVENT_REWARD[ev];
   const rewardLine = `+${r.xp} XP, +${r.coins} monetine`;
-  store.set(markEvent(store.state, ev, t));
+  store.set(markEvent(store.state, ev, g));
   if (ev === 'amica') {
     toast('Toc toc!');
     await say([...line('event.amica', ['Toc toc! È un\'amica.', 'Due chiacchiere, un tè, e la serata è già più leggera.']), rewardLine]);
@@ -290,24 +335,24 @@ export async function maybeEvent(): Promise<void> {
   }
 }
 
-/** First evening visit of the day: "what a long day…" with her portrait. */
+/** A thought at the start of each phase of each game day (once): "what a long day…". */
 export async function greet(): Promise<void> {
   const { hud, modals } = services();
-  const t = now();
-  const day = t.toDateString();
-  const part = partOfDay(t);
-  const portrait = content().portraits?.['lei-contenta'];
   const s = store.state;
-  const key = `${part}:${day}`;
+  const { day, phase } = s.calendar;
+  const key = `${day}:${phase}`;
   if (s.lastGreetingDay === key) return;
   store.set({ ...s, lastGreetingDay: key });
-  if (part === 'sera') {
-    const lines = [...line('greeting.evening', FLAVOR.benvenuta ?? [])];
-    if (schedeToday(s, t) === 0) lines.push(...line('greeting.noScheda', ['E la scheda della patente… non l\'ho ancora fatta.']));
+  const portrait = content().portraits?.['lei-contenta'];
+  const vars = { n: day };
+  if (phase === 'sera') {
+    const lines = [...line('greeting.evening', FLAVOR.benvenuta ?? [], vars)];
+    if (schedeToday(s, now()) === 0) lines.push(...line('greeting.noScheda', ['E la scheda della patente… non l\'ho ancora fatta.']));
+    lines.push('Quando ho finito, a letto: domani è un altro giorno.');
     await think(hud, modals, lines, portrait);
-  } else if (part === 'mattina') {
-    await think(hud, modals, line('greeting.morning', ['Buongiorno… cinque minuti e mi alzo.', 'Forse una scheda veloce prima di uscire?']), portrait);
+  } else if (phase === 'mattina') {
+    await think(hud, modals, line('greeting.morning', ['Buongiorno… cinque minuti e mi alzo.', 'Prima o poi bisogna pensare al pranzo.'], vars), portrait);
   } else {
-    await think(hud, modals, line('greeting.day', ['Eccomi a casa.']), portrait);
+    await think(hud, modals, line('greeting.day', ['Pomeriggio tranquillo.', 'Qualche quiz, magari una telefonata… e poi la cena.'], vars), portrait);
   }
 }

@@ -8,15 +8,20 @@ describe('minigame rewards', () => {
     expect(minigameReward(0).coins).toBeGreaterThan(0);
   });
 
-  it('only the first game of the day is rewarded, the rest is practice', () => {
-    const evening = new Date(2026, 11, 1, 19);
-    const first = applyMinigame(newState(), 4, evening);
-    expect(first.reward).not.toBeNull();
-    expect(first.state.coins).toBeGreaterThan(0);
-    const second = applyMinigame(first.state, 5, new Date(2026, 11, 1, 20));
-    expect(second.reward).toBeNull();
-    expect(second.state.coins).toBe(first.state.coins);
-    const tomorrow = applyMinigame(second.state, 3, new Date(2026, 11, 2, 19));
-    expect(tomorrow.reward).not.toBeNull();
+  it('practice pays in full the first time of the day, half the 2nd and 3rd, then it is just practice', () => {
+    const at = (h: number) => new Date(2026, 11, 1, h);
+    const full = minigameReward(5);
+    let s = newState();
+    const rewards = [];
+    for (let i = 0; i < 4; i++) {
+      const r = applyMinigame(s, 5, at(18 + i));
+      s = r.state;
+      rewards.push(r.reward);
+    }
+    expect(rewards[0]).toEqual(full);
+    expect(rewards[1]).toEqual({ xp: Math.ceil(full.xp / 2), coins: Math.ceil(full.coins / 2) });
+    expect(rewards[2]).toEqual(rewards[1]);
+    expect(rewards[3]).toBeNull();
+    expect(applyMinigame(s, 5, new Date(2026, 11, 2, 19)).reward).toEqual(full);
   });
 });

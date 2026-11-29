@@ -1,6 +1,7 @@
 import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { levelForXp } from '../core/economy';
+import { addQuizAnswers } from '../core/calendar';
 import { buildExam, buildPractice, EXAM } from '../core/exam';
 import type { QuizBank } from '../core/quizBank';
 import { applyExam, applyPractice } from '../core/stats';
@@ -50,7 +51,7 @@ export async function runExamFlow(): Promise<void> {
     questions: buildExam(bank),
     onFinish: (grade) => {
       const r = applyExam(store.state, grade, now());
-      store.set(r.state);
+      store.set(addQuizAnswers(r.state, EXAM.questions)); // the "10 quiz" quest of the day
       return rewardText(r.reward, 'Il premio è per la prima scheda del giorno: questa è allenamento puro.');
     },
   });
@@ -73,7 +74,7 @@ export async function runPracticeFlow(chapterId: string): Promise<void> {
     questions,
     onFinish: (grade) => {
       const r = applyPractice(store.state, grade, now());
-      store.set(r.state);
+      store.set(addQuizAnswers(r.state, questions.length));
       return rewardText(r.reward, 'Il premio è per il primo allenamento del giorno.');
     },
   });

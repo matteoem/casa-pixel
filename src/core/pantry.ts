@@ -33,15 +33,25 @@ export function consumeFor(recipe: Recipe, pantry: Pantry): Record<string, numbe
 export interface Basket {
   /** what the recipe needs: always delivered, even with 0 right answers */
   readonly kit: readonly string[];
-  /** one every 2 right answers (+ a rare one when all are right) */
+  /** one every 2 right answers */
   readonly extras: readonly string[];
+  /** all answers right: the next locked recipe opens right away (null otherwise) */
+  readonly bonusRecipe: string | null;
 }
 
 const uniq = (list: string[]) => [...new Set(list)];
 
+/** Recipes she can cook: those of her cooking level plus the ones unlocked early. */
+const isOpen = (r: Recipe, level: number, bonus: readonly string[]) => r.unlock <= level || bonus.includes(r.id);
+
+/** The next recipe to unlock: the lowest level still closed. */
+export function nextLockedRecipe(book: readonly Recipe[], level: number, bonus: readonly string[] = []): Recipe | null {
+  return [...book].filter((r) => !isOpen(r, level, bonus)).sort((x, y) => x.unlock - y.unlock)[0] ?? null;
+}
+
 /**
  * The bag of an order paid with `total` quiz answers: the recipe kit always, one extra every 2
- * right answers (from the unlocked recipes), and a rare one when all answers are right.
+ * right answers (from the recipes she can cook); all right unlocks the next recipe.
  */
 export function deliveryBasket(
   recipe: Recipe,
@@ -50,16 +60,13 @@ export function deliveryBasket(
   book: readonly Recipe[],
   level: number,
   rng: () => number = Math.random,
+  bonus: readonly string[] = [],
 ): Basket {
-  const pool = uniq(book.filter((r) => r.unlock <= level).flatMap(fresh));
+  const pool = uniq(book.filter((r) => isOpen(r, level, bonus)).flatMap(fresh));
   const extras: string[] = [];
   for (let i = 0; i < Math.floor(correct / 2) && pool.length; i++) extras.push(pool[Math.floor(rng() * pool.length)] as string);
-  if (total > 0 && correct >= total) {
-    const rare = uniq(book.filter((r) => r.unlock > level).flatMap(fresh));
-    const from = rare.length ? rare : pool;
-    if (from.length) extras.push(from[Math.floor(rng() * from.length)] as string);
-  }
-  return { kit: fresh(recipe), extras };
+  const perfect = total > 0 && correct >= total;
+  return { kit: fresh(recipe), extras, bonusRecipe: perfect ? (nextLockedRecipe(book, level, bonus)?.id ?? null) : null };
 }
 
 /** XP and coins only for the first deliveries of the day (the ingredients always arrive). */
@@ -80,6 +87,7 @@ export function applyDelivery(
     state: {
       ...state,
       pantry,
+      bonusRecipes: basket.bonusRecipe && !state.bonusRecipes.includes(basket.bonusRecipe) ? [...state.bonusRecipes, basket.bonusRecipe] : state.bonusRecipes,
       deliveries: { day, count: today + 1 },
       deliveriesTotal: state.deliveriesTotal + 1,
       xp: state.xp + (reward?.xp ?? 0),
@@ -90,8 +98,8 @@ export function applyDelivery(
 }
 
 /** The official scheda brings a big bag: whatever is missing for every unlocked recipe. */
-export function schedaGroceries(book: readonly Recipe[], level: number, pantry: Pantry): string[] {
-  return uniq(book.filter((r) => r.unlock <= level).flatMap((r) => missingFor(r, pantry)));
+export function schedaGroceries(book: readonly Recipe[], level: number, pantry: Pantry, bonus: readonly string[] = []): string[] {
+  return uniq(book.filter((r) => isOpen(r, level, bonus)).flatMap((r) => missingFor(r, pantry)));
 }
 
 export function addToPantry(pantry: Pantry, items: readonly string[]): Record<string, number> {
@@ -111,10 +119,10 @@ export interface PantryView {
   readonly base: readonly string[];
 }
 
-export function pantryView(pantry: Pantry, book: readonly Recipe[], level: number): PantryView {
+export function pantryView(pantry: Pantry, book: readonly Recipe[], level: number, bonus: readonly string[] = []): PantryView {
   const has = (i: string) => (pantry[i] ?? 0) > 0;
-  const open = uniq(book.filter((r) => r.unlock <= level).flatMap(fresh));
-  const closed = uniq(book.filter((r) => r.unlock > level).flatMap(fresh)).filter((i) => !open.includes(i));
+  const open = uniq(book.filter((r) => isOpen(r, level, bonus)).flatMap(fresh));
+  const closed = uniq(book.filter((r) => !isOpen(r, level, bonus)).flatMap(fresh)).filter((i) => !open.includes(i));
   return {
     have: Object.entries(pantry)
       .filter(([, n]) => n > 0)

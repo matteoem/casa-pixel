@@ -5,9 +5,12 @@ import { dayKey, dayNumber, gameMinutes, isWeekend, minutesOf } from './time';
  * every day one message per slot is picked, always the same for that date, cycling through a
  * shuffled order so nothing repeats until the pool is used up. Plus messages for fixed dates.
  */
+/** A message is a line, or a line with replies she can choose and his answer to each. */
+export type MessageItem = string | { readonly text: string; readonly options: readonly string[]; readonly replies: readonly string[] };
+
 export interface MessagePool {
   readonly slots: Readonly<
-    Record<string, { readonly time: string; readonly weekday: readonly string[]; readonly weekend: readonly string[] }>
+    Record<string, { readonly time: string; readonly weekday: readonly MessageItem[]; readonly weekend: readonly MessageItem[] }>
   >;
   readonly dated?: Readonly<Record<string, readonly { readonly time: string; readonly text: string }[]>>;
 }
@@ -17,6 +20,7 @@ export interface ChatMessage {
   readonly slot: string;
   readonly time: string;
   readonly text: string;
+  readonly choices?: { readonly options: readonly string[]; readonly replies: readonly string[] };
 }
 
 function hash(n: number): number {
@@ -38,7 +42,7 @@ function permutation(n: number, seed: number): number[] {
 
 /** One fixed shuffled order per slot, walked day by day: any run of `list.length` consecutive
  * days shows every message exactly once (a reshuffle per cycle could repeat across the seam). */
-function pick(list: readonly string[], index: number, slotSeed: number): string | undefined {
+function pick<T>(list: readonly T[], index: number, slotSeed: number): T | undefined {
   if (list.length === 0) return undefined;
   const order = permutation(list.length, slotSeed);
   return list[order[((index % list.length) + list.length) % list.length] ?? 0];
@@ -58,8 +62,10 @@ export function messagesForDay(pool: MessagePool, now: Date): ChatMessage[] {
   for (const [slot, def] of Object.entries(pool.slots)) {
     if (minutesOf(def.time) > nowMin) continue;
     const list = weekend ? def.weekend : def.weekday;
-    const text = pick(list, n, slotSeed(slot) + (weekend ? 1 : 0));
-    if (text) out.push({ id: `${day}:${slot}`, slot, time: def.time, text });
+    const item = pick(list, n, slotSeed(slot) + (weekend ? 1 : 0));
+    if (!item) continue;
+    const base = { id: `${day}:${slot}`, slot, time: def.time };
+    out.push(typeof item === 'string' ? { ...base, text: item } : { ...base, text: item.text, choices: { options: item.options, replies: item.replies } });
   }
   (pool.dated?.[day] ?? []).forEach((m, i) => {
     if (minutesOf(m.time) <= nowMin) out.push({ id: `${day}:dated${i}`, slot: 'dated', time: m.time, text: m.text });

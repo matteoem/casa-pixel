@@ -15,7 +15,7 @@ import {
   stirAccuracy,
   unlockedRecipes,
 } from './cooking';
-import { newState, questStatus, todaysQuests } from './state';
+import { newState } from './state';
 
 describe('step scoring: 1 to 3 stars, never less than 1', () => {
   it('stars from accuracy', () => {
@@ -104,52 +104,42 @@ describe('cooking level', () => {
   });
 });
 
-/** An evening whose quests include the given chore. */
-function dayWith(chore: string): Date {
-  for (let d = 1; d < 60; d++) {
-    const t = new Date(2026, 10, d, 20);
-    if (todaysQuests(t).some((q) => q.id === chore)) return t;
-  }
-  throw new Error(`no day with ${chore}`);
-}
+const t = new Date(2026, 10, 30, 20);
 
 describe('applyCooking', () => {
   const recipe = RECIPE_BOOK[0]?.id ?? '';
 
-  it('completes the cooking quest of the day with its reward plus the bonus', () => {
-    const t = dayWith('cena');
-    const r = applyCooking(newState(), { recipeId: recipe, stepStars: [3, 3, 3] }, 'cena', t);
-    expect(questStatus(r.state, t).find((q) => q.id === 'cena')?.done).toBe(true);
+  it('the meal of the phase: reward plus bonus, and the day moves on', () => {
+    const r = applyCooking(newState(), { recipeId: recipe, stepStars: [3, 3, 3] }, 'pranzo', t);
     expect(r.reward).toEqual({ xp: 8, coins: 3 + 3 });
+    expect(r.state.calendar.phase).toBe('pomeriggio');
     expect(r.state.cookBook[recipe]).toEqual({ best: 3, times: 1 });
     expect(r.state.cookXp).toBe(9);
   });
 
-  it('cooking just for fun: no reward, but the recipe book and the cooking level still grow', () => {
-    const t = dayWith('cena');
+  it('cooking just for fun (or not the meal of the phase): no reward, but the book and the cooking level grow', () => {
     const once = applyCooking(newState(), { recipeId: recipe, stepStars: [2, 2, 1] }, null, t);
     expect(once.reward).toBeNull();
     expect(once.state.coins).toBe(0);
-    const twice = applyCooking(once.state, { recipeId: recipe, stepStars: [3, 3, 3] }, null, t);
-    expect(twice.state.cookBook[recipe]).toEqual({ best: 3, times: 2 });
-    expect(twice.state.cookXp).toBe(5 + 9);
+    expect(once.state.calendar.phase).toBe('mattina');
+    const wrongMeal = applyCooking(once.state, { recipeId: recipe, stepStars: [3, 3, 3] }, 'cena', t);
+    expect(wrongMeal.reward).toBeNull();
+    expect(wrongMeal.state.cookBook[recipe]).toEqual({ best: 3, times: 2 });
+    expect(wrongMeal.state.cookXp).toBe(5 + 9);
   });
 
   it('announces a new cooking level', () => {
-    const t = dayWith('cena');
     const s = { ...newState(), cookXp: cookXpForLevel(2) - 2 };
     expect(applyCooking(s, { recipeId: recipe, stepStars: [1, 1] }, null, t).cookLevelUp).toBe(2);
     expect(applyCooking(newState(), { recipeId: recipe, stepStars: [1] }, null, t).cookLevelUp).toBeNull();
   });
 
-  it('a chore already done today is not paid twice', () => {
-    const t = dayWith('cena');
-    const first = applyCooking(newState(), { recipeId: recipe, stepStars: [3] }, 'cena', t).state;
-    expect(applyCooking(first, { recipeId: recipe, stepStars: [3] }, 'cena', t).reward).toBeNull();
+  it('the same meal is not paid twice', () => {
+    const first = applyCooking(newState(), { recipeId: recipe, stepStars: [3] }, 'pranzo', t).state;
+    expect(applyCooking(first, { recipeId: recipe, stepStars: [3] }, 'pranzo', t).reward).toBeNull();
   });
 
   it('cooking for real uses the fresh ingredients in the fridge', () => {
-    const t = dayWith('cena');
     const book = RECIPE_BOOK.find((r) => r.id === 'peanut-noodles');
     if (!book) throw new Error('missing recipe');
     const s = { ...newState(), pantry: { noodles: 2, peanutButter: 1, soySauce: 1, springOnion: 1 } };

@@ -1,6 +1,7 @@
 import { sfx } from '../audio/sfx';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { cookLevelFor, type Recipe } from '../core/cooking';
+import { addQuizAnswers } from '../core/calendar';
 import { buildMixed } from '../core/exam';
 import { applyDelivery, deliveryBasket, type Basket } from '../core/pantry';
 import { recordAnswers, statsView } from '../core/stats';
@@ -14,7 +15,7 @@ import { now, store } from './store';
 /**
  * Patentino Delivery: groceries delivered at home for whoever is tired after work. You don't
  * pay in euro, you pay with 10 quiz questions (6 on the chapters to review). The recipe kit
- * always arrives; every 2 right answers add an extra, all right a rare one.
+ * always arrives; every 2 right answers add an extra; all right unlocks the next recipe.
  */
 export const DELIVERY_NAME = 'Patentino Delivery';
 export const QUIZ_PER_ORDER = 10;
@@ -51,9 +52,9 @@ export async function payOrder(recipe: Recipe): Promise<Order | null> {
     questions,
     onFinish: (g) => {
       const correct = questions.length - g.errors;
-      const basket = deliveryBasket(recipe, correct, questions.length, RECIPE_BOOK, cookLevelFor(store.state.cookXp));
+      const basket = deliveryBasket(recipe, correct, questions.length, RECIPE_BOOK, cookLevelFor(store.state.cookXp), Math.random, store.state.bonusRecipes);
       const r = applyDelivery(recordAnswers(store.state, g.byChapter, now()), basket, correct, now());
-      store.set(r.state);
+      store.set(addQuizAnswers(r.state, questions.length));
       order = { basket, correct, reward: r.reward };
       return r.reward ? `+${r.reward.xp} XP, +${r.reward.coins} monetine` : 'Premi in XP solo per le prime spese del giorno: gli ingredienti arrivano sempre.';
     },
