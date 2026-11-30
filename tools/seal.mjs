@@ -61,6 +61,12 @@ const bundle = {
   music: (src.music ?? []).map((m) => ({ id: m.id, title: m.title, price: m.price, file: `music/${m.id}.enc` })),
 };
 
+// the online backup turns on by itself once the phrase is entered: its token travels sealed here
+const tokenPath = at('reference/.backup-token');
+if (existsSync(tokenPath)) {
+  const token = readFileSync(tokenPath, 'utf8').trim();
+  if (token) bundle.backup = { token };
+}
 const sealed = await sealText(JSON.stringify(bundle), passphrase);
 writeFileSync(at('public/content.enc'), sealed);
 console.log(

@@ -30,6 +30,8 @@ export interface HomeState {
   readonly backpack: readonly HomeItem[];
   /** rooms already furnished here: a room added to the game later gets its default furniture */
   readonly known?: readonly RoomId[];
+  /** pieces whose drawing no longer exists in this version: kept, not drawn (see sortOutMissing) */
+  readonly asleep?: readonly HomeItem[];
 }
 
 type Rooms = Partial<Record<RoomId, RoomDef>>;
@@ -119,8 +121,43 @@ function upgraded<T extends HomeItem>(item: T, rooms: Rooms): T {
   return { ...rest, uid, sprite: d.piece.sprite, ...(d.piece.turn ? { turn: d.piece.turn } : {}) } as T;
 }
 
+let spriteExists: (sprite: PieceSprite) => boolean = () => true;
+
+/** How the game tells whether a drawing exists (set by the art; everything exists in the tests). */
+export function setSpriteCheck(fn: (sprite: PieceSprite) => boolean): void {
+  spriteExists = fn;
+}
+
+/**
+ * Repair, never crash: a piece whose drawing is gone (renamed or removed in an update) is put to
+ * sleep — kept in the save, not drawn — and wakes up in the backpack if the drawing comes back.
+ */
+function sortOutMissing(home: HomeState): HomeState {
+  const asleep = home.asleep ?? [];
+  const ok = (i: HomeItem) => spriteExists(i.sprite);
+  const missing = [...home.placed, ...home.backpack].filter((i) => !ok(i));
+  const woken = asleep.filter(ok);
+  if (!missing.length && !woken.length) return home;
+  const loose = (i: HomeItem): HomeItem => {
+    const { room: _r, x: _x, y: _y, ...rest } = i as PlacedItem;
+    return rest;
+  };
+  const still = [...asleep.filter((i) => !ok(i)), ...missing];
+  const { asleep: _a, ...rest } = home;
+  return {
+    ...rest,
+    placed: home.placed.filter(ok),
+    backpack: [...home.backpack.filter(ok), ...woken.map(loose)],
+    ...(still.length ? { asleep: still } : {}),
+  };
+}
+
 /** Her arrangement, or the default house if she never changed anything. */
 export function homeOf(saved0: HomeState | null | undefined, rooms: Rooms): HomeState {
+  return sortOutMissing(arrangement(saved0, rooms));
+}
+
+function arrangement(saved0: HomeState | null | undefined, rooms: Rooms): HomeState {
   if (!saved0) return defaultHome(rooms);
   const saved = { ...saved0, placed: saved0.placed.map((p) => upgraded(p, rooms)), backpack: saved0.backpack.map((b) => upgraded(b, rooms)) };
   const known = saved.known ?? [...new Set(saved.placed.map((p) => p.room))];

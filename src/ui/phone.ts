@@ -2,7 +2,7 @@ import { content, line, unlock } from '../content/bundle';
 import { PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
 import { messagesForDay, type ChatMessage } from '../core/messages';
 import { questStatus, schedeToday, type GameState } from '../core/state';
-import { backupNow, cloudConfig, lastBackup, restoreFromCloud, setCloudToken } from '../game/cloudSync';
+import { backupNow, backupStatus, device, hasManualToken, renameDevice, setCloudToken } from '../game/cloudSync';
 import { gameNow, now, store } from '../game/store';
 import { sfx } from '../audio/sfx';
 import { emit } from '../game/signals';
@@ -200,30 +200,60 @@ export class Phone implements Modal {
   // ---- settings: cloud backup -------------------------------------------------------------
 
   private renderImpostazioni(): void {
-    const cfg = cloudConfig();
-    const last = lastBackup();
-    const status = h('div', 'app-sub', cfg ? (last ? `Backup online attivo · ultimo: ${new Date(last).toLocaleString('it-IT')}` : 'Backup online attivo · nessun backup ancora') : 'Backup online non attivo');
-    const input = Object.assign(h('input', 'pass-input settings-input'), { type: 'password', placeholder: cfg ? 'token salvato (incolla per cambiarlo)' : 'token GitHub', autocomplete: 'off' });
-    const save = h('button', 'picker-ok', 'Salva token');
-    const now_ = h('button', 'picker-cancel', 'Backup ora');
-    const restore = h('button', 'picker-cancel', 'Ripristina dal backup');
+    // backup: one line for her; the technical details under "Opzioni avanzate"
+    const st = backupStatus();
+    const when = (iso: string) => new Date(iso).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const status = h('div', `slots-safe${st.on && st.result !== 'behind' && st.result !== 'error' ? '' : ' warn'}`,
+      !st.on ? '⚠ I progressi sono solo su questo telefono'
+      : st.result === 'ok' && st.last ? `✓ I tuoi progressi sono al sicuro · salvati online: ${when(st.last)}`
+      : st.result === 'behind' ? "⚠ Online c'è una copia con più progressi: si riprende da «Cambia partita»"
+      : st.result === 'error' ? '⚠ Non riesco a salvare online (senza rete?): riprovo da solo'
+      : '✓ Salvataggio online attivo');
+    // the start screen (slots, "Recupera una partita") comes up at every start
+    const switchGame = h('button', 'picker-cancel', 'Cambia partita');
+    switchGame.onclick = () => window.location.reload();
     const msg = h('div', 'pass-msg', '');
-    save.onclick = () => {
-      setCloudToken(input.value || null);
-      msg.textContent = input.value ? 'Token salvato.' : 'Token rimosso.';
-      void backupNow().then((ok) => (msg.textContent = ok ? 'Token salvato, backup fatto ✓' : cloudConfig() ? 'Token salvato, ma il backup non è riuscito: controlla il token.' : msg.textContent));
+    const advanced = h('div', 'settings-advanced');
+    advanced.hidden = true;
+    const advToggle = h('button', 'picker-cancel', 'Opzioni avanzate');
+    advToggle.onclick = () => {
+      advanced.hidden = !advanced.hidden;
+      advToggle.textContent = advanced.hidden ? 'Opzioni avanzate' : 'Nascondi opzioni avanzate';
     };
-    now_.onclick = () => void backupNow().then((ok) => {
-      msg.textContent = ok ? 'Backup fatto ✓' : 'Backup non riuscito (token mancante o senza rete).';
-      if (ok) this.go('impostazioni');
-    });
-    restore.onclick = async () => {
-      const pick = await choose(this.hud, this.modals, 'Sostituire i progressi con il backup online?', ['Sì, ripristina', 'No']);
-      if (pick !== 0) return;
-      const remote = await restoreFromCloud();
-      if (remote) store.set(remote);
-      msg.textContent = remote ? 'Progressi ripristinati ✓' : 'Nessun backup trovato.';
+    const dev = device();
+    const nameInput = Object.assign(h('input', 'pass-input settings-input'), { value: dev.name, placeholder: 'nome di questo dispositivo', autocomplete: 'off' });
+    const saveName = h('button', 'picker-cancel', 'Rinomina dispositivo');
+    saveName.onclick = () => {
+      renameDevice(nameInput.value);
+      msg.textContent = 'Nome salvato.';
     };
+    const tokenInput = Object.assign(h('input', 'pass-input settings-input'), { type: 'password', placeholder: hasManualToken() ? 'token a mano (incolla per cambiarlo)' : 'token a mano (facoltativo)', autocomplete: 'off' });
+    const saveToken = h('button', 'picker-cancel', 'Salva token');
+    saveToken.onclick = () => {
+      setCloudToken(tokenInput.value || null);
+      msg.textContent = tokenInput.value ? 'Token salvato.' : 'Token a mano tolto: uso quello della frase segreta.';
+    };
+    const backupBtn = h('button', 'picker-ok', 'Backup ora');
+    const outcome: Record<string, string> = {
+      behind: "Non salvato: online c'è una copia con più progressi (non la sovrascrivo).",
+      error: 'Backup non riuscito (token sbagliato o senza rete).',
+      off: 'Backup spento: manca il token (frase segreta o token a mano).',
+    };
+    backupBtn.onclick = () => {
+      msg.textContent = 'Salvo…';
+      void backupNow().then((r) => {
+        if (r === 'ok') this.go('impostazioni');
+        else msg.textContent = outcome[r] ?? '';
+      });
+    };
+    advanced.append(
+      h('div', 'app-sub', `Dispositivo: ${dev.name} · codice ${dev.id}`),
+      h('div', 'app-sub', `Partita: codice ${store.state.saveId || '—'}${hasManualToken() ? ' · token a mano' : ''}`),
+      nameInput,
+      saveName,
+      tokenInput,
+      h('div', 'panel-buttons settings-buttons', undefined, [saveToken, backupBtn]),
+    );
     // audio: volumes and track
     const a = audioSettings();
     const volRow = (label: string, value: number, set: (v: number) => void) => {
@@ -280,11 +310,10 @@ export class Phone implements Modal {
       ...audioBlock,
       h('div', 'quest-title', 'Guida'),
       h('div', 'panel-buttons settings-buttons', undefined, [replayIntro, replayTutorial]),
-      h('div', 'quest-title', 'Backup online dei progressi'),
+      h('div', 'quest-title', 'Salvataggio'),
       status,
-      input,
-      h('div', 'panel-buttons settings-buttons', undefined, [save, now_]),
-      restore,
+      h('div', 'panel-buttons settings-buttons', undefined, [switchGame, advToggle]),
+      advanced,
       msg,
       h('div', 'quest-title', 'Domande della patente'),
       h('div', 'app-sub credits', 'Quesiti del Ministero delle Infrastrutture e dei Trasporti (Portale dell\'Automobilista), listato del 23/04/2025, dal progetto open source patente-zero. Non affiliato al Ministero. Le schede ufficiali restano quelle dell\'app.'),

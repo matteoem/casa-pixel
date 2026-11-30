@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pullSave, pushSave, type CloudConfig, type FetchLike } from './cloud';
+import { pullSave, pushSave, savePath, type CloudConfig, type FetchLike } from './cloud';
 import { applyScheda, newState } from './state';
 
 const cfg: CloudConfig = { token: 'tok', owner: 'me', repo: 'saves', path: 'save.json' };
@@ -32,12 +32,33 @@ function fakeGitHub(): { fetch: FetchLike; calls: { method: string; body?: unkno
 }
 
 describe('cloud backup (GitHub contents API)', () => {
+  it('never overwrites the copy online with one that has less progress (a reset must not spread)', async () => {
+    const gh = fakeGitHub();
+    const good = { ...applyScheda(newState(), 2, new Date(2026, 11, 1, 19)).state, xp: 300 };
+    expect(await pushSave(gh.fetch, cfg, good)).toBe('ok');
+    expect(await pushSave(gh.fetch, cfg, newState())).toBe('behind');
+    expect((await pullSave(gh.fetch, cfg))?.xp).toBe(300);
+  });
+
+  it('an old save online is brought up to date when it comes back', async () => {
+    const gh = fakeGitHub();
+    const old = { version: 1, xp: 50, coins: 5 };
+    await gh.fetch('x', { method: 'PUT', headers: { Authorization: 'Bearer tok' }, body: JSON.stringify({ content: btoa(JSON.stringify(old)) }) });
+    const back = await pullSave(gh.fetch, cfg);
+    expect([back?.version, back?.xp, back?.parcels]).toEqual([2, 50, []]);
+  });
+
+  it('each game has its own file online: a new game never collides with an old one', () => {
+    expect(savePath({ id: 'abc', name: 'iPhone di Lei' }, { ...newState(), saveId: 'g1' })).toBe('salvataggi/abc/g1.json');
+    expect(savePath({ id: 'abc', name: 'x' }, { ...newState(), saveId: 'g2' })).not.toBe(savePath({ id: 'abc', name: 'x' }, { ...newState(), saveId: 'g1' }));
+  });
+
   it('first push creates the file, the next one updates it with the right sha', async () => {
     const gh = fakeGitHub();
     const s1 = applyScheda(newState(), 3, new Date(2026, 11, 1, 19)).state;
-    expect(await pushSave(gh.fetch, cfg, s1)).toBe(true);
+    expect(await pushSave(gh.fetch, cfg, s1)).toBe('ok');
     const s2 = applyScheda(s1, 5, new Date(2026, 11, 1, 21)).state;
-    expect(await pushSave(gh.fetch, cfg, s2)).toBe(true);
+    expect(await pushSave(gh.fetch, cfg, s2)).toBe('ok');
     expect(await pullSave(gh.fetch, cfg)).toEqual(s2);
   });
 
@@ -55,7 +76,7 @@ describe('cloud backup (GitHub contents API)', () => {
   it('a wrong token fails softly (false / null), never throws', async () => {
     const gh = fakeGitHub();
     const bad = { ...cfg, token: 'nope' };
-    expect(await pushSave(gh.fetch, bad, newState())).toBe(false);
+    expect(await pushSave(gh.fetch, bad, newState())).toBe('error');
     expect(await pullSave(gh.fetch, bad)).toBeNull();
   });
 
@@ -63,7 +84,7 @@ describe('cloud backup (GitHub contents API)', () => {
     const offline: FetchLike = async () => {
       throw new Error('offline');
     };
-    expect(await pushSave(offline, cfg, newState())).toBe(false);
+    expect(await pushSave(offline, cfg, newState())).toBe('error');
     expect(await pullSave(offline, cfg)).toBeNull();
   });
 });

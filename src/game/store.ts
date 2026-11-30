@@ -1,5 +1,5 @@
 import { gameNowOf } from '../core/calendar';
-import { browserStore, loadState, saveState } from '../core/save';
+import { activeSlot, browserStore, loadSlot, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
 import type { GameState } from '../core/state';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { unlockEverything } from '../core/debug';
@@ -14,9 +14,18 @@ class Store {
   private current: GameState;
   private readonly listeners = new Set<Listener>();
   private readonly persist = browserStore();
+  /** the slot being played */
+  readonly slot: Slot;
+  /** how the slot was loaded: from itself, from a daily copy (it was unreadable), or new */
+  readonly loaded: Pick<Loaded, 'source' | 'problem'>;
 
   constructor() {
-    this.current = loadState(this.persist);
+    // the single save of the first versions becomes slot 1, once
+    takeOverLegacy(this.persist);
+    this.slot = activeSlot(this.persist);
+    const r = loadSlot(this.persist, this.slot);
+    this.current = r.state;
+    this.loaded = { source: r.source, ...(r.problem ? { problem: r.problem } : {}) };
     // dev only: ?monetine=N to try the shop without grinding (absent from the published build)
     if (import.meta.env.DEV) {
       const coins = new URLSearchParams(window.location.search).get('monetine');
@@ -32,7 +41,7 @@ class Store {
 
   set(next: GameState): void {
     this.current = next;
-    saveState(this.persist, next);
+    saveSlot(this.persist, this.slot, next, new Date());
     for (const l of this.listeners) l(next);
   }
 
@@ -44,6 +53,12 @@ class Store {
 }
 
 export const store = new Store();
+
+/** Plays another slot: the game starts again on it (nothing of the current one stays in memory). */
+export function switchSlot(n: Slot): void {
+  setActiveSlot(browserStore(), n);
+  window.location.reload();
+}
 
 /** Real time, or ?ora=HH (e.g. ?ora=19) to preview the game at another hour. */
 export function now(): Date {

@@ -147,7 +147,7 @@ export function fade(hud: HTMLElement, caption: string, ms = 1100): Promise<void
 
 // ---- passphrase prompt (personal content) ---------------------------------------------------
 
-export function askPassphrase(root: HTMLElement, tryIt: (p: string) => Promise<boolean>): Promise<void> {
+export function askPassphrase(root: HTMLElement, tryIt: (p: string) => Promise<boolean>, opts: { changed?: boolean; onSkip?: () => void } = {}): Promise<void> {
   return new Promise((resolve) => {
     // a long phrase is easier to type when she can see it; iOS must not "correct" the words
     const input = Object.assign(h('input', 'pass-input'), { type: 'text', autocomplete: 'off', placeholder: 'frase segreta', spellcheck: false });
@@ -157,12 +157,12 @@ export function askPassphrase(root: HTMLElement, tryIt: (p: string) => Promise<b
     const go = h('button', 'picker-ok', 'Entra');
     const skip = h('button', 'pass-skip', 'Gioca senza foto e messaggi');
     const box = h('div', 'panel pass', undefined, [
-      h('div', 'panel-title', 'Ciao! Scrivi la frase segreta'),
-      h('div', 'pass-why', 'La trovi nel messaggio con il link del gioco. Maiuscole, virgole e spazi non contano.'),
+      h('div', 'panel-title', opts.changed ? 'La frase segreta è cambiata' : 'Ciao! Scrivi la frase segreta'),
+      h('div', 'pass-why', opts.changed ? 'Scrivi quella nuova: te la chiedo solo questa volta.' : 'La trovi nel messaggio con il link del gioco. Maiuscole, virgole e spazi non contano. Te la chiedo solo questa volta.'),
       input,
       msg,
       h('div', 'panel-buttons', undefined, [skip, go]),
-      h('div', 'pass-safe', 'I tuoi progressi sono al sicuro anche se salti: senza la frase mancano solo foto, messaggi e musica. Puoi inserirla quando vuoi da Impostazioni.'),
+      h('div', 'pass-safe', 'Con la frase ci sono foto, messaggi e musica, e i progressi vengono salvati anche online. Se salti puoi giocare lo stesso, e inserirla quando vuoi da Impostazioni.'),
     ]);
     const veil = h('div', 'veil veil-solid', undefined, [box]);
     root.append(veil);
@@ -185,7 +185,10 @@ export function askPassphrase(root: HTMLElement, tryIt: (p: string) => Promise<b
       if (e.key === 'Enter') void attempt();
       e.stopPropagation();
     };
-    skip.onclick = done;
+    skip.onclick = () => {
+      opts.onSkip?.();
+      done();
+    };
     window.setTimeout(() => input.focus(), 50);
   });
 }

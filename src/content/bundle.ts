@@ -37,6 +37,8 @@ export interface ContentBundle {
   readonly shop?: readonly ShopItem[];
   /** music tracks: encrypted mp3 files in public/music; price 0 = free */
   readonly music?: readonly { readonly id: string; readonly title: string; readonly price: number; readonly file: string }[];
+  /** the online backup's token (fine-grained, only the saves repo): sealed, never in the public code */
+  readonly backup?: { readonly token: string };
 }
 
 const PASS_KEY = 'casa:pass';
@@ -73,10 +75,30 @@ export async function unlock(passphrase: string): Promise<boolean> {
     pass = passphrase.trim();
     try {
       window.localStorage.setItem(PASS_KEY, passphrase.trim());
+      window.localStorage.removeItem(SKIP_KEY);
     } catch {
       // not persisted: she'll be asked again next time
     }
     return true;
+  } catch {
+    return false;
+  }
+}
+
+const SKIP_KEY = 'casa:frase-saltata';
+
+/** She chose to play without the phrase: not asked again at every start (Impostazioni has it). */
+export function skipPassphrase(): void {
+  try {
+    window.localStorage.setItem(SKIP_KEY, '1');
+  } catch {
+    // asked again next time
+  }
+}
+
+export function passphraseSkipped(): boolean {
+  try {
+    return window.localStorage.getItem(SKIP_KEY) === '1';
   } catch {
     return false;
   }

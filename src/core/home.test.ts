@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomDef } from '../world/types';
-import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementProblem, registerTemplate, registerViews, stillWorks, resetRoom, toBackpack, turnsOf, type HomeState } from './home';
+import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementProblem, registerTemplate, registerViews, setSpriteCheck, stillWorks, resetRoom, toBackpack, turnsOf, type HomeState } from './home';
 
 // a 7x8 room: back wall rows 0-2, floor rows 3-6 between the side trims, door at the bottom
 const room: RoomDef = {
@@ -261,5 +261,30 @@ describe('old saves and putting a room back', () => {
     expect(back.placed.find((p) => p.uid === chair.uid)).toMatchObject({ x: 3, y: 5 });
     expect(back.placed.some((p) => p.uid === 'gen:bonsai#1')).toBe(false);
     expect(back.backpack.map((b) => b.uid)).toContain('gen:bonsai#1');
+  });
+});
+
+describe('a piece whose drawing no longer exists (repair, never crash)', () => {
+  it('is kept aside, not drawn, and comes back to the backpack when the drawing exists again', () => {
+    const saved: HomeState = {
+      ...defaultHome(rooms),
+      placed: [...defaultHome(rooms).placed, { uid: 'gen:sparito#1', sprite: 'gen:sparito', room: 'camera', x: 3, y: 5 }],
+      backpack: [{ uid: 'gen:sparito#2', sprite: 'gen:sparito' }],
+    };
+    setSpriteCheck((s) => s !== 'gen:sparito');
+    try {
+      const home = homeOf(saved, rooms);
+      expect(home.placed.some((p) => p.sprite === 'gen:sparito')).toBe(false);
+      expect(home.backpack).toEqual([]);
+      expect(home.asleep?.map((p) => p.uid)).toEqual(['gen:sparito#1', 'gen:sparito#2']);
+      expect(composeRoom(room, home, rooms).placements.some((p) => p.sprite === 'gen:sparito')).toBe(false);
+      // the drawing is back (a later version): the pieces return, in the backpack
+      setSpriteCheck(() => true);
+      const back = homeOf(home, rooms);
+      expect(back.asleep ?? []).toEqual([]);
+      expect(back.backpack.map((b) => b.uid)).toEqual(['gen:sparito#1', 'gen:sparito#2']);
+    } finally {
+      setSpriteCheck(() => true);
+    }
   });
 });

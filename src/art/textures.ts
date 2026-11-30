@@ -6,8 +6,12 @@ import { gridSize, paint, type Grid } from './grid';
 import { TILES } from './tiles';
 import { isTint, TINTABLE, tintGrid } from './tints';
 import type { FurnitureKey, PieceSprite } from './furniture';
-import { spriteKey, spriteUrl } from './sprites';
+import { hasSprite, spriteKey, spriteUrl } from './sprites';
+import { setSpriteCheck } from '../core/home';
 import { baseOf, PNG_FABRIC, recolor } from './pngTint';
+
+// a saved piece whose drawing is gone is kept aside instead of breaking the house (core/home.ts)
+setSpriteCheck((s) => (s.startsWith('gen:') ? hasSprite('furniture', s.slice(4)) : s in FURNITURE));
 
 /**
  * The player sprite sheet comes from the chosen reference (tools/extract_sheet.py):
@@ -72,6 +76,7 @@ export function furnitureDataUrl(piece: PieceSprite, tint?: string): string {
     return src instanceof HTMLCanvasElement ? src.toDataURL() : spriteUrl('furniture', piece.slice(4));
   }
   const sprite = piece as FurnitureKey;
+  if (!FURNITURE[sprite]) return '';
   const grid = tint && isTint(tint) ? tintGrid(sprite, FURNITURE[sprite], tint) : FURNITURE[sprite];
   const { width, height } = gridSize(grid);
   const canvas = document.createElement('canvas');

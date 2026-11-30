@@ -1,7 +1,8 @@
 import '@fontsource/jersey-15/400.css';
 import * as Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config';
-import { fetchSealed, savedPassphrase, unlock } from './content/bundle';
+import { fetchSealed, passphraseSkipped, savedPassphrase, skipPassphrase, unlock } from './content/bundle';
+import { chooseSlot } from './ui/slots';
 import { startCloudSync } from './game/cloudSync';
 import { pendingQuestObjects } from './game/interactions';
 import { music } from './audio/music';
@@ -48,10 +49,17 @@ unlockAudioOnGesture(() => void loadSamples());
 async function initContent(): Promise<void> {
   // opened in a phone's browser instead of the installed app: explain how to install first
   await installGuideIfNeeded(app);
-  if (!(await fetchSealed())) return;
-  const saved = savedPassphrase();
-  if (saved && (await unlock(saved))) return;
-  await askPassphrase(app, unlock);
+  if (await fetchSealed()) {
+    // the phrase is asked once: remembered when right, and "play without" is remembered too
+    const saved = savedPassphrase();
+    if (saved && (await unlock(saved))) {
+      // unlocked
+    } else if (saved) await askPassphrase(app, unlock, { changed: true, onSkip: skipPassphrase });
+    else if (!passphraseSkipped()) await askPassphrase(app, unlock, { onSkip: skipPassphrase });
+  }
+  // the start screen: which game to play (choosing another one restarts on it)
+  await chooseSlot(app, store.slot);
+  startCloudSync();
 }
 
 const modals = new ModalStack();
@@ -74,9 +82,10 @@ mountBadge(hud, (l) => store.subscribe(l));
 mountQuestHud(hud, (l) => store.subscribe(l), () => services().phone.openApp('promemoria'));
 mountJuice(hud);
 watchRewards();
-// cloud copy of the save (only once a token is set in Impostazioni); restores an empty phone
-void startCloudSync().then((restored) => {
-  if (restored) services().toast('Progressi ripristinati dal backup');
+// a save that could not be read: say what happened (the data is kept aside, never thrown away)
+void services().ready.then(() => {
+  if (store.loaded.source === 'copy') services().dialog.show(['Il salvataggio di oggi non si leggeva.', 'Ho ripreso la copia più recente: i progressi sono salvi.']);
+  else if (store.loaded.problem) services().dialog.show(["Il salvataggio non si leggeva: l'ho messo da parte, al sicuro.", "Non cancellare l'app: si può recuperare."]);
 });
 // progressive unlocks: whatever opens up is announced once ("nuova app sul telefono")
 store.subscribe(() => queueMicrotask(announceUnlocks));

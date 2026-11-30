@@ -32,9 +32,19 @@ Se quel file non c'è, chiedi all'utente di clonare il repo privato in `referenc
 - I contenuti sono dati, separati dalla logica: si devono poter modificare senza toccare il codice.
 - Pixel art: palette a rampe per materiale (`src/art/ramps.ts`), tile 16x16, stile Stardew (4-6 toni, contorni marrone scuro, ombre a terra), nessun antialiasing. Lo sprite del personaggio viene dal foglio convertito (`src/assets/player.png`, 16x23).
 
+## Salvataggi: non si perde niente
+
+Lei gioca davvero: ogni aggiornamento deve aprire i salvataggi delle versioni precedenti.
+- **I nomi sono per sempre.** Tutto quello che finisce nel salvataggio è un id: `id` dei mobili in `world/rooms.ts`, sprite dei mobili (`gen:<nome>` e chiavi di `art/furniture.ts`), id delle ricette, degli ingredienti, del catalogo, dei poster, delle tinte, delle app/sblocchi, delle stanze, dei messaggi e dei quiz in chat. Non si rinominano e non si tolgono. Per cambiare un disegno si cambia il file, non il nome; un pezzo nuovo in una stanza esistente si aggiunge con `addedLater: true`.
+- **Aggiungere è gratis**: un campo nuovo in `GameState` va solo nel suo default in `newState()`; `migrate` (core/saves.ts) lo riempie anche dentro gli oggetti annidati.
+- **Cambiare il significato di un dato** (spostare, dividere, rinominare un campo) richiede di alzare `SAVE_VERSION` e aggiungere il passo in `STEPS`, con il suo test.
+- Rete di sicurezza, non permesso: un mobile il cui disegno non esiste più viene messo da parte (`home.asleep`), non disegnato, e torna nello zaino se il disegno ricompare.
+- `src/core/fixtures.test.ts` apre i salvataggi veri in `reference/saves/*.json` (privati): prima di un rilascio aggiungine uno recente.
+- Struttura: 3 slot (`casa:slot:N`), una copia al giorno per slot (ultimi 7 giorni), i salvataggi illeggibili messi da parte (`casa:messo-da-parte:…`), backup online su un repo GitHub privato, una cartella per dispositivo e un file per partita, che non sovrascrive mai una copia con più progressi.
+
 ## Repo pubblico: cosa non ci va
 
 Il sito su GitHub Pages è pubblico, quindi il repo lo è anche nei fatti.
 - **Nessun contenuto personale in chiaro**: nomi di persone, dialoghi, messaggi, foto (anche pixelate), lettere, dettagli di vita reale. Vanno in `reference/` e arrivano nel gioco solo cifrati (`npm run seal`).
-- Nessun token o segreto nel codice: token del salvataggio e parola segreta li inserisce l'utente sul dispositivo.
+- Nessun token o segreto nel codice: il token del backup sta in `reference/.backup-token` (ignorato anche dal repo privato) e viaggia solo sigillato in `content.enc`; la parola segreta la inserisce l'utente sul dispositivo.
 - Prima di ogni commit controlla che nei file tracciati non siano finiti dettagli personali.

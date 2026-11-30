@@ -1,14 +1,21 @@
-import { pullSave, pushSave, type CloudConfig } from '../core/cloud';
+import { content } from '../content/bundle';
+import { listFolder, pullSave, pushSave, savePath, type CloudConfig, type Device, type PushResult } from '../core/cloud';
 import type { GameState } from '../core/state';
 import { store } from './store';
 
 /**
- * Glue between the store and the cloud copy: a backup a few seconds after every change (if a
- * token is set), and an automatic restore when the phone has no progress but the cloud does.
+ * Glue between the store and the online backup.
+ * - The token comes sealed with the personal content (it turns on when the phrase is entered);
+ *   a token typed in "Opzioni avanzate" takes its place.
+ * - This device has its own folder and a readable name; each game its own file.
+ * - A few seconds after every change the game is copied online (never over a copy with more
+ *   progress: see core/cloud.ts). The last result is kept for the status line she sees.
  */
 const TOKEN_KEY = 'casa:cloud-token';
 const LAST_KEY = 'casa:cloud-last';
-const REPO = { owner: 'matteoem', repo: 'casa-pixel-salvataggi', path: 'save.json' } as const;
+const RESULT_KEY = 'casa:cloud-esito';
+const DEVICE_KEY = 'casa:dispositivo';
+const REPO = { owner: 'matteoem', repo: 'casa-pixel-salvataggi' } as const;
 
 function read(key: string): string | null {
   try {
@@ -27,53 +34,106 @@ function write(key: string, value: string | null): void {
   }
 }
 
-export function cloudConfig(): CloudConfig | null {
-  const token = read(TOKEN_KEY);
-  return token ? { token, ...REPO } : null;
+function randomId(): string {
+  const a = new Uint8Array(6);
+  crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function setCloudToken(token: string | null): void {
-  write(TOKEN_KEY, token?.trim() || null);
+function guessName(): string {
+  const ua = navigator.userAgent;
+  return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'Computer';
 }
 
-export function lastBackup(): string | null {
-  return read(LAST_KEY);
+/** This device: created once (a random id and a readable name). */
+export function device(): Device {
+  try {
+    const saved = JSON.parse(read(DEVICE_KEY) ?? 'null') as Device | null;
+    if (saved?.id) return saved;
+  } catch {
+    // made again below
+  }
+  const d = { id: randomId(), name: guessName() };
+  write(DEVICE_KEY, JSON.stringify(d));
+  return d;
 }
 
-const fetchFn = (u: string, init?: RequestInit) => window.fetch(u, init);
-
-export async function backupNow(state: GameState = store.state): Promise<boolean> {
-  const cfg = cloudConfig();
-  if (!cfg) return false;
-  const ok = await pushSave(fetchFn, cfg, state);
-  if (ok) write(LAST_KEY, new Date().toISOString());
-  return ok;
+export function renameDevice(name: string): void {
+  write(DEVICE_KEY, JSON.stringify({ ...device(), name: name.trim() || guessName() }));
 }
 
-export async function restoreFromCloud(): Promise<GameState | null> {
-  const cfg = cloudConfig();
-  return cfg ? pullSave(fetchFn, cfg) : null;
+function token(): string | null {
+  return read(TOKEN_KEY) ?? content().backup?.token ?? null;
 }
 
-function hasProgress(s: GameState): boolean {
-  return s.xp > 0 || s.schede.length > 0 || s.coins > 0;
+/** The backup for a given file of the repo (null: no token, the backup is off). */
+function configFor(path: string): CloudConfig | null {
+  const t = token();
+  return t ? { token: t, path, ...REPO } : null;
+}
+
+export function backupOn(): boolean {
+  return token() !== null;
+}
+
+/** A token typed by hand (Opzioni avanzate); null goes back to the sealed one. */
+export function setCloudToken(t: string | null): void {
+  write(TOKEN_KEY, t?.trim() || null);
+}
+
+export function hasManualToken(): boolean {
+  return read(TOKEN_KEY) !== null;
+}
+
+export interface BackupStatus {
+  readonly on: boolean;
+  readonly last: string | null;
+  readonly result: PushResult | null;
+}
+
+export function backupStatus(): BackupStatus {
+  return { on: backupOn(), last: read(LAST_KEY), result: (read(RESULT_KEY) as PushResult | null) ?? null };
+}
+
+/** Copies the game online now. */
+export async function backupNow(state: GameState = store.state): Promise<PushResult | 'off'> {
+  const cfg = configFor(savePath(device(), state));
+  if (!cfg) return 'off';
+  const r = await pushSave(window.fetch.bind(window), cfg, state);
+  write(RESULT_KEY, r);
+  if (r === 'ok') write(LAST_KEY, new Date().toISOString());
+  return r;
+}
+
+export interface RemoteGame {
+  readonly path: string;
+  readonly device: string;
+  readonly state: GameState;
+}
+
+/** Every game kept online, on any device (for "Recupera una partita"). */
+export async function remoteGames(): Promise<RemoteGame[]> {
+  const root = configFor('salvataggi');
+  if (!root) return [];
+  const f = window.fetch.bind(window);
+  const out: RemoteGame[] = [];
+  for (const dir of (await listFolder(f, root)).filter((x) => x.type === 'dir')) {
+    for (const file of (await listFolder(f, { ...root, path: dir.path })).filter((x) => x.name.endsWith('.json'))) {
+      const s = await pullSave(f, { ...root, path: file.path });
+      if (s) out.push({ path: file.path, device: dir.name === device().id ? 'questo dispositivo' : 'un altro dispositivo', state: s });
+    }
+  }
+  return out.sort((a, b) => b.state.xp - a.state.xp);
 }
 
 let timer = 0;
 let started = false;
 
-/** Call once at startup. Resolves true if progress was restored from the cloud. */
-export async function startCloudSync(): Promise<boolean> {
-  if (started) return false;
+/** Call once at startup: every game gets its code, then a backup a few seconds after each change. */
+export function startCloudSync(): void {
+  if (started) return;
   started = true;
-  let restored = false;
-  if (!hasProgress(store.state) && cloudConfig()) {
-    const remote = await restoreFromCloud();
-    if (remote && hasProgress(remote)) {
-      store.set(remote);
-      restored = true;
-    }
-  }
+  if (!store.state.saveId) store.set({ ...store.state, saveId: randomId() });
   let first = true;
   store.subscribe((s) => {
     if (first) {
@@ -83,5 +143,4 @@ export async function startCloudSync(): Promise<boolean> {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void backupNow(s), 4000);
   });
-  return restored;
 }
