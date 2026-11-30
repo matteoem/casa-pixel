@@ -33,6 +33,7 @@ export function mountControls(root: HTMLElement, target: Input): void {
     dpad.dataset.dir = dir ?? '';
   };
   dpad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
     dpadPointer = e.pointerId;
     dpad.setPointerCapture(e.pointerId);
     updateDir(e);
@@ -64,6 +65,13 @@ export function mountControls(root: HTMLElement, target: Input): void {
     if (e.touches.length > 1) e.preventDefault();
   }, { passive: false });
   root.addEventListener('contextmenu', (e) => e.preventDefault());
+  // holding a button (walking with the d-pad) must not look like a long press to the browser:
+  // Android buzzes and starts a selection, iOS can show its magnifier. The controls only use
+  // pointer events, so the raw touches on them are cancelled outright.
+  for (const el of [dpad, a, b, phone]) {
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    el.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
+  }
 }
 
 function tap(button: HTMLElement, fn: () => void): void {
