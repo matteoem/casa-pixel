@@ -232,7 +232,9 @@ function onTopOf(p: Placement, all: readonly Placement[]): Placement {
 /** The room as it is now: the fixed pieces plus what she placed there. */
 export function composeRoom(def: RoomDef, home: HomeState, rooms: Rooms, skip?: string): RoomDef {
   const fixed = def.placements.filter((p) => p.fixed);
-  const mine = home.placed.filter((p) => p.room === def.id && p.uid !== skip).map((p) => asPlacement(p, p.x, p.y, rooms));
+  // the piece in her hands is out of the room, and so is what stands on it (it moves with it)
+  const out = new Set(skip ? [skip, ...ridersOf(home, skip, rooms).map((r) => r.uid)] : []);
+  const mine = home.placed.filter((p) => p.room === def.id && !out.has(p.uid)).map((p) => asPlacement(p, p.x, p.y, rooms));
   const all = [...fixed, ...mine];
   return { ...def, placements: all.map((p) => onTopOf(p, all)) };
 }
@@ -345,6 +347,45 @@ export function hasThingsOnTop(def: RoomDef, home: HomeState, uid: string, rooms
   const me = asPlacement(it, it.x, it.y, rooms);
   if (!me.surface) return false;
   return home.placed.some((o) => o.room === def.id && o.uid !== uid && asPlacement(o, o.x, o.y, rooms).layer === 'surface' && covers(me, o.x, o.y));
+}
+
+/** The small things standing on a piece (only pieces with a top carry anything: not rugs). */
+export function ridersOf(home: HomeState, uid: string, rooms: Rooms): PlacedItem[] {
+  const it = home.placed.find((p) => p.uid === uid);
+  if (!it) return [];
+  const me = asPlacement(it, it.x, it.y, rooms);
+  if (!me.surface || (me.layer ?? 'object') !== 'object') return [];
+  return home.placed.filter((o) => o.room === it.room && o.uid !== uid && asPlacement(o, o.x, o.y, rooms).layer === 'surface' && covers(me, o.x, o.y));
+}
+
+/**
+ * Puts a piece at (x, y) and carries what stands on it: each thing keeps its spot on the top;
+ * if that spot is no longer on it (the piece turned and got narrower) it takes the closest free
+ * spot of the top, and if there is none it goes in the backpack.
+ */
+export function placeWithRiders(home: HomeState, item: HomeItem, room: RoomId, x: number, y: number, rooms: Rooms): HomeState {
+  const before = home.placed.find((p) => p.uid === item.uid);
+  const riders = before ? ridersOf(home, item.uid, rooms) : [];
+  let h = placeItem(home, item, room, x, y);
+  const top = asPlacement(item, x, y, rooms);
+  const cells: [number, number][] = [];
+  for (let dy = 0; dy < (top.h ?? 1); dy++) for (let dx = 0; dx < (top.w ?? 1); dx++) cells.push([x + dx, y + dy]);
+  for (const r of riders) {
+    const tx = x + (r.x - (before?.x ?? x));
+    const ty = y + (r.y - (before?.y ?? y));
+    const taken = (cx: number, cy: number) => h.placed.some((o) => o.uid !== r.uid && o.room === room && o.x === cx && o.y === cy && asPlacement(o, o.x, o.y, rooms).layer === 'surface');
+    const free = [...cells].sort((a, b) => Math.abs(a[0] - tx) + Math.abs(a[1] - ty) - (Math.abs(b[0] - tx) + Math.abs(b[1] - ty))).find(([cx, cy]) => !taken(cx, cy));
+    h = free ? placeItem(h, r, room, free[0], free[1]) : toBackpack(h, r.uid);
+  }
+  return h;
+}
+
+/** Into the backpack with what stands on it. */
+export function toBackpackWithRiders(home: HomeState, uid: string, rooms: Rooms): HomeState {
+  const riders = ridersOf(home, uid, rooms);
+  let h = toBackpack(home, uid);
+  for (const r of riders) h = toBackpack(h, r.uid);
+  return h;
 }
 
 export function addToBackpack(home: HomeState, item: HomeItem): HomeState {

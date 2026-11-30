@@ -17,6 +17,23 @@ export interface RecipeChoice {
 
 const COLS = 4;
 
+/**
+ * Pad moves in the grid of `count` recipes (rows of `cols`), plus the quick button at index
+ * `count`: left/right stay in their row, down goes to the row below (the last tile if that row
+ * is shorter), and only from the last row to the quick button.
+ */
+export function gridMove(sel: number, k: 'left' | 'right' | 'up' | 'down', count: number, cols: number, quick: boolean): number {
+  const onQuick = quick && sel === count;
+  const row = Math.floor(sel / cols);
+  const lastRow = Math.floor((count - 1) / cols);
+  if (onQuick) return k === 'up' ? lastRow * cols : sel;
+  if (k === 'left') return sel % cols === 0 ? sel : sel - 1;
+  if (k === 'right') return sel % cols === cols - 1 || sel === count - 1 ? sel : sel + 1;
+  if (k === 'up') return row === 0 ? sel : sel - cols;
+  if (row < lastRow) return Math.min(sel + cols, count - 1);
+  return quick ? count : sel;
+}
+
 export function chooseRecipe(
   hud: HTMLElement,
   modals: ModalStack,
@@ -63,12 +80,7 @@ export function chooseRecipe(
     }
     const modal: Modal = {
       onKey(k: MenuKey) {
-        const n = items.length;
-        const onQuick = quick !== null && sel === tiles.length;
-        if (k === 'left') sel = Math.max(0, sel - 1);
-        else if (k === 'right') sel = Math.min(n - 1, sel + 1);
-        else if (k === 'up') sel = onQuick ? Math.max(0, tiles.length - 1) : Math.max(0, sel - COLS);
-        else if (k === 'down') sel = sel + COLS < tiles.length ? sel + COLS : quick ? tiles.length : sel;
+        if (k === 'left' || k === 'right' || k === 'up' || k === 'down') sel = gridMove(sel, k, tiles.length, COLS, quick !== null);
         else if (k === 'a') return items[sel]?.click();
         else if (k === 'b' || k === 'start') return done(null, -1);
         sfx.move();

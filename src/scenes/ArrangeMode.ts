@@ -3,7 +3,7 @@ import { furnitureTexture } from '../art/textures';
 import { tintOf, TINTS, type TintId } from '../art/tints';
 import { sfx } from '../audio/sfx';
 import { WALL_ROWS } from '../config';
-import { composeRoom, hasThingsOnTop, homeOf, placeItem, placementOf, placementProblem, templateOf, toBackpack, turnsOf, type HomeItem, type PlacedItem, type PlacementProblem } from '../core/home';
+import { composeRoom, homeOf, placementOf, placementProblem, placeWithRiders, ridersOf, templateOf, toBackpackWithRiders, turnsOf, type HomeItem, type PlacedItem, type PlacementProblem } from '../core/home';
 import { services } from '../services';
 import { choose } from '../ui/overlays';
 import { ownedTints } from '../core/catalog';
@@ -134,7 +134,7 @@ export class ArrangeMode {
       this.host.scene.cameras.main.shake(80, 0.003);
       return;
     }
-    store.set({ ...store.state, home: placeItem(this.home(), this.held, this.roomId(), this.cursor.x, this.cursor.y) });
+    store.set({ ...store.state, home: placeWithRiders(this.home(), this.held, this.roomId(), this.cursor.x, this.cursor.y, ROOMS) });
     sfx.confirm();
     this.drop();
   }
@@ -170,11 +170,6 @@ export class ArrangeMode {
 
   private pickUp(): void {
     const it = this.pieceAt(this.cursor.x, this.cursor.y);
-    if (it && hasThingsOnTop(this.baseDef(), this.home(), it.uid, ROOMS)) {
-      sfx.cancel();
-      this.tip.textContent = 'Prima togli quello che c\'è sopra.';
-      return;
-    }
     if (!it) {
       sfx.cancel();
       this.tip.textContent = this.fixedAt(this.cursor.x, this.cursor.y) ? 'Questo è murato: non si sposta.' : 'Qui non c\'è niente da spostare.';
@@ -185,11 +180,14 @@ export class ArrangeMode {
     this.origin = it;
     this.host.rebuild(it.uid);
     this.render();
+    // what stands on it comes along (it is hidden while she carries the piece)
+    const n = ridersOf(this.home(), it.uid, ROOMS).length;
+    if (n) this.tip.textContent = n === 1 ? "Con quello che c'è sopra: viene anche lui." : `Con le ${n} cose che ci sono sopra: vengono anche loro.`;
   }
 
   private toBag(): void {
     if (!this.held) return;
-    if (this.origin) store.set({ ...store.state, home: toBackpack(this.home(), this.origin.uid) });
+    if (this.origin) store.set({ ...store.state, home: toBackpackWithRiders(this.home(), this.origin.uid, ROOMS) });
     sfx.close();
     this.tip.textContent = 'Messo nello zaino.';
     this.drop(false);

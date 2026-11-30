@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomDef } from '../world/types';
-import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementOf, placementProblem, registerTemplate, registerViews, setSpriteCheck, stillWorks, resetRoom, toBackpack, turnsOf, type HomeState } from './home';
+import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placeWithRiders, placementOf, placementProblem, ridersOf, toBackpackWithRiders, registerTemplate, registerViews, setSpriteCheck, stillWorks, resetRoom, toBackpack, turnsOf, type HomeState } from './home';
 
 // a 7x8 room: back wall rows 0-2, floor rows 3-6 between the side trims, door at the bottom
 const room: RoomDef = {
@@ -299,5 +299,57 @@ describe('a turned piece: what Arreda shows is where it goes', () => {
   it('the mirrored side keeps its back against the other wall', () => {
     // side view drawn 32px wide: flush left (dx -5) facing right, so flush right (dx +5) mirrored
     expect(placementOf({ ...sofa, turn: 3 }, 2, 3, rooms, (s) => (s === 'gen:provaDivano@side' ? 32 : 0))).toMatchObject({ flip: true, dx: 5 });
+  });
+});
+
+describe('moving a piece with things on top', () => {
+  // a 2x1 table with a surface; a moka on each of its tiles
+  const roomM: RoomDef = { ...room, placements: [] };
+  const roomsM = { camera: roomM };
+  registerTemplate('gen:provaTavolo', { w: 2, surface: { dy: -10 } });
+  registerTemplate('gen:mokaTray', { layer: 'surface', solid: false });
+  const table = { uid: 't#1', sprite: 'gen:provaTavolo' as const };
+  const moka1 = { uid: 'm#1', sprite: 'gen:mokaTray' as const };
+  const moka2 = { uid: 'm#2', sprite: 'gen:mokaTray' as const };
+  const start = (): HomeState => {
+    let h: HomeState = { placed: [], backpack: [], known: ['camera'] };
+    h = placeItem(h, table, 'camera', 1, 3);
+    h = placeItem(h, moka1, 'camera', 1, 3);
+    return placeItem(h, moka2, 'camera', 2, 3);
+  };
+
+  it('the things on top move with it, in the same spots', () => {
+    expect(ridersOf(start(), 't#1', roomsM).map((r) => r.uid)).toEqual(['m#1', 'm#2']);
+    const h = placeWithRiders(start(), table, 'camera', 3, 5, roomsM);
+    const at = (uid: string) => h.placed.find((p) => p.uid === uid);
+    expect(at('t#1')).toMatchObject({ x: 3, y: 5 });
+    expect(at('m#1')).toMatchObject({ x: 3, y: 5 });
+    expect(at('m#2')).toMatchObject({ x: 4, y: 5 });
+  });
+
+  it('while it is in her hands, the things on top do not get in the way', () => {
+    expect(placementProblem(roomM, start(), table, 2, 3, roomsM)).toBeNull();
+  });
+
+  it('what no longer fits on the top goes in the backpack', () => {
+    registerTemplate('gen:provaSgabello', { surface: { dy: -10 } });
+    // in her hands the table becomes one tile wide (as when a piece turns and gets narrower)
+    const h = placeWithRiders(start(), { uid: 't#1', sprite: 'gen:provaSgabello' }, 'camera', 4, 5, roomsM);
+    expect(h.placed.filter((p) => p.uid.startsWith('m#'))).toHaveLength(1);
+    expect(h.backpack.map((b) => b.uid)).toHaveLength(1);
+  });
+
+  it('into the backpack, it takes the things on top with it', () => {
+    const h = toBackpackWithRiders(start(), 't#1', roomsM);
+    expect(h.placed).toEqual([]);
+    expect(h.backpack.map((b) => b.uid)).toEqual(['t#1', 'm#1', 'm#2']);
+  });
+
+  it('a rug carries nothing: what stands on it stays', () => {
+    registerTemplate('gen:provaTappeto', { w: 2, h: 2, layer: 'floor' });
+    let h: HomeState = { placed: [], backpack: [], known: ['camera'] };
+    h = placeItem(h, { uid: 'r#1', sprite: 'gen:provaTappeto' }, 'camera', 1, 4);
+    h = placeItem(h, { uid: 'c#1', sprite: 'nightstand' }, 'camera', 1, 4);
+    expect(ridersOf(h, 'r#1', roomsM)).toEqual([]);
   });
 });
