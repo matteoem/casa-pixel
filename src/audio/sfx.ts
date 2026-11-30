@@ -88,6 +88,12 @@ export const sfx = {
     tone(1175, 0.08, { type: 'square', gain: 0.045, delay: 0.05 });
   },
   cancel: () => tone(392, 0.08, { type: 'square', gain: 0.045, slide: 0.7 }),
+  /** "tap to start": three bright rising notes */
+  start: () => {
+    tone(784, 0.07, { type: 'square', gain: 0.045 });
+    tone(988, 0.07, { type: 'square', gain: 0.045, delay: 0.07 });
+    tone(1568, 0.16, { type: 'square', gain: 0.05, delay: 0.14 });
+  },
   coin: () => playSample('moneta') || synthCoin(),
   levelUp: () => playSample('livello') || synthLevelUp(),
   door: () => noise(0.35, { freq: 500, q: 0.7, gain: 0.08, type: 'lowpass' }),

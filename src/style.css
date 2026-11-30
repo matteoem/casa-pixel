@@ -3152,3 +3152,56 @@ body.arranging .tutorial-goal {
 @keyframes title-blink {
   to { visibility: hidden; }
 }
+
+/* tapped: the label pops, the logo bounces, she hops, a soft cream flash */
+.title-go .title-start {
+  animation: title-pop 0.35s ease-out forwards;
+}
+@keyframes title-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); color: #fff; }
+  100% { transform: scale(1.15); }
+}
+.title-go .title-logo,
+.title-go .title-logo-text {
+  animation: title-boing 0.45s ease-out;
+}
+@keyframes title-boing {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.08, 0.94); }
+  70% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1); }
+}
+.title-go .title-hero {
+  animation: title-jump 0.45s ease-out;
+}
+@keyframes title-jump {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -6px; }
+}
+.title-go::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff8ee;
+  opacity: 0;
+  animation: title-flash 0.7s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes title-flash {
+  0%, 35% { opacity: 0; }
+  100% { opacity: 1; }
+}
+/* and the saves menu comes out of that flash: a cream veil over it that fades away */
+.slots-veil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #fff8ee;
+  pointer-events: none;
+  animation: slots-in 0.45s ease-out forwards;
+}
+@keyframes slots-in {
+  to { opacity: 0; }
+}

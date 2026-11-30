@@ -1,4 +1,5 @@
 import playerUrl from '../assets/player.png';
+import { sfx } from '../audio/sfx';
 import { h } from './modal';
 
 /**
@@ -25,12 +26,20 @@ export function showTitle(root: HTMLElement, subtitle?: string): Promise<void> {
     me.style.backgroundImage = `url(${playerUrl})`;
     veil.append(h('div', 'title-rays'), h('div', 'title-dots'), me, h('div', 'title-box', undefined, [mark, h('div', 'title-sub', subtitle ?? PUBLIC_SUBTITLE), h('div', 'title-start', 'Tocca per iniziare')]));
     root.append(veil);
+    let gone = false;
     const go = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
+      if (gone) return;
+      gone = true;
       window.removeEventListener('keydown', go, true);
-      veil.remove();
-      resolve();
+      // she sees and hears that it worked: a little jingle, everything pops, a soft flash
+      sfx.start();
+      veil.classList.add('title-go');
+      window.setTimeout(() => {
+        veil.remove();
+        resolve();
+      }, 700);
     };
     veil.addEventListener('pointerup', go, { once: true });
     window.addEventListener('keydown', go, true);
