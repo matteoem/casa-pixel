@@ -3,7 +3,7 @@ import { mealDue } from './calendar';
 import type { GameState } from './state';
 import { missingFor } from './pantry';
 import { hasSprite } from '../art/sprites';
-import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
+import { INGREDIENTS, RECIPE_BOOK, SPOILS_AFTER } from '../content/cookbook';
 import {
   applyCooking,
   cookBonus,
@@ -96,6 +96,8 @@ describe('recipe book data', () => {
 
   it('every ingredient and every recipe has its sprite', () => {
     for (const id of Object.keys(INGREDIENTS)) expect(hasSprite('ingredients', id), id).toBe(true);
+    // what goes off when she stays away is a real ingredient
+    for (const id of Object.keys(SPOILS_AFTER)) expect(INGREDIENTS[id], id).toBeDefined();
     for (const r of RECIPE_BOOK) expect(hasSprite('dishes', r.id), r.id).toBe(true);
   });
 

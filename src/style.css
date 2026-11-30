@@ -572,6 +572,100 @@ body {
   color: var(--gold);
 }
 
+/* her goal of the day, as a player: quizzes and scheda */
+.badge-goal {
+  padding-left: calc(var(--px) * 3);
+  border-left: calc(var(--px) * 0.6) solid rgba(255, 246, 227, 0.3);
+  color: #ffc9c2;
+}
+
+.badge-goal.done {
+  color: #a8e6b0;
+}
+
+.day-goal .goal-rows {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+
+.goal-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+
+.goal-check {
+  width: calc(var(--px) * 8);
+  height: calc(var(--px) * 8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: calc(var(--px) * 1) solid var(--plum);
+  border-radius: calc(var(--px) * 1.5);
+  background: #fff;
+  color: #2e8b57;
+}
+
+.goal-row.done span:last-child {
+  color: #2e8b57;
+}
+
+.goal-note {
+  font-size: calc(var(--px) * 7);
+}
+
+.goal-note.sad {
+  color: #a4434b;
+}
+
+/* the vacuum: how clean the house is */
+.vacuum-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 4);
+  background: rgba(62, 39, 49, 0.88);
+  color: var(--paper-light);
+  border-radius: calc(var(--px) * 2.5);
+  font-size: calc(var(--px) * 6.5);
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.vacuum-hud span {
+  white-space: nowrap;
+}
+
+.vacuum-hud.hidden {
+  opacity: 0;
+}
+
+.vacuum-bar {
+  width: calc(var(--px) * 46);
+  height: calc(var(--px) * 4);
+  background: #2a1719;
+  border-radius: calc(var(--px) * 2);
+  overflow: hidden;
+}
+
+.vacuum-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #7fd1b9, #c9f2e4);
+  transition: width 0.25s;
+}
+
+.vacuum-room {
+  color: var(--gold);
+}
+
 .badge.pop {
   animation: pop 0.4s;
 }

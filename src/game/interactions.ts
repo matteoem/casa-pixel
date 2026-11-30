@@ -1,7 +1,6 @@
 import { TROPHIES } from '../core/trophies';
 import { content, line } from '../content/bundle';
-import { cleanDirt, pendingDirt } from '../core/dirt';
-import { DIRT_SPOTS } from '../world/dirt';
+import { vacuumHolder } from './vacuum';
 import { FLAVOR } from '../content/flavor';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { applyCooking, cookLevelFor, stepsToPlay, unlockedRecipes } from '../core/cooking';
@@ -9,6 +8,7 @@ import { mealDue, PHASE_LABEL, quickMeal, sleep, type Meal } from '../core/calen
 import { sfx } from '../audio/sfx';
 import { emit } from './signals';
 import { EVENT_REWARD, eventDue, markEvent } from '../core/events';
+import { CHORE_REWARD } from '../core/economy';
 import { applyChore, applyScheda, MAX_ERRORS, questStatus, schedeToday, todaysQuests } from '../core/state';
 import { services } from '../services';
 import { choose, fade, pickNumber, think } from '../ui/overlays';
@@ -28,7 +28,7 @@ import { chatAbout } from './chat';
 
 /**
  * What happens when she presses A on something. Gameplay objects (armchair, stove, fridge,
- * shower, bed, dirt) run little flows; everything else shows its flavour lines.
+ * shower, bed, the vacuum) run little flows; everything else shows its flavour lines.
  * Returns a promise that resolves when the flow is over (the scene waits, controls blocked).
  *
  * Time: the house lives on the game's own clock (gameNow: day N, mattina / pomeriggio / sera,
@@ -60,8 +60,9 @@ export function pendingQuestObjects(): Set<string> {
   // meal time: the stove sparkles; in the evening, the bed (sleep moves on to the next day)
   if (mealDue(store.state.calendar)) pending.add('fornelli');
   else pending.add('letto');
-  // cleaning day: every stain and bag still around sparkles
-  for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS)) pending.add(`dirt:${d.id}`);
+  // the house to clean: the nook with the vacuum sparkles (until she takes it)
+  const cleaning = questStatus(store.state, gameNow(), now()).find((q) => q.id === 'pulire');
+  if (cleaning && !cleaning.done && !vacuumHolder()?.holding()) pending.add('ripostiglio');
   return pending;
 }
 
@@ -83,7 +84,7 @@ export async function interact(id: string): Promise<void> {
     if (it) await think(services().hud, services().modals, [it.title, 'Comprato con le monetine.'], it.big);
     return;
   }
-  if (id.startsWith('dirt:')) return cleanSpot(id.slice(5));
+  if (id === 'ripostiglio') return storageNook();
   if (id.startsWith('piedistallo:')) {
     // the Hall of Fame: what stands here, or how to win it
     const t = TROPHIES[Number(id.slice(12))];
@@ -103,21 +104,28 @@ export async function interact(id: string): Promise<void> {
   if (lines.length) await say(lines);
 }
 
-async function cleanSpot(spotId: string): Promise<void> {
-  const { hud } = services();
-  const spot = DIRT_SPOTS.find((d) => d.id === spotId);
-  if (!spot) return;
-  if (spot.kind === 'bag') sfx.whoosh();
-  else sfx.scrub();
-  await fade(hud, spot.kind === 'bag' ? 'giù le scale, nel bidone…' : 'strofina, strofina…', 900);
-  const r = cleanDirt(store.state, spotId, gameNow(), DIRT_SPOTS);
-  store.set(r.state);
-  if (r.finished) {
-    sfx.levelUp();
-    await say([...variantLines('chore.pulire', ['Casa pulita!', 'Finalmente si respira.']), '+8 XP, +3 monetine']);
-  } else {
-    await say([spot.kind === 'bag' ? 'Sacchetto buttato.' : 'Via la macchia.', r.left === 1 ? 'Ne manca una sola.' : `Ne mancano ${r.left}.`]);
+/** The nook behind the wardrobe: the vacuum lives here. */
+async function storageNook(): Promise<void> {
+  const { hud, modals } = services();
+  const holder = vacuumHolder();
+  if (holder?.holding()) {
+    const pick = await choose(hud, modals, "Rimetto a posto l'aspirapolvere?", ['Sì, per ora basta', 'No, continuo']);
+    if (pick === 0) holder.putAway();
+    return;
   }
+  const cleaning = questStatus(store.state, gameNow(), now()).find((q) => q.id === 'pulire');
+  if (!holder || !cleaning || cleaning.done) {
+    await say([...(FLAVOR.ripostiglio ?? []), 'Per oggi la casa è pulita.']);
+    return;
+  }
+  await say(["Lo spazietto dietro l'armadio.", "Infilo il braccio… ecco l'aspirapolvere!", 'Dove c’è polvere, ci passo sopra.']);
+  holder.take();
+}
+
+/** The last dusty room is clean: the party, and the vacuum goes back in its nook. */
+export async function houseCleaned(): Promise<void> {
+  sfx.levelUp();
+  await say([...variantLines('chore.pulire', ['Casa pulita!', 'Finalmente si respira.']), `+${CHORE_REWARD.xp} XP, +${CHORE_REWARD.coins} monetine`, "L'aspirapolvere torna nel ripostiglio."]);
 }
 
 async function registerScheda(): Promise<void> {

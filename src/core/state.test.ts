@@ -33,11 +33,11 @@ describe('registering a scheda', () => {
 });
 
 describe('daily quests', () => {
-  it('every day has the scheda as main quest plus 2-3 chores, the same all day long', () => {
+  it('every day: the scheda as main quest, the quizzes, the vacuuming and 2 more chores (all 3 at the weekend), the same all day long', () => {
     const q = questsForDay('2026-12-01');
-    expect(q[0]?.id).toBe('scheda');
-    expect(q.length).toBeGreaterThanOrEqual(3);
-    expect(q.length).toBeLessThanOrEqual(4);
+    expect(q.map((x) => x.id).slice(0, 3)).toEqual(['scheda', 'quiz', 'pulire']);
+    expect(q).toHaveLength(5);
+    expect(questsForDay('2026-12-05', true)).toHaveLength(6);
     expect(questsForDay('2026-12-01')).toEqual(q);
   });
 

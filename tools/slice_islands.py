@@ -1,5 +1,5 @@
 """Cut a generated sheet whose objects are NOT on a regular grid and whose background may be
-plain white or magenta (exports sometimes lose the magenta).
+plain white or magenta (exports sometimes lose the magenta), or dark with a glow.
 
     python tools/slice_islands.py <sheet> <out_dir> name:WxH[:top][:w] ...   ("-" skips an object; :top for things hung on a wall; :w exactly W wide; :x exactly W x H)
 
@@ -29,6 +29,18 @@ def background(rgb: np.ndarray) -> np.ndarray:
     labels, _ = ndimage.label(near)
     border = set(np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))) - {0}
     return np.isin(labels, list(border))
+
+
+def dark_foreground(rgb: np.ndarray) -> np.ndarray:
+    """A sheet on a dark, glowing background: the objects are the light pixels plus their dark
+    brown outline (warm and saturated, unlike the grey-green glow); holes inside are filled."""
+    r, g, b = (rgb[..., i].astype(int) for i in range(3))
+    lum = 0.3 * r + 0.59 * g + 0.11 * b
+    outline = (r > 40) & (b < 0.5 * r) & (r - g > 12)
+    fg = outline | (lum > 95)
+    fg = ndimage.binary_closing(fg, iterations=2)
+    fg = ndimage.binary_fill_holes(fg)
+    return ndimage.binary_opening(fg, iterations=2)
 
 
 def islands(fg: np.ndarray) -> list[tuple[slice, slice, np.ndarray]]:
@@ -83,7 +95,13 @@ def main() -> None:
     rgb = np.asarray(img.convert('RGB'))
     alpha = np.asarray(img.convert('RGBA'))[..., 3]
     # a transparent PNG: the objects are the (almost) opaque pixels; soft glows around them are dropped
-    fg = alpha >= 200 if (alpha == 0).mean() > 0.2 else ~background(rgb)
+    corner = np.median(np.array([rgb[2, 2], rgb[2, -3], rgb[-3, 2], rgb[-3, -3]], dtype=float), axis=0)
+    if (alpha == 0).mean() > 0.2:
+        fg = alpha >= 200
+    elif corner.mean() < 60:
+        fg = dark_foreground(rgb)  # dark background with a glow around the objects
+    else:
+        fg = ~background(rgb)
     found = islands(fg)
     if len(found) != len(specs):
         for ys, xs, _ in found:

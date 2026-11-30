@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { claimStreakRewards, STREAK_REWARDS, streakOf } from './streak';
-import { newState } from './state';
+import { applyScheda, newState } from './state';
 import { recordAnswers } from './stats';
 
 const days = (from: string, n: number, skip: number[] = []): string[] => {
@@ -36,10 +36,10 @@ describe('the streak: days in a row with the 10 quizzes', () => {
   });
 });
 
-describe('the days are recorded when she reaches the 10 quizzes', () => {
+describe('the days are recorded when the day is full (10 quizzes and a scheda)', () => {
   it('reaching the goal marks the real day; every quiz counts in the total', () => {
     const now = new Date(2026, 11, 3, 18);
-    let s = recordAnswers(newState(), { '1': { answered: 6, wrong: 1 } }, now);
+    let s = recordAnswers(applyScheda(newState(), 3, now).state, { '1': { answered: 6, wrong: 1 } }, now);
     expect(s.streakDays).toEqual([]);
     s = recordAnswers(s, { '2': { answered: 5, wrong: 0 } }, now);
     expect(s.streakDays).toEqual(['2026-12-03']);

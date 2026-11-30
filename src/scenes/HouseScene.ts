@@ -1,20 +1,23 @@
 import * as Phaser from 'phaser';
 import { PLAYER_SHEET_KEY, furnitureTexture } from '../art/textures';
+import { hasSprite } from '../art/sprites';
 import type { TileKey } from '../art/tiles';
 import { GAME_HEIGHT, GAME_WIDTH, SCREEN_TILES_H, SCREEN_TILES_W, TILE_SIZE as T, WALL_ROWS } from '../config';
 import { FLAVOR } from '../content/flavor';
 import { lightingAt, type Lighting } from '../core/lighting';
-import { sfx } from '../audio/sfx';
+import { sfx, vacuumHum } from '../audio/sfx';
+import { INGREDIENTS } from '../content/cookbook';
+import { neglectOf, type Neglect } from '../core/daily';
+import { checkIn } from '../game/checkIn';
+import { dustIn, FIND_TEXT, progressOf, setVacuumHolder, sweep } from '../game/vacuum';
 import { content } from '../content/bundle';
 import { receiveGifts } from '../core/shop';
-import { pendingDirt } from '../core/dirt';
-import { DIRT_SPOTS } from '../world/dirt';
-import { greet, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
+import { greet, houseCleaned, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
 import { setKitchenLauncher } from '../game/kitchen';
 import { introIfNeeded, runTutorial } from '../game/onboarding';
 import { emit, on } from '../game/signals';
 import { music } from '../audio/music';
-import { gameNow, store } from '../game/store';
+import { gameNow, now, store } from '../game/store';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
 import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } from '../world/geometry';
@@ -67,7 +70,20 @@ interface LoadedRoom {
   /** top-left of the screen region the room is drawn in */
   regionX: number;
   regionY: number;
+  /** the dusty tiles ("x,y") still to vacuum, with their drawing */
+  dust: Map<string, Phaser.GameObjects.Image>;
 }
+
+/** Plants droop when she stays away. */
+const PLANT = /plant|monstera|cactus|fiddleFig|potGeranium|potLemon|potLavender/i;
+
+/** The vacuum drawn in code (until the drawn sheet arrives): rows of palette letters. */
+const VACUUM_COLORS: Record<string, string> = { o: '#3b2430', m: '#7fd1b9', M: '#4fa58c', l: '#c9f2e4', g: '#4a4058', c: '#d9eef5', d: '#5c5866', y: '#ffe27a', s: '#9a95a3' };
+const VACUUM_ROWS: Record<'down' | 'up' | 'right', readonly string[]> = {
+  down: ['...oooo...', '...oggo...', '...oooo...', '...omMo...', '...omMo...', '...omMo...', '...omMo...', '..oooooo..', '..olmmMo..', '..occcMo..', '..occcMo..', '..olmmMo..', '..oMMMMo..', '.oooooooo.', 'oddddddddo', 'odyyddsddo', 'oddddddddo', '.oooooooo.'],
+  up: ['.oooooooo.', 'oddddddddo', 'odsddddddo', '.oooooooo.', '..oMMMMo..', '..olmmMo..', '..olmmMo..', '..oooooo..', '...omMo...', '...omMo...', '...omMo...', '...omMo...', '...oooo...', '...oggo...', '...oggo...', '...oooo...'],
+  right: ['ooo.............', 'oggo............', 'oggmo...........', '.oomMo..........', '...omMo.........', '....omMo........', '.....omMo.......', '......omMo......', '.......oooooo...', '.......olmmMo...', '......olcccMo...', '......olcccMo...', '......oMMMMMo...', '......ooooooooo.', '.....odddddddddo', '.....oddddddyydo', '.....odddddddddo', '......ooooooooo.'],
+};
 
 /** The house: one room per screen, grid movement, Zelda-style sliding between rooms. */
 export class HouseScene extends Phaser.Scene {
@@ -87,6 +103,13 @@ export class HouseScene extends Phaser.Scene {
   private arranging: ArrangeMode | null = null;
   /** the piece in her hands while arranging: left out of the room drawing */
   private hiddenUid: string | null = null;
+  /** she holds the vacuum (switched on) */
+  private vacuumOn = false;
+  private vacuumImg!: Phaser.GameObjects.Image;
+  private hum: { stop: () => void } | null = null;
+  private vacuumHud!: { el: HTMLElement; fill: HTMLElement; pct: HTMLElement; room: HTMLElement };
+  /** how sad the house is (days without quizzes): see core/daily.ts */
+  private neglect: Neglect = 0;
 
   constructor() {
     super('House');
@@ -101,6 +124,17 @@ export class HouseScene extends Phaser.Scene {
     this.playerShadow = this.add.image(0, 0, this.shadowTexture(12, 5)).setOrigin(0.5, 0.5).setAlpha(0.35).setDepth(DEPTH_SHADOW + 1);
     this.player = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 'down-0').setOrigin(0.5, 1);
     this.placePlayer(start.x, start.y, start.facing);
+    this.vacuumImg = this.add.image(0, 0, this.vacuumTexture('down')).setVisible(false);
+    this.mountVacuumHud();
+    setVacuumHolder({ holding: () => this.vacuumOn, take: () => this.takeVacuum(), putAway: () => this.putAwayVacuum() });
+    // a sad house: now and then she sighs (2 days away) or yawns (3)
+    this.time.addEvent({
+      delay: 7000,
+      loop: true,
+      callback: () => {
+        if (this.neglect >= 2 && !this.moving && !this.sliding && !this.busy && !services().dialog.isOpen) this.showEmote(this.neglect === 3 ? 'zzz' : 'sweat');
+      },
+    });
     // idle blink every few seconds
     this.time.addEvent({
       delay: 3600,
@@ -132,7 +166,7 @@ export class HouseScene extends Phaser.Scene {
         this.busy = false;
         // first time: the tutorial guides her while she plays; afterwards the usual greeting
         if (!store.state.tutorialDone) void runTutorial();
-        else void this.withBusy(greet());
+        else void this.withBusy(checkIn().then(() => greet()));
       });
     // the cooking minigame runs as its own scene while the house waits, paused
     setKitchenLauncher(
@@ -199,7 +233,7 @@ export class HouseScene extends Phaser.Scene {
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
     const c = store.state.calendar;
-    return `${c.day}:${c.phase}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',');
+    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',');
   }
 
   private updateHint(): void {
@@ -299,15 +333,10 @@ export class HouseScene extends Phaser.Scene {
     ).then(() => this.refreshRoom());
   }
 
-  /** The room as arranged, plus today's dirt, the parcels and the trophies. */
+  /** The room as arranged, plus the parcels and the trophies. */
   private withPosters(def: RoomDef): RoomDef {
     // posters are pieces of the house now (hung with Arreda): composeRoom already has them
     const extra: Placement[] = [];
-    // cleaning day: stains (walk over them) and rubbish bags (solid, in spots that block no path)
-    // (a spot where she has put a piece of furniture is skipped)
-    for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS).filter((x) => x.room === def.id && isWalkable(def, x.x, x.y))) {
-      extra.push({ sprite: d.kind === 'bag' ? 'gen:trashBag' : 'gen:dirtStain', x: d.x, y: d.y, solid: d.kind === 'bag', shadow: d.kind === 'bag', interact: `dirt:${d.id}` });
-    }
     // the Hall of Fame: each trophy she won stands on its pedestal
     if (def.id === 'grotta') {
       TROPHIES.forEach((t, i) => {
@@ -335,6 +364,7 @@ export class HouseScene extends Phaser.Scene {
 
   override update(): void {
     this.playerShadow.setPosition(this.player.x, this.player.y - 1);
+    this.placeVacuum();
     this.seeThroughHud();
     this.updateHint();
     if (this.sliding) return;
@@ -391,7 +421,11 @@ export class HouseScene extends Phaser.Scene {
     const nx = this.tx + dx;
     const ny = this.ty + dy;
     const def = this.room.def;
-    if (!isWalkable(def, nx, ny)) return;
+    if (!isWalkable(def, nx, ny)) {
+      // against a wall or a piece of furniture: the nozzle still cleans the tile in front
+      if (this.vacuumOn) this.sweepHere();
+      return;
+    }
     const door = doorAt(def, nx, ny);
     if (door && !ROOMS[door.to]) {
       services().dialog.show((door.to === 'esterno' ? FLAVOR.cancello : FLAVOR.cantiere) ?? []);
@@ -405,12 +439,14 @@ export class HouseScene extends Phaser.Scene {
     const to = this.worldOf(nx, ny);
     this.shadeFor(nx, ny);
     this.player.setDepth(Math.max(this.player.y, to.y) + 0.1);
-    this.time.delayedCall(STEP_MS / 2, () => this.player.setFrame(`${this.facing}-0`));
+    // three days away: she drags her feet
+    const ms = this.neglect === 3 ? Math.round(STEP_MS * 1.4) : STEP_MS;
+    this.time.delayedCall(ms / 2, () => this.player.setFrame(`${this.facing}-0`));
     this.tweens.add({
       targets: this.player,
       x: to.x,
       y: to.y,
-      duration: STEP_MS,
+      duration: ms,
       onComplete: () => {
         this.tx = nx;
         this.ty = ny;
@@ -418,6 +454,7 @@ export class HouseScene extends Phaser.Scene {
         this.moving = false;
         emit('moved');
         if (door) this.goThrough(door);
+        else if (this.vacuumOn) this.sweepHere();
       },
     });
   }
@@ -483,6 +520,10 @@ export class HouseScene extends Phaser.Scene {
         this.placePlayer(door.arrive.x, door.arrive.y, door.arrive.facing);
         this.sliding = false;
         services().toast(target.name);
+        if (this.vacuumOn) {
+          this.updateVacuumHud();
+          this.sweepHere();
+        }
       },
     });
   }
@@ -534,7 +575,11 @@ export class HouseScene extends Phaser.Scene {
   /** Going down the stairs she walks into the shade. */
   private shadeFor(x: number, y: number): void {
     const k = this.descentAt(x, y);
-    if (k <= 0) this.player.clearTint();
+    // three days away: she looks a bit pale
+    if (k <= 0) {
+      if (this.neglect === 3) this.player.setTint(0xe6dcd6);
+      else this.player.clearTint();
+    }
     else {
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(0xffffff), Phaser.Display.Color.ValueToColor(0x8f8aa6), 100, Math.round(k * 100));
       this.player.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
@@ -566,6 +611,7 @@ export class HouseScene extends Phaser.Scene {
     // the room as she arranged it (fixed pieces + her furniture), then posters and dirt
     const def = this.withPosters(composeRoom(baseDef, homeOf(store.state.home, ROOMS), ROOMS, this.hiddenUid ?? undefined));
     const pending = pendingQuestObjects();
+    this.neglect = neglectOf(store.state, now());
     const ox = regionX + Math.floor((SCREEN_TILES_W - def.width) / 2) * T;
     const oy = regionY + Math.floor((SCREEN_TILES_H - def.height) / 2) * T;
     const objects: Phaser.GameObjects.GameObject[] = [];
@@ -578,6 +624,17 @@ export class HouseScene extends Phaser.Scene {
       for (let x = 0; x < def.width; x++) {
         add(this.add.image(ox + x * T, oy + y * T, `tile:${this.tileFor(def, x, y)}`).setOrigin(0, 0).setDepth(DEPTH_TILES));
       }
+    }
+    // the dust to vacuum (on the floor, over the rugs)
+    const dust = new Map<string, Phaser.GameObjects.Image>();
+    for (const key of dustIn(def.id)) {
+      const [x, y] = key.split(',').map(Number) as [number, number];
+      dust.set(key, add(this.add.image(ox + x * T, oy + y * T, this.dustTexture((x * 5 + y * 3) % 3)).setOrigin(0, 0).setDepth(DEPTH_FLOOR_DECOR + 0.2)));
+    }
+    // days away: cobwebs in the top corners (indoors)
+    if (this.neglect >= 2 && !def.wall) {
+      add(this.add.image(ox + T, oy, this.cobwebTexture()).setOrigin(0, 0).setDepth(DEPTH_WALL_DECOR + 1).setAlpha(0.85));
+      add(this.add.image(ox + (def.width - 1) * T, oy, this.cobwebTexture()).setOrigin(1, 0).setFlipX(true).setDepth(DEPTH_WALL_DECOR + 1).setAlpha(0.85));
     }
     // soft shadow the back wall casts on the floor
     add(this.add.rectangle(ox + T, oy + WALL_ROWS * T, (def.width - 2) * T, 5, SHADOW_COLOR, 0.22).setOrigin(0, 0).setDepth(DEPTH_SHADOW));
@@ -629,6 +686,8 @@ export class HouseScene extends Phaser.Scene {
         img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, bottom + dy).setDepth(p.depthRow !== undefined ? oy + p.depthRow * T : bottom);
         if (p.shadow ?? true) this.addShadow(p, img, add);
       }
+      // days away: the plants droop and lose their colour
+      if (this.neglect >= 1 && (PLANT.test(p.sprite) || p.interact === 'pianta')) img.setTint(0xcfc08a).setScale(1, this.neglect >= 2 ? 0.86 : 0.93);
       if (p.light && this.lighting.lampsOn) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);
       if (p.interact && pending.has(p.interact)) {
         // the nook hides behind the wardrobe: put its sparkle where its edge peeks out
@@ -658,7 +717,216 @@ export class HouseScene extends Phaser.Scene {
           .setDepth(DEPTH_TINT),
       );
     }
-    return { def, ox, oy, objects, regionX, regionY };
+    return { def, ox, oy, objects, regionX, regionY, dust };
+  }
+
+  // --- the vacuum ---------------------------------------------------------------
+
+  private takeVacuum(): void {
+    if (this.vacuumOn) return;
+    this.vacuumOn = true;
+    this.hum = vacuumHum();
+    this.vacuumImg.setVisible(true);
+    this.vacuumHud.el.classList.remove('hidden');
+    this.refreshRoom(); // the nook stops sparkling
+    this.updateVacuumHud();
+    this.sweepHere();
+  }
+
+  private putAwayVacuum(): void {
+    if (!this.vacuumOn) return;
+    this.vacuumOn = false;
+    this.hum?.stop();
+    this.hum = null;
+    this.vacuumImg.setVisible(false);
+    this.vacuumHud.el.classList.add('hidden');
+    this.refreshRoom();
+  }
+
+  /** The vacuum in her hands, on the side she faces; it rocks while she walks. */
+  private placeVacuum(): void {
+    if (!this.vacuumOn) return;
+    const p = this.player;
+    const f = this.facing;
+    const rock = this.moving ? Math.round(Math.sin(this.time.now / 40)) : 0;
+    const img = this.vacuumImg.setTexture(this.vacuumTexture(f === 'left' ? 'right' : f)).setFlipX(f === 'left');
+    if (f === 'down') img.setOrigin(0.5, 1).setPosition(p.x + 3, p.y + 4 + rock).setDepth(p.depth + 0.01);
+    else if (f === 'up') img.setOrigin(0.5, 1).setPosition(p.x + 6, p.y - 7 + rock).setDepth(p.depth - 0.01);
+    else if (f === 'right') img.setOrigin(0, 1).setPosition(p.x - 2 + rock, p.y + 1).setDepth(p.depth + 0.01);
+    else img.setOrigin(1, 1).setPosition(p.x + 2 - rock, p.y + 1).setDepth(p.depth + 0.01);
+  }
+
+  /** Where the dust goes: the nozzle on the floor, in front of her. */
+  private nozzle(): { x: number; y: number } {
+    const { dx, dy } = DELTA[this.facing];
+    return { x: this.player.x + dx * 10, y: this.player.y - 2 + (dy > 0 ? 4 : dy < 0 ? -14 : 0) };
+  }
+
+  /** Cleans the tile she stands on and the one in front (where the nozzle is). */
+  private sweepHere(): void {
+    const room = this.room;
+    if (!room.dust.size) return;
+    const { dx, dy } = DELTA[this.facing];
+    const keys = [`${this.tx + dx},${this.ty + dy}`, `${this.tx},${this.ty}`].filter((k) => room.dust.has(k));
+    if (!keys.length) return;
+    const r = sweep(room.def.id, keys);
+    sfx.suck();
+    for (const k of keys) this.suckTile(room, k, 0);
+    let wait = 0;
+    for (const f of r.found) {
+      const ing = f.ingredient ? INGREDIENTS[f.ingredient]?.name : null;
+      this.time.delayedCall(wait, () => {
+        sfx.coin();
+        this.showEmote('sparkles');
+        this.popFound(room, f.tile, f.kind);
+        services().toast(ing ? `${ing}! ${FIND_TEXT.ingrediente}` : (FIND_TEXT[f.kind] ?? 'Qualcosa sotto la polvere!'));
+      });
+      wait += 1700;
+    }
+    if (r.roomDone) {
+      // the room counts as clean: the last specks fly away by themselves
+      [...room.dust.keys()].forEach((k, i) => this.suckTile(room, k, 120 + i * 18));
+      this.time.delayedCall(wait, () => {
+        sfx.sparkle();
+        services().toast(r.finished ? 'Casa pulita!' : `${room.def.name}: pulito!`);
+      });
+    }
+    this.updateVacuumHud();
+    if (r.finished) {
+      this.time.delayedCall(700 + wait, () => this.putAwayVacuum());
+      void this.withBusy(new Promise((res) => this.time.delayedCall(900 + wait, res)).then(() => houseCleaned()));
+    }
+  }
+
+  /** What was under the dust jumps out of its tile, then fades away. */
+  private popFound(room: LoadedRoom, tile: string, kind: string): void {
+    const drawn = { calzino: 'lostSock', mollettone: 'lostClip', bottone: 'lostButton', scontrino: 'lostReceipt' }[kind];
+    if (!drawn || room !== this.room) return;
+    const [x, y] = tile.split(',').map(Number) as [number, number];
+    const img = this.add.image(room.ox + x * T + T / 2, room.oy + (y + 1) * T - 2, furnitureTexture(this, `gen:${drawn}` as PieceSprite)).setOrigin(0.5, 1).setDepth(DEPTH_TINT + 9);
+    this.tweens.add({ targets: img, y: img.y - 12, duration: 260, ease: 'Quad.easeOut', yoyo: true, hold: 900 });
+    this.tweens.add({ targets: img, alpha: 0, delay: 1500, duration: 300, onComplete: () => img.destroy() });
+  }
+
+  /** The dust of a tile is sucked towards the nozzle, and the floor shines for a moment. */
+  private suckTile(room: LoadedRoom, key: string, delay: number): void {
+    const img = room.dust.get(key);
+    if (!img) return;
+    room.dust.delete(key);
+    const to = this.nozzle();
+    const cx = img.x + T / 2;
+    const cy = img.y + T / 2;
+    this.tweens.add({ targets: img, alpha: 0, delay, duration: 200, onComplete: () => img.destroy() });
+    for (let i = 0; i < 4; i++) {
+      const bit = this.add.rectangle(cx + (i % 2 ? 4 : -4), cy + (i < 2 ? -3 : 3), 1, 1, i % 2 ? 0x8b8680 : 0xb7b0a6).setDepth(DEPTH_TINT - 2);
+      this.tweens.add({ targets: bit, x: to.x, y: to.y, alpha: 0.2, delay: delay + i * 30, duration: 220, ease: 'Quad.easeIn', onComplete: () => bit.destroy() });
+    }
+    const shine = this.add.rectangle(cx, cy, T - 4, T - 4, 0xffffff, 0).setDepth(DEPTH_FLOOR_DECOR + 0.3);
+    this.tweens.add({ targets: shine, fillAlpha: 0.35, delay: delay + 120, duration: 120, yoyo: true, onComplete: () => shine.destroy() });
+  }
+
+  private mountVacuumHud(): void {
+    const el = document.createElement('div');
+    el.className = 'vacuum-hud hidden';
+    const label = document.createElement('span');
+    label.textContent = 'Casa pulita';
+    const bar = document.createElement('span');
+    bar.className = 'vacuum-bar';
+    const fill = document.createElement('span');
+    fill.className = 'vacuum-fill';
+    bar.append(fill);
+    const pct = document.createElement('span');
+    const room = document.createElement('span');
+    room.className = 'vacuum-room';
+    el.append(label, bar, pct, room);
+    services().hud.append(el);
+    this.vacuumHud = { el, fill, pct, room };
+  }
+
+  private updateVacuumHud(): void {
+    const p = progressOf(this.room.def.id);
+    const pct = (k: number) => `${Math.floor(k * 100)}%`;
+    this.vacuumHud.fill.style.width = pct(p.house);
+    this.vacuumHud.pct.textContent = pct(p.house);
+    this.vacuumHud.room.textContent = p.room < 1 ? `${this.room.def.name} ${pct(p.room)}` : `${this.room.def.name} ✓`;
+  }
+
+  private vacuumTexture(view: 'down' | 'up' | 'right'): string {
+    // the drawn sheet (reference/nuovi/aspirapolvere); the one drawn in code if it is missing
+    const drawn = `vacuum${view[0]!.toUpperCase()}${view.slice(1)}`;
+    if (hasSprite('furniture', drawn)) return furnitureTexture(this, `gen:${drawn}` as PieceSprite);
+    const key = `vacuum:${view}`;
+    if (this.textures.exists(key)) return key;
+    const rows = VACUUM_ROWS[view];
+    const c = document.createElement('canvas');
+    c.width = rows[0]!.length;
+    c.height = rows.length;
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    rows.forEach((r, y) => [...r].forEach((ch, x) => {
+      const col = VACUUM_COLORS[ch];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }));
+    this.textures.addCanvas(key, c);
+    return key;
+  }
+
+  /** A tile of dust: grey specks and a fluff ball, three variants. */
+  private dustTexture(variant: number): string {
+    const key = `dust:${variant}`;
+    if (this.textures.exists(key)) return key;
+    const c = document.createElement('canvas');
+    c.width = T;
+    c.height = T;
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    let seed = 1234 + variant * 977;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // a grey film over the whole tile, patchy: next to each other the tiles make one dusty floor
+    for (let y = 0; y < T; y++)
+      for (let x = 0; x < T; x++) {
+        ctx.fillStyle = `rgba(196,190,184,${(0.26 + rnd() * 0.16).toFixed(2)})`;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    const greys = ['rgba(120,112,104,0.85)', 'rgba(150,142,132,0.8)', 'rgba(96,88,84,0.7)', 'rgba(214,208,200,0.85)'];
+    for (let i = 0; i < 34; i++) {
+      ctx.fillStyle = greys[Math.floor(rnd() * greys.length)]!;
+      ctx.fillRect(1 + Math.floor(rnd() * 14), 1 + Math.floor(rnd() * 14), 1, 1);
+    }
+    // a little fluff ball
+    const fx = 3 + Math.floor(rnd() * 8);
+    const fy = 4 + Math.floor(rnd() * 7);
+    ctx.fillStyle = 'rgba(160,152,144,0.8)';
+    ctx.fillRect(fx, fy, 3, 2);
+    ctx.fillRect(fx + 1, fy - 1, 2, 1);
+    ctx.fillStyle = 'rgba(200,194,186,0.8)';
+    ctx.fillRect(fx + 1, fy, 1, 1);
+    this.textures.addCanvas(key, c);
+    return key;
+  }
+
+  /** A cobweb for a top corner (top-left; mirrored for the other one). */
+  private cobwebTexture(): string {
+    const key = 'cobweb';
+    if (this.textures.exists(key)) return key;
+    const c = document.createElement('canvas');
+    c.width = 12;
+    c.height = 12;
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    ctx.fillStyle = 'rgba(235,232,240,0.8)';
+    // three threads from the corner…
+    for (let i = 0; i < 12; i++) {
+      ctx.fillRect(i, 0, 1, 1);
+      ctx.fillRect(0, i, 1, 1);
+      if (i < 9) ctx.fillRect(i, i, 1, 1);
+    }
+    // …and the rings across them
+    for (const r of [4, 7, 10]) {
+      for (let t = 0; t <= r; t++) ctx.fillRect(t, Math.max(0, Math.round(r - t * 0.9)), 1, 1);
+    }
+    this.textures.addCanvas(key, c);
+    return key;
   }
 
   /** Soft shadow under an object, as wide as its sprite, at its feet. */

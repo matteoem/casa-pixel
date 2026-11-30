@@ -13,7 +13,7 @@ const SHORT: Record<string, string> = {
   doccia: 'Doccia',
   chiama: 'Telefonata',
   letto: 'Rifare il letto',
-  pulire: 'Pulire casa',
+  pulire: 'Aspirapolvere',
 };
 
 const FOLD_KEY = 'casa:quests-folded';

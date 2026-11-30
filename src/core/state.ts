@@ -83,6 +83,20 @@ export interface GameState {
   readonly streakRewards: readonly number[];
   /** trophies won, in order */
   readonly trophies: readonly string[];
+  /** today's vacuuming (game day): the dusty rooms, fixed when she starts, and what is clean */
+  readonly vacuum: VacuumDay | null;
+  /** the absence whose spoiled food was already thrown away ("<anchor day>:<level>") */
+  readonly spoiledMark: string | null;
+}
+
+export interface VacuumDay {
+  readonly day: string;
+  readonly rooms: readonly string[];
+  /** room -> clean tiles ("x,y"); a room done is listed in `done` */
+  readonly clean: Readonly<Record<string, readonly string[]>>;
+  readonly done: readonly string[];
+  /** lost things already found (their ids) */
+  readonly found: readonly string[];
 }
 
 /** Marks a first-time tip as shown; `first` says whether it is the first time. */
@@ -92,7 +106,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], trophies: [] };
+  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], trophies: [], vacuum: null, spoiledMark: null };
 }
 
 export const MAX_ERRORS = 30;
@@ -117,7 +131,25 @@ export function applyScheda(state: GameState, errors: number, now: Date): Scheda
     schede: [...state.schede, { day, errors, at: now.toISOString() }],
   };
   const after = levelForXp(next.xp);
-  return { state: next, reward, levelUp: after > before ? after : null };
+  return { state: markFullDay(next, day), reward, levelUp: after > before ? after : null };
+}
+
+// ---- her own goal of the day (real days) ---------------------------------------------------
+
+/** Quizzes answered on a real day (kept for the last 30 days, see stats.ts). */
+export function quizzesOn(state: GameState, day: string): number {
+  return Object.values(state.quizDays[day] ?? {}).reduce((n, [answered]) => n + answered, 0);
+}
+
+/** A full day: the 10 quizzes and a scheda registered, on the same real day. */
+export function isFullDay(state: GameState, day: string): boolean {
+  return quizzesOn(state, day) >= QUIZ_GOAL && state.schede.some((s) => s.day === day);
+}
+
+/** Records the day in `streakDays` once it is full (the days counted before stay as they are). */
+export function markFullDay(state: GameState, day: string): GameState {
+  if (state.streakDays.includes(day) || !isFullDay(state, day)) return state;
+  return { ...state, streakDays: [...state.streakDays, day] };
 }
 
 // ---- daily quests ---------------------------------------------------------------------
@@ -140,7 +172,7 @@ export const QUIZ_GOAL = 10;
 export const CHORES: readonly Quest[] = [
   { id: 'doccia', title: 'Farsi la doccia', where: 'bagno' },
   { id: 'letto', title: 'Rifare il letto', where: 'camera' },
-  { id: 'pulire', title: 'Pulire casa', where: 'macchie e sacchetti in giro per casa' },
+  { id: 'pulire', title: 'Pulire casa', where: "l'aspirapolvere è nel ripostiglio, dietro l'armadio in camera" },
   { id: 'chiama', title: 'Fare una telefonata', where: 'telefono, il pomeriggio' },
 ];
 
@@ -151,10 +183,14 @@ function hash(n: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** The scheda, 10 quiz, and 2 chores on weekdays (3 at the weekend); fixed for the whole day. */
+/**
+ * The scheda, 10 quiz, the vacuuming every day, and 2 more chores on weekdays (all 3 at the
+ * weekend); fixed for the whole day.
+ */
 export function questsForDay(day: string, weekend = false): Quest[] {
   const n = dayNumber(day);
-  const pool = [...CHORES];
+  const pool = CHORES.filter((c) => c.id !== 'pulire');
+  const cleaning = CHORES.find((c) => c.id === 'pulire') as Quest;
   const picked: Quest[] = [];
   const count = weekend ? 3 : 2;
   for (let i = 0; i < count; i++) {
@@ -162,7 +198,7 @@ export function questsForDay(day: string, weekend = false): Quest[] {
     const [q] = pool.splice(k, 1);
     if (q) picked.push(q);
   }
-  return [SCHEDA_QUEST, QUIZ_QUEST, ...picked];
+  return [SCHEDA_QUEST, QUIZ_QUEST, cleaning, ...picked];
 }
 
 export function todaysQuests(now: Date): Quest[] {

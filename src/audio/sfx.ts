@@ -142,4 +142,58 @@ export const sfx = {
   dough: () => varied('impasto') || synthStep(),
   /** the oven timer: it's ready */
   ding: () => playSample('forno') || synthCoin(),
+  /** the vacuum sucks up the dust of a tile */
+  suck: () => noise(0.16, { freq: 3200, q: 0.9, gain: 0.05, type: 'highpass' }),
 };
+
+/**
+ * The vacuum's motor while she holds it switched on: filtered noise and a low hum, faded in and
+ * out. `stop()` switches it off.
+ */
+export function vacuumHum(): { stop: () => void } {
+  const a = audio();
+  const v = volume();
+  if (!a || v <= 0) return { stop: () => {} };
+  const len = a.sampleRate * 2;
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 900;
+  filter.Q.value = 0.7;
+  const hum = a.createOscillator();
+  hum.type = 'sawtooth';
+  hum.frequency.value = 118;
+  const humGain = a.createGain();
+  humGain.gain.value = 0.25;
+  const g = a.createGain();
+  const t0 = a.currentTime;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.045 * v, t0 + 0.35);
+  // the motor spins up: the pitch rises a little
+  filter.frequency.setValueAtTime(500, t0);
+  filter.frequency.exponentialRampToValueAtTime(900, t0 + 0.4);
+  src.connect(filter).connect(g);
+  hum.connect(humGain).connect(g);
+  g.connect(a.destination);
+  src.start(t0);
+  hum.start(t0);
+  let stopped = false;
+  return {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      const t = a.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+      hum.frequency.exponentialRampToValueAtTime(60, t + 0.4);
+      src.stop(t + 0.45);
+      hum.stop(t + 0.45);
+    },
+  };
+}

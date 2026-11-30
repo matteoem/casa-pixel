@@ -80,6 +80,16 @@ export const INGREDIENTS: Readonly<Record<string, { readonly name: string; reado
   vanilla: { name: 'Vaniglia' },
 };
 
+/**
+ * After how many days away the fresh food goes off (core/daily.ts): 2 for meat, fish and fresh
+ * dairy, 3 for the rest of the fresh food. Not listed: it keeps (cupboard, onions, hard cheese…).
+ */
+export const SPOILS_AFTER: Readonly<Record<string, 2 | 3>> = {
+  steak: 2, mince: 2, chashu: 2, ramenEgg: 2, vegBurger: 2, mozzarella: 2, milk: 2, cream: 2,
+  tomato: 3, springOnion: 3, carrot: 3, zucchini: 3, broccoli: 3, lettuce: 3, eggplant: 3, bellPepper: 3, mushrooms: 3,
+  parsley: 3, basil: 3, strawberries: 3, banana: 3, blueberries: 3, egg: 3, butter: 3, guanciale: 3, bread: 3, noodles: 3,
+};
+
 export const RECIPE_BOOK: readonly Recipe[] = [
   {
     // only base ingredients (pasta, oil, water): always possible, even with an empty fridge

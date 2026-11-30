@@ -4,8 +4,7 @@ import { FURNITURE } from '../art/furniture';
 import { TILES } from '../art/tiles';
 import { SCREEN_TILES_H, SCREEN_TILES_W } from '../config';
 import { FLAVOR } from '../content/flavor';
-import { DIRT_SPOTS } from './dirt';
-import { doorAt, exitDirection, interactionAt, isWalkable } from './geometry';
+import { exitDirection, interactionAt, isWalkable } from './geometry';
 import { ROOMS, START } from './rooms';
 import type { RoomDef } from './types';
 
@@ -96,47 +95,6 @@ describe('house data is consistent', () => {
         // 'kind:detail' ids (trophies, pedestals) are answered by the game itself
         if (p.interact && !p.interact.includes(':')) expect(FLAVOR[p.interact], p.interact).toBeDefined();
       }
-    }
-  });
-});
-
-describe('dirt spots', () => {
-  it('are on free floor of a real room, never on a door, all distinct', () => {
-    for (const s of DIRT_SPOTS) {
-      const room = ROOMS[s.room as keyof typeof ROOMS] as RoomDef | undefined;
-      expect(room, s.id).toBeDefined();
-      if (!room) continue;
-      expect(isWalkable(room, s.x, s.y), s.id).toBe(true);
-      expect(doorAt(room, s.x, s.y), s.id).toBeUndefined();
-    }
-    expect(new Set(DIRT_SPOTS.map((s) => `${s.room}:${s.x},${s.y}`)).size).toBe(DIRT_SPOTS.length);
-  });
-
-  it('rubbish bags are solid but, even all at once, never cut off a part of the room', () => {
-    for (const room of rooms) {
-      const bags = DIRT_SPOTS.filter((s) => s.room === room.id && s.kind === 'bag');
-      const withBags: RoomDef = { ...room, placements: [...room.placements, ...bags.map((b) => ({ sprite: 'trashBag' as const, x: b.x, y: b.y }))] };
-      const reach = (def: RoomDef): Set<string> => {
-        const start = def.doors[0];
-        if (!start) return new Set();
-        const seen = new Set([`${start.x},${start.y}`]);
-        const queue = [[start.x, start.y] as const];
-        while (queue.length) {
-          const [x, y] = queue.shift() as readonly [number, number];
-          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-            const k = `${x + dx},${y + dy}`;
-            if (!seen.has(k) && isWalkable(def, x + dx, y + dy)) {
-              seen.add(k);
-              queue.push([x + dx, y + dy]);
-            }
-          }
-        }
-        return seen;
-      };
-      const before = reach(room);
-      const after = reach(withBags);
-      for (const b of bags) before.delete(`${b.x},${b.y}`);
-      expect([...before].filter((k) => !after.has(k)), room.id).toEqual([]);
     }
   });
 });

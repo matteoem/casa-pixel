@@ -1,7 +1,7 @@
 import type { ChapterTally, Grade } from './exam';
 import { applyMinigame } from './quiz';
 import type { Chapter } from './quizBank';
-import { QUIZ_GOAL, type GameState } from './state';
+import { markFullDay, type GameState } from './state';
 import { dayKey, dayNumber } from './time';
 
 /** Chapter stats look at the last 30 days: what she got wrong a month ago no longer says much. */
@@ -28,10 +28,8 @@ export function recordAnswers(state: GameState, byChapter: Grade['byChapter'], n
   }
   days[day] = bucket;
   const added = Object.values(byChapter).reduce((n, t) => n + t.answered, 0);
-  const today_ = Object.values(bucket).reduce((n, [answered]) => n + answered, 0);
-  // the streak: the real day counts once she reaches the day's quizzes
-  const streakDays = today_ >= QUIZ_GOAL && !state.streakDays.includes(day) ? [...state.streakDays, day] : state.streakDays;
-  return { ...state, quizDays: days, quizTotal: (state.quizTotal ?? 0) + added, streakDays };
+  // the streak: the real day counts once it is full (the 10 quizzes and a scheda)
+  return markFullDay({ ...state, quizDays: days, quizTotal: (state.quizTotal ?? 0) + added }, day);
 }
 
 export function applyExam(state: GameState, grade: Grade, now: Date): { state: GameState; reward: { xp: number; coins: number } | null } {
