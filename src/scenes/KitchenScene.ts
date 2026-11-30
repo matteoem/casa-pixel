@@ -1006,7 +1006,8 @@ export class KitchenScene extends Phaser.Scene {
     this.ui.tip.textContent = 'Scola: tieni premuto per inclinare, lascia quando l\'acqua è uscita (prima che cada la pasta!)';
     const cx = W / 2 - 20;
     const cy = 96;
-    const pot = this.keep(this.add.image(cx, cy, 'ui:pot').setScale(2.2).setOrigin(0.8, 0.8));
+    // above the stream: the water shows coming out from under the lip
+    const pot = this.keep(this.add.image(cx, cy, 'ui:pot').setScale(2.2).setOrigin(0.8, 0.8).setDepth(1));
     const stream = this.keep(this.add.graphics());
     const gauge = this.keep(this.add.graphics());
     const lo = 0.68;
@@ -1034,8 +1035,13 @@ export class KitchenScene extends Phaser.Scene {
         if (held) {
           holding = true;
           v = Math.min(1, v + (dt / 1000) * 0.38);
-          pot.setAngle(-70 * v);
-          stream.clear().fillStyle(0x9bc0ea, 0.8).fillRect(cx + 6, cy + 4, 3, 50 * Math.min(1, v * 1.4));
+          // clockwise: the opening goes right, and the water falls from the rim
+          pot.setAngle(70 * v);
+          // the visible lip: between the middle and the corner of the (padded) sprite's top edge
+          const top = pot.getTopCenter(undefined, true);
+          const corner = pot.getTopRight(undefined, true);
+          const rim = { x: top.x + (corner.x - top.x) * 0.55, y: top.y + (corner.y - top.y) * 0.55 + 4 };
+          stream.clear().fillStyle(0x9bc0ea, 0.8).fillRect(Math.round(rim.x) - 1, Math.round(rim.y), 3, 70 * Math.min(1, v * 1.4));
           water.level(1);
           if (v >= 1) finish();
         } else if (holding && v > 0.08) finish();
