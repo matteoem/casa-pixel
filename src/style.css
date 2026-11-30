@@ -3112,7 +3112,8 @@ body.arranging .tutorial-goal {
   text-align: center;
 }
 .title-logo {
-  width: min(72vw, 560px);
+  /* sized on the height too: on a phone held sideways the screen is low */
+  width: min(66vw, 90vh, 560px);
   image-rendering: pixelated;
   animation: title-bounce 2.4s ease-in-out infinite;
 }
