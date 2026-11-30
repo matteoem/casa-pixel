@@ -97,7 +97,8 @@ registerViews('gen:sofa', {
   back: 'gen:sofa@back',
   // from above, a sofa against a side wall looks long: its side view is drawn that way
   side: 'gen:sofa@side',
-  shape: { front: { w: 3, h: 1, dx: 0 }, back: { w: 3, h: 1, dx: 0 }, side: { w: 2, h: 3, dx: 0 } },
+  // side: the drawing starts 5px in; -5 puts its back flush with the wall (mirrored: the other wall)
+  shape: { front: { w: 3, h: 1, dx: 0 }, back: { w: 3, h: 1, dx: 0 }, side: { w: 2, h: 3, dx: -5 } },
 });
 const wide = { front: { dx: -4 }, back: { dx: -4 }, side: { dx: -4 } };
 registerViews('gen:armchairRed', { back: 'gen:armchairRed@back', side: 'gen:armchairRed@side', shape: wide });

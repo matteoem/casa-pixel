@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomDef } from '../world/types';
-import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementProblem, registerTemplate, registerViews, setSpriteCheck, stillWorks, resetRoom, toBackpack, turnsOf, type HomeState } from './home';
+import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementOf, placementProblem, registerTemplate, registerViews, setSpriteCheck, stillWorks, resetRoom, toBackpack, turnsOf, type HomeState } from './home';
 
 // a 7x8 room: back wall rows 0-2, floor rows 3-6 between the side trims, door at the bottom
 const room: RoomDef = {
@@ -286,5 +286,18 @@ describe('a piece whose drawing no longer exists (repair, never crash)', () => {
     } finally {
       setSpriteCheck(() => true);
     }
+  });
+});
+
+describe('a turned piece: what Arreda shows is where it goes', () => {
+  registerViews('gen:provaDivano', { back: 'gen:provaDivano@back', side: 'gen:provaDivano@side', shape: { front: { w: 3, h: 1 }, side: { w: 2, h: 3, dx: -5 } } });
+  const sofa = { uid: 'gen:provaDivano#1', sprite: 'gen:provaDivano' as const };
+  it('the footprint follows the view', () => {
+    expect(placementOf({ ...sofa, turn: 0 }, 2, 3, rooms)).toMatchObject({ w: 3, h: 1 });
+    expect(placementOf({ ...sofa, turn: 1 }, 2, 3, rooms)).toMatchObject({ w: 2, h: 3, dx: -5 });
+  });
+  it('the mirrored side keeps its back against the other wall', () => {
+    // side view drawn 32px wide: flush left (dx -5) facing right, so flush right (dx +5) mirrored
+    expect(placementOf({ ...sofa, turn: 3 }, 2, 3, rooms, (s) => (s === 'gen:provaDivano@side' ? 32 : 0))).toMatchObject({ flip: true, dx: 5 });
   });
 });

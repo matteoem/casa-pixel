@@ -7,11 +7,17 @@ import { TILES } from './tiles';
 import { isTint, TINTABLE, tintGrid } from './tints';
 import type { FurnitureKey, PieceSprite } from './furniture';
 import { hasSprite, spriteKey, spriteUrl } from './sprites';
-import { setSpriteCheck } from '../core/home';
+import { setSpriteCheck, setSpriteWidth } from '../core/home';
 import { baseOf, PNG_FABRIC, recolor } from './pngTint';
 
 // a saved piece whose drawing is gone is kept aside instead of breaking the house (core/home.ts)
 setSpriteCheck((s) => (s.startsWith('gen:') ? hasSprite('furniture', s.slice(4)) : s in FURNITURE));
+// a mirrored piece is mirrored inside its footprint: that needs the width of its drawing
+setSpriteWidth((s) => {
+  if (!s.startsWith('gen:')) return FURNITURE[s as FurnitureKey] ? gridSize(FURNITURE[s as FurnitureKey]).width : 0;
+  const key = spriteKey('furniture', s.slice(4));
+  return textureManager?.exists(key) ? textureManager.get(key).getSourceImage().width : 0;
+});
 
 /**
  * The player sprite sheet comes from the chosen reference (tools/extract_sheet.py):

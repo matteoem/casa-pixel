@@ -1,5 +1,5 @@
 import type { PieceSprite } from '../art/furniture';
-import { WALL_ROWS } from '../config';
+import { TILE_SIZE, WALL_ROWS } from '../config';
 import { covers, isWalkable } from '../world/geometry';
 import type { Placement, RoomDef, RoomId } from '../world/types';
 
@@ -188,9 +188,21 @@ export function templateOf(item: HomeItem, rooms: Rooms): Template {
   return extraTemplates.get(item.sprite) ?? {};
 }
 
-function asPlacement(item: HomeItem, x: number, y: number, rooms: Rooms): Placement {
+let spriteWidth: (sprite: PieceSprite) => number = () => 0;
+
+/** How wide a drawing is in pixels (set by the art; needed to mirror a piece inside its footprint). */
+export function setSpriteWidth(fn: (sprite: PieceSprite) => number): void {
+  spriteWidth = fn;
+}
+
+/**
+ * Where and how a piece is drawn at (x, y): the one answer for the house AND for Arreda, so the
+ * ghost she moves is exactly what she gets. A mirrored piece is mirrored inside its footprint too
+ * (a side view flush with the left wall becomes flush with the right one).
+ */
+export function placementOf(item: HomeItem, x: number, y: number, rooms: Rooms, widthOf = spriteWidth): Placement {
   const look = appearance(item);
-  return {
+  const p: Placement = {
     ...templateOf(item, rooms),
     // a view can have its own footprint (a sofa seen from the side is narrower and deeper)
     ...shapeOf(item),
@@ -200,7 +212,12 @@ function asPlacement(item: HomeItem, x: number, y: number, rooms: Rooms): Placem
     ...(look.flip ? { flip: true } : {}),
     ...(item.tint ? { tint: item.tint } : {}),
   };
+  const W = look.flip ? widthOf(look.sprite) : 0;
+  if (!W) return p;
+  return { ...p, dx: (p.w ?? 1) * TILE_SIZE - W - (p.dx ?? 0) };
 }
+
+const asPlacement = placementOf;
 
 /** What a 'surface' piece stands on: drawn on its top, in front of it. */
 function onTopOf(p: Placement, all: readonly Placement[]): Placement {

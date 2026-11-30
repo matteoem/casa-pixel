@@ -3,7 +3,7 @@ import { furnitureTexture } from '../art/textures';
 import { tintOf, TINTS, type TintId } from '../art/tints';
 import { sfx } from '../audio/sfx';
 import { WALL_ROWS } from '../config';
-import { appearance, composeRoom, hasThingsOnTop, homeOf, placeItem, placementProblem, templateOf, toBackpack, turnsOf, type HomeItem, type PlacedItem, type PlacementProblem } from '../core/home';
+import { composeRoom, hasThingsOnTop, homeOf, placeItem, placementOf, placementProblem, templateOf, toBackpack, turnsOf, type HomeItem, type PlacedItem, type PlacementProblem } from '../core/home';
 import { services } from '../services';
 import { choose } from '../ui/overlays';
 import { ownedTints } from '../core/catalog';
@@ -245,9 +245,9 @@ export class ArrangeMode {
     return ROOMS[this.roomId()] as RoomDef;
   }
 
+  /** The same placement the house draws (views, footprints, mirroring): the ghost never lies. */
   private asPlacement(item: HomeItem, x: number, y: number): Placement {
-    const look = appearance(item);
-    return { ...templateOf(item, ROOMS), sprite: look.sprite, x, y, ...(look.flip ? { flip: true } : {}) };
+    return placementOf(item, x, y, ROOMS);
   }
 
   private problemAt(x: number, y: number): PlacementProblem | null {
