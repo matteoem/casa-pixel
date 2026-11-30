@@ -125,10 +125,22 @@ async function registerScheda(): Promise<void> {
   const t = now();
   const already = schedeToday(store.state, t);
   await say(variantLines('poltrona', ['La poltrona più comoda del mondo.']));
+  // everything she can do here is always listed: what is still locked says how it opens
+  const canPractice = isUnlocked(store.state, 'allenamento');
   const canExam = isUnlocked(store.state, 'scheda-gioco');
-  const options = ['Registro la scheda fatta sull\'app', ...(canExam ? ['Faccio una scheda qui'] : []), 'Niente, mi riposo'];
+  const done = Math.min(store.state.deliveriesTotal, 3);
+  const quiz = canPractice ? 'Faccio qualche quiz' : '🔒 Faccio qualche quiz';
+  const exam = canExam ? 'Faccio una scheda qui' : `🔒 Faccio una scheda qui (${done}/3)`;
+  const options = ["Registro la scheda fatta sull'app", quiz, exam, 'Niente, mi riposo'];
   const pick = await choose(hud, modals, 'Cosa faccio?', options);
-  if (pick !== null && options[pick] === 'Faccio una scheda qui') return runExamFlow();
+  if (pick === 1) {
+    if (!canPractice) return say(['I quiz liberi si sbloccano dopo la prima spesa su Patentino Delivery.', 'La spesa si ordina dal telefono.']);
+    return services().phone.openApp('cartelli');
+  }
+  if (pick === 2) {
+    if (!canExam) return say([`La scheda qui si sblocca dopo 3 spese su Patentino Delivery (${done}/3).`]);
+    return runExamFlow();
+  }
   if (pick !== 0) return;
   if (already > 0) await say([`Oggi ne hai già registrate ${already}: un'altra ancora? Bravissima.`]);
   const errors = await pickNumber(hud, modals, {
@@ -153,7 +165,8 @@ async function registerScheda(): Promise<void> {
     await say(line('levelup', hasPhoto ? ['Livello {n}!', 'Sul telefono, nella Galleria, c\'è una foto nuova.'] : ['Livello {n}!'], { n: result.levelUp }));
     chatAbout('livello', { n: result.levelUp });
   }
-  if (isUnlocked(store.state, 'delivery')) {
+  // the groceries come with the first scheda of the day only (more would fill the fridge for free)
+  if (isUnlocked(store.state, 'delivery') && reward.firstOfDay) {
     const bag = schedaGroceries(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.pantry, store.state.bonusRecipes);
     if (bag.length) {
       store.set({ ...store.state, pantry: addToPantry(store.state.pantry, bag) });

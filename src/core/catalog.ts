@@ -1,3 +1,4 @@
+import { meets, requirementFor } from './gating';
 import type { PieceSprite } from '../art/furniture';
 import { tintOf, TINTS, type TintId } from '../art/tints';
 import { ROOMS } from '../world/rooms';
@@ -143,7 +144,7 @@ export function itemName(sprite: PieceSprite): string {
   return FURNITURE_SHOP.find((e) => e.sprite === sprite)?.name ?? EXTRA_NAMES.get(sprite) ?? HOUSE_NAMES[sprite] ?? 'Mobile';
 }
 
-export type BuyResult = { ok: true; state: GameState } | { ok: false; reason: 'monetine' | 'già tuo' | 'non si colora' | 'non esiste' };
+export type BuyResult = { ok: true; state: GameState } | { ok: false; reason: 'monetine' | 'già tuo' | 'non si colora' | 'non esiste' | 'bloccato' };
 
 /** Pieces that are not for sale (advent, streak rewards): their name and how they behave. */
 const EXTRA_NAMES = new Map<string, string>();
@@ -168,6 +169,7 @@ function nextUid(state: GameState, sprite: PieceSprite): string {
 export function buyFurniture(state: GameState, id: string): BuyResult {
   const e = FURNITURE_SHOP.find((x) => x.id === id);
   if (!e) return { ok: false, reason: 'non esiste' };
+  if (!meets(state, requirementFor('mobili', e.price))) return { ok: false, reason: 'bloccato' };
   if (state.coins < e.price) return { ok: false, reason: 'monetine' };
   const item: HomeItem = { uid: nextUid(state, e.sprite), sprite: e.sprite };
   return { ok: true, state: { ...state, coins: state.coins - e.price, parcels: [...state.parcels, item] } };
@@ -197,6 +199,7 @@ export function ownedTints(state: GameState, sprite: PieceSprite): TintId[] {
 
 export function buyTint(state: GameState, sprite: PieceSprite, tint: TintId): BuyResult {
   if (!tintOf(sprite)) return { ok: false, reason: 'non si colora' };
+  if (!meets(state, requirementFor('mobili', TINT_PRICE))) return { ok: false, reason: 'bloccato' };
   if (ownedTints(state, sprite).includes(tint)) return { ok: false, reason: 'già tuo' };
   if (state.coins < TINT_PRICE) return { ok: false, reason: 'monetine' };
   return { ok: true, state: { ...state, coins: state.coins - TINT_PRICE, tints: [...state.tints, `${tintGroup(sprite)}:${tint}`] } };

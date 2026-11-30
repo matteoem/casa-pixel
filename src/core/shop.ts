@@ -2,6 +2,7 @@ import { ROOMS } from '../world/rooms';
 import type { RoomDef, RoomId } from '../world/types';
 import { homeOf, placeItem, placementProblem, registerTemplate, type HomeItem, type HomeState } from './home';
 import type { GameState } from './state';
+import { meets, requirementFor } from './gating';
 
 /**
  * The shop sells posters (made from their stickers) and music. A bought poster is a picture
@@ -38,7 +39,7 @@ export const isMusic = (id: string): boolean => id.startsWith('music:');
 
 export type BuyResult =
   | { readonly ok: true; readonly state: GameState; /** where it was hung ('' music, or in the backpack) */ readonly where: string }
-  | { readonly ok: false; readonly reason: 'monetine' | 'già tuo' };
+  | { readonly ok: false; readonly reason: 'monetine' | 'già tuo' | 'bloccato' };
 
 /** The frame every poster hangs in; the picture inside is the poster's own. */
 registerTemplate('gen:posterFrame', { layer: 'wall', dx: -2, dy: 12 });
@@ -68,6 +69,7 @@ export function posterWhere(state: GameState, id: string): { room: RoomId; x: nu
 
 export function buy(state: GameState, item: { readonly id: string; readonly price: number }): BuyResult {
   if (state.owned.includes(item.id)) return { ok: false, reason: 'già tuo' };
+  if (!meets(state, requirementFor('poster', item.price))) return { ok: false, reason: 'bloccato' };
   if (state.coins < item.price) return { ok: false, reason: 'monetine' };
   const paid = { ...state, coins: state.coins - item.price, owned: [...state.owned, item.id] };
   if (isMusic(item.id)) return { ok: true, where: '', state: paid };

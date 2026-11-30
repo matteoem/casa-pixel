@@ -3205,3 +3205,30 @@ body.arranging .tutorial-goal {
 @keyframes slots-in {
   to { opacity: 0; }
 }
+
+/* profile: her portrait at the top */
+.profile-portrait {
+  display: block;
+  margin: 4px auto 0;
+  width: calc(var(--px) * 40);
+  height: calc(var(--px) * 40);
+  object-fit: cover;
+  border-radius: 50%;
+  border: calc(var(--px) * 1.5) solid var(--wood-dark);
+  box-shadow: 0 calc(var(--px) * 1) 0 var(--wood-dark);
+  image-rendering: pixelated;
+  background: var(--paper);
+}
+.profile-name {
+  text-align: center;
+  font-size: calc(var(--px) * 8);
+  color: var(--wood-dark);
+}
+
+/* shop: things she cannot buy yet */
+.shop-item.locked img {
+  filter: grayscale(0.85) brightness(0.8);
+}
+.shop-item.locked .shop-price {
+  color: var(--wood);
+}

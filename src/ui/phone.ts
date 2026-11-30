@@ -1,7 +1,8 @@
+import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
 import { TROPHIES } from '../core/trophies';
 import { STREAK_REWARDS, streakOf } from '../core/streak';
 import { content, line, unlock } from '../content/bundle';
-import { PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
+import { levelForXp, PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
 import { messagesForDay, type ChatMessage } from '../core/messages';
 import { questStatus, schedeToday, type GameState } from '../core/state';
 import { backupNow, backupStatus, device, hasManualToken, renameDevice, setCloudToken } from '../game/cloudSync';
@@ -51,19 +52,20 @@ const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'm
 const SHOP_TAB_LABEL: Record<ShopTab, string> = { poster: 'Poster', musica: 'Musica', mobili: 'Mobili', tinte: 'Tinte', miei: 'I miei poster' };
 
 const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
+  // what to do today, then the house, then the rest
   { id: 'promemoria', label: 'Promemoria', icon: '📝', color: '#e3ae3d' },
+  { id: 'delivery', label: 'Patentino Delivery', icon: '🛵', color: '#d8924f' },
+  { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'messaggi', label: 'Messaggi', icon: '💬', color: '#4f8a63' },
   { id: 'chiama', label: 'Chiamata', icon: '📞', color: '#4f8a63' },
-  { id: 'galleria', label: 'Galleria', icon: '🖼️', color: '#5b83bf' },
+  { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
   { id: 'arreda', label: 'Arreda', icon: '🛋️', color: '#7a5a8c' },
-  { id: 'avvento', label: 'Avvento', icon: '🎄', color: '#b4473f' },
   { id: 'trofei', label: 'Trofei', icon: '🏆', color: '#6a4fa3' },
-  { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
+  { id: 'galleria', label: 'Galleria', icon: '🖼️', color: '#5b83bf' },
   { id: 'statistiche', label: 'Statistiche', icon: '📊', color: '#3f7f8c' },
-  { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
-  { id: 'delivery', label: 'Patentino Delivery', icon: '🛵', color: '#d8924f' },
   { id: 'profilo', label: 'Profilo', icon: '⭐', color: '#b4473f' },
+  { id: 'avvento', label: 'Avvento', icon: '🎄', color: '#b4473f' },
   { id: 'impostazioni', label: 'Impostazioni', icon: '⚙️', color: '#5a6988' },
 ];
 
@@ -596,7 +598,8 @@ export class Phone implements Modal {
   private fillFurnitureShop(body: HTMLElement): void {
     body.append(h('div', 'app-sub', 'Arriva un pacco in cortile, vicino al cancello (su dalla porta della cucina).'));
     for (const e of FURNITURE_SHOP) {
-      body.append(this.row(furnitureDataUrl(e.sprite), e.name, `● ${e.price}`, '', () => void this.buyPiece(e.id)));
+      const req = requirementFor('mobili', e.price);
+      body.append(meets(store.state, req) ? this.row(furnitureDataUrl(e.sprite), e.name, `● ${e.price}`, '', () => void this.buyPiece(e.id)) : this.lockedRow(furnitureDataUrl(e.sprite), e.name, req));
     }
   }
 
@@ -627,7 +630,8 @@ export class Phone implements Modal {
       for (const t of Object.keys(TINTS) as TintId[]) {
         if (have.includes(t)) continue;
         const title = `${itemName(sprite)} · ${TINTS[t].name}`;
-        body.append(this.row(furnitureDataUrl(sprite, t), title, `● ${TINT_PRICE}`, '', () => void this.buyColour(sprite, t, title)));
+        const req = requirementFor('mobili', TINT_PRICE);
+        body.append(meets(store.state, req) ? this.row(furnitureDataUrl(sprite, t), title, `● ${TINT_PRICE}`, '', () => void this.buyColour(sprite, t, title)) : this.lockedRow(furnitureDataUrl(sprite, t), title, req));
       }
     }
   }
@@ -778,6 +782,14 @@ export class Phone implements Modal {
     return poster ? [poster.big, `Poster: ${poster.title}`] : [furnitureDataUrl(it.sprite, it.tint), itemName(it.sprite)];
   }
 
+  /** Something she cannot buy yet: what it asks for, and a tap says how to get there. */
+  private lockedRow(img: string | null, title: string, req: Requirement | null): HTMLElement {
+    const r = req ?? { level: 1, quizzes: 0 };
+    return this.row(img, title, requirementText(store.state, r), 'locked', () =>
+      void think(this.hud, this.modals, [title, `Si sblocca al livello ${r.level}, con ${r.quizzes} quiz fatti nel gioco.`, `Per ora: livello ${levelForXp(store.state.xp)}, ${store.state.quizTotal ?? 0} quiz.`]),
+    );
+  }
+
   private row(img: string | null, title: string, sub: string, cls: string, onClick: () => void): HTMLElement {
     const row = h('button', `shop-item ${cls}`, undefined, [
       img ? Object.assign(h('img', 'shop-thumb'), { src: img, alt: '' }) : h('span', 'shop-thumb shop-note', '♪'),
@@ -794,7 +806,8 @@ export class Phone implements Modal {
     if (items.length === 0) body.append(h('div', 'empty', 'Il negozio è chiuso.'));
     for (const it of items) {
       const owned = s.owned.includes(it.id);
-      body.append(this.row(it.big, it.title, owned ? 'Già tuo ✓' : `● ${it.price}`, owned ? 'owned' : '', () => void this.buyPoster(it.id)));
+      const req = requirementFor('poster', it.price);
+      body.append(owned || meets(s, req) ? this.row(it.big, it.title, owned ? 'Già tuo ✓' : `● ${it.price}`, owned ? 'owned' : '', () => void this.buyPoster(it.id)) : this.lockedRow(it.big, it.title, req));
     }
   }
 
@@ -806,7 +819,8 @@ export class Phone implements Modal {
       const owned = m.price === 0 || s.owned.includes(`music:${m.id}`);
       const playing = music.current === m.id;
       const sub = playing ? '♪ In riproduzione' : owned ? 'Tua · A per ascoltarla' : `● ${m.price}`;
-      body.append(this.row(null, m.title, sub, owned ? 'owned' : '', () => void this.onTrack(m.id)));
+      const req = requirementFor('poster', m.price);
+      body.append(owned || meets(s, req) ? this.row(null, m.title, sub, owned ? 'owned' : '', () => void this.onTrack(m.id)) : this.lockedRow(null, m.title, req));
     }
   }
 
@@ -1140,12 +1154,17 @@ export class Phone implements Modal {
     const answered = Object.values(s.quizDays).reduce((n, d) => n + Object.values(d).reduce((m, [a]) => m + a, 0), 0);
     const wrong = Object.values(s.quizDays).reduce((n, d) => n + Object.values(d).reduce((m, [, w]) => m + w, 0), 0);
     const quiz: [string, string][] = [
+      ['Quiz fatti in tutto', String(s.quizTotal ?? 0)],
       ['Quiz fatti (ultimi 30 giorni)', String(answered)],
       ['Risposte giuste', answered ? `${Math.round(((answered - wrong) / answered) * 100)}%` : '–'],
       ['Schede nel gioco', `${s.exams.length} (${s.exams.filter((e) => e.errors <= PASS_MAX_ERRORS).length} promosse)`],
       ['Spese su Patentino Delivery', String(s.deliveriesTotal)],
     ];
+    // her portrait at the top (personal content: only with the secret phrase)
+    const face = content().portraits?.['lei-contenta'];
     const body = h('div', 'app-body', undefined, [
+      ...(face ? [Object.assign(h('img', 'profile-portrait'), { src: face, alt: '' })] : []),
+      ...(s.playerName ? [h('div', 'profile-name', s.playerName)] : []),
       h('div', 'profile-level', `Livello ${level}`),
       bar,
       h('div', 'app-sub', `${into} / ${needed} XP per il prossimo livello · Giorno ${s.calendar.day}`),

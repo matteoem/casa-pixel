@@ -7,7 +7,8 @@ import { buyFurniture, buyTint, FURNITURE_SHOP, openParcel, ownedTints, TINT_PRI
 import { homeOf, templateOf } from './home';
 import { newState } from './state';
 
-const rich = () => ({ ...newState(), coins: 1000 });
+// level and quizzes enough for everything (what the shop asks is tested in gating.test.ts)
+const rich = () => ({ ...newState(), coins: 1000, xp: 5000, quizTotal: 1000 });
 
 describe('furniture shop', () => {
   it('every piece for sale exists, has a price and a name', () => {

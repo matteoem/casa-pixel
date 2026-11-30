@@ -6,7 +6,8 @@ import { newState, type GameState } from './state';
 import { isWalkable } from '../world/geometry';
 import { ROOMS } from '../world/rooms';
 
-const rich = (coins: number): GameState => ({ ...newState(), coins });
+// level and quizzes enough for everything (what the shop asks is tested in gating.test.ts)
+const rich = (coins: number): GameState => ({ ...newState(), coins, xp: 5000, quizTotal: 1000 });
 const item = { id: 'gatto', price: 40 };
 
 function owning(...ids: string[]): GameState {
