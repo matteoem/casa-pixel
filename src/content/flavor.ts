@@ -6,6 +6,10 @@ import type { InteractionId } from '../world/types';
  */
 export const FLAVOR: Record<InteractionId, readonly string[]> = {
   caffe: ['La macchinetta del caffè a cialde.', 'Qualcuno qui la mattina non può farne a meno.'],
+  mobile: ['Un mobile di legno.', 'Sopra ci sta bene qualcosa.'],
+  asciugamani: ['Asciugamani piegati.', 'Puliti, profumati, pronti.'],
+  pentola: ['Una pentola.', 'Qui dentro non entra quasi niente, ma la si usa sempre.'],
+  boccette: ['Shampoo e sapone.'],
   poltrona: ['La poltrona più comoda del mondo.'],
   tavolo: ['Il tavolo grande, di legno vecchio.', 'Sei posti… e di solito se ne usano due.'],
   sedia: ['Una sedia di legno. Scricchiola un po\'.'],
@@ -67,7 +71,7 @@ export const FLAVOR: Record<InteractionId, readonly string[]> = {
   pianta: ['Una pianta.', 'Sta bene. Più o meno.'],
   appendiabiti: ['L\'appendiabiti: la borsa e la sciarpa.', 'Pronte per domattina.'],
   letto: ['Il letto.', 'Quanto è comodo… resisti, è ancora presto.'],
-  comodino: ['Il comodino con l\'abat-jour.', 'Sopra, il telefono in carica e mille elastici per capelli.'],
+  comodino: ['Il comodino.', 'Sopra, il telefono in carica e mille elastici per capelli.'],
   armadio: ['L\'armadio, con lo specchio.', 'Un giorno qui dentro ci sarà tutto il guardaroba. (Presto!)'],
   ripostiglio: ['Lo spazietto dietro l\'armadio.', 'Ci arrivo solo infilando il braccio: aspirapolvere, ventilatore…'],
   quadretti: ['Le cornicette sopra il letto.'],

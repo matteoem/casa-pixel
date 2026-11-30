@@ -20,7 +20,7 @@ export interface KeyValueStore {
   keys(): string[];
 }
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SLOTS = [1, 2, 3] as const;
 export type Slot = (typeof SLOTS)[number];
 export const COPIES_KEPT = 7;
@@ -58,6 +58,16 @@ function withDefaults(def: Json, data: Json): Json {
 const STEPS: Record<number, (s: Json) => Json> = {
   // 1 -> 2: the slots arrived; nothing in the game state changed
   1: (s) => s,
+  // 2 -> 3: the furniture was redrawn on the grid (new footprints, things on top as separate
+  // pieces): the house starts again from the default arrangement; what she bought goes to the backpack
+  2: (s) => {
+    const home = s.home as { placed?: Json[]; backpack?: Json[] } | null | undefined;
+    if (!home) return s;
+    const houseOwn = (uid: unknown) => typeof uid === 'string' && /^(salone|cucina|camera|corridoio|bagno|cortile)[:#]/.test(uid);
+    const bought = (home.placed ?? []).filter((p) => !houseOwn(p.uid)).map(({ room: _r, x: _x, y: _y, ...rest }) => rest);
+    const kept = (home.backpack ?? []).filter((b) => !houseOwn(b.uid));
+    return { ...s, home: { placed: [], backpack: [...kept, ...bought], known: [] } };
+  },
 };
 
 /** A save of any older version, up to date. Throws if it is not a save, or is from the future. */

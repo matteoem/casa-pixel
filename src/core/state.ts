@@ -84,7 +84,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 2, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {} };
+  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {} };
 }
 
 export const MAX_ERRORS = 30;

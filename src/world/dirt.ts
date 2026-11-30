@@ -9,7 +9,7 @@ export const DIRT_SPOTS: readonly DirtSpot[] = [
   { id: 'salone-camino', room: 'salone', x: 12, y: 8, kind: 'stain' },
   { id: 'salone-sacchetto', room: 'salone', x: 3, y: 9, kind: 'bag' },
   { id: 'cucina-fornelli', room: 'cucina', x: 4, y: 8, kind: 'stain' },
-  { id: 'cucina-tavolino', room: 'cucina', x: 7, y: 5, kind: 'stain' },
+  { id: 'cucina-tavolino', room: 'cucina', x: 7, y: 7, kind: 'stain' },
   { id: 'cucina-sacchetto', room: 'cucina', x: 9, y: 8, kind: 'bag' },
   { id: 'camera-letto', room: 'camera', x: 6, y: 6, kind: 'stain' },
   { id: 'camera-sacchetto', room: 'camera', x: 1, y: 7, kind: 'bag' },

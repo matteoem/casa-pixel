@@ -25,8 +25,9 @@ export const FURNITURE_SHOP: readonly CatalogEntry[] = [
   { id: 'applique', sprite: 'gen:sconce', name: 'Applique', price: 35, template: { layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } } },
   { id: 'orologio', sprite: 'gen:wallClock', name: 'Orologio da parete', price: 30, template: { layer: 'wall', dy: 13, interact: 'orologio' } },
   { id: 'quadretti', sprite: 'gen:framedPictures', name: 'Quadretti', price: 35, template: { layer: 'wall', w: 2, dy: 1, interact: 'quadretti' } },
-  { id: 'comodino', sprite: 'gen:nightstand', name: 'Comodino', price: 40, template: { interact: 'comodino', light: { r: 34, cx: 8, cy: 4 } } },
-  { id: 'mobiletto', sprite: 'gen:credenzaPlant', name: 'Mobiletto con pianta', price: 50, template: { interact: 'credenze' } },
+  { id: 'comodino', sprite: 'gen:nightstand', name: 'Comodino', price: 40, template: { interact: 'comodino', surface: { dy: -11 } } },
+  { id: 'mobiletto', sprite: 'gen:credenza', name: 'Credenza', price: 45, template: { interact: 'credenze', surface: { dy: -9 } } },
+  { id: 'mobile', sprite: 'gen:cabinet', name: 'Mobile di legno', price: 50, template: { interact: 'mobile', surface: { dy: -21 } } },
   { id: 'poltrona', sprite: 'gen:armchairRed', name: 'Poltrona', price: 80, template: { interact: 'poltroncina' } },
   { id: 'tappetino', sprite: 'gen:bedsideRug', name: 'Tappeto piccolo', price: 45, template: { w: 2, h: 2, layer: 'floor' } },
   { id: 'sedia', sprite: 'gen:diningChair', name: 'Sedia', price: 25, template: { interact: 'sedia' } },
@@ -87,7 +88,13 @@ export const FURNITURE_SHOP: readonly CatalogEntry[] = [
   { id: 'sveglia', sprite: 'gen:alarmClock', name: 'Sveglia', price: 15, template: { layer: 'surface', interact: 'sveglia' } },
   { id: 'radiolina', sprite: 'gen:radio', name: 'Radiolina', price: 35, template: { layer: 'surface', interact: 'radio' } },
   // a second bed
-  { id: 'letto-fiori', sprite: 'gen:bedCream', name: 'Letto con trapunta a fiori', price: 150, template: { w: 3, h: 4, interact: 'letto' } },
+  { id: 'letto-fiori', sprite: 'gen:bedCream', name: 'Letto con trapunta a fiori', price: 150, template: { w: 3, h: 3, interact: 'letto' } },
+  // the things that used to be drawn on the furniture: now they go wherever she wants
+  { id: 'macchinetta', sprite: 'gen:coffeeMachine', name: 'Macchinetta del caffè', price: 40, template: { layer: 'surface', interact: 'caffe' } },
+  { id: 'asciugamani', sprite: 'gen:towelStack', name: 'Asciugamani piegati', price: 10, template: { layer: 'surface', interact: 'asciugamani' } },
+  { id: 'pentola', sprite: 'gen:cookingPot', name: 'Pentola', price: 15, template: { layer: 'surface', interact: 'pentola' } },
+  { id: 'piantina', sprite: 'gen:smallPlant', name: 'Piantina in vaso', price: 15, template: { layer: 'surface', interact: 'pianta' } },
+  { id: 'boccette', sprite: 'gen:bathBottles', name: 'Shampoo e sapone', price: 10, template: { layer: 'surface', interact: 'boccette' } },
 ];
 
 for (const e of FURNITURE_SHOP) registerTemplate(e.sprite, e.template);
@@ -104,6 +111,18 @@ const wide = { front: { dx: -4 }, back: { dx: -4 }, side: { dx: -4 } };
 registerViews('gen:armchairRed', { back: 'gen:armchairRed@back', side: 'gen:armchairRed@side', shape: wide });
 registerViews('gen:cozyArmchair', { back: 'gen:cozyArmchair@back', side: 'gen:cozyArmchair@side', shape: wide });
 registerViews('gen:diningChair', { back: 'gen:diningChair@back', side: 'gen:diningChair@side' });
+registerViews('gen:gardenChair', { back: 'gen:gardenChair@back', side: 'gen:gardenChair@side' });
+// cabinets and the like: one tile whichever way they face (against a wall only from the front)
+for (const s of ['cabinet', 'nightstand', 'credenza', 'bathCabinet', 'fridge', 'aquarium'] as const) registerViews(`gen:${s}`, { back: `gen:${s}@back`, side: `gen:${s}@side` });
+registerViews('gen:recordPlayer', { back: 'gen:recordPlayer@back', side: 'gen:recordPlayer@side', shape: { side: { againstWall: false } } });
+registerViews('gen:bookcase', { back: 'gen:bookcase@back', side: 'gen:bookcase@side', shape: { front: { w: 2, h: 1 }, back: { w: 2, h: 1 }, side: { w: 1, h: 2, againstWall: false } } });
+registerViews('gen:planterBox', { back: 'gen:planterBox@back', side: 'gen:planterBox@side', shape: { front: { w: 2 }, back: { w: 2 }, side: { w: 1, againstWall: false } } });
+registerViews('gen:dryingRack', { back: 'gen:dryingRack@back', side: 'gen:dryingRack@side', shape: { front: { w: 3 }, back: { w: 3 }, side: { w: 1 } } });
+// beds and the oval table: the same from the back, turned on the side (headboard on the left)
+const bed = { front: { w: 3, h: 3 }, back: { w: 3, h: 3 }, side: { w: 4, h: 2 } };
+registerViews('gen:bed', { side: 'gen:bed@side', shape: bed });
+registerViews('gen:bedCream', { side: 'gen:bedCream@side', shape: bed });
+registerViews('gen:ovalTable', { side: 'gen:ovalTable@side', shape: { front: { w: 4, h: 2 }, back: { w: 4, h: 2 }, side: { w: 2, h: 4 } } });
 registerViews('gen:gardenBench', { back: 'gen:gardenBench@back', side: 'gen:gardenBench@side', shape: { front: { w: 2 }, back: { w: 2 }, side: { w: 1 } } });
 registerViews('gen:deckChair', { back: 'gen:deckChair@back', side: 'gen:deckChair@side', shape: { front: { dx: -2 }, back: { dx: -2 }, side: { dx: -3 } } });
 
@@ -111,7 +130,7 @@ export const TINT_PRICE = 30;
 
 /** Default names for the pieces of the house (what the backpack shows). */
 const HOUSE_NAMES: Partial<Record<PieceSprite, string>> = {
-  sofa: 'Divano', armchair: 'Poltrona', 'gen:sofa': 'Divano', 'gen:bed': 'Letto', 'gen:rug': 'Tappeto', 'gen:bathMat': 'Tappetino del bagno', 'gen:diningTable': 'Tavolo', 'gen:kitchenTable': 'Tavolino', 'gen:fridge': 'Frigo', 'gen:coffeeCabinet': 'Mobile del caffè', 'gen:painting': 'Quadro', 'gen:wallPlates': 'Piatti decorativi', 'gen:kitchenShelf': 'Mensola', 'gen:coatHook': 'Appendiabiti', 'gen:bathCabinet': 'Mobiletto', 'gen:credenzaTowels': 'Credenza', 'gen:credenzaPot': 'Credenza', 'gen:armchairRed': 'Poltrona', 'gen:diningChair': 'Sedia', diningTable: 'Tavolo', kitchenTable: 'Tavolino', bed: 'Letto', fridge: 'Frigo',
+  sofa: 'Divano', armchair: 'Poltrona', 'gen:sofa': 'Divano', 'gen:bed': 'Letto', 'gen:rug': 'Tappeto', 'gen:bathMat': 'Tappetino del bagno', 'gen:diningTable': 'Tavolo', 'gen:kitchenTable': 'Tavolino', 'gen:fridge': 'Frigo', 'gen:cabinet': 'Mobile di legno', 'gen:coffeeMachine': 'Macchinetta del caffè', 'gen:painting': 'Quadro', 'gen:wallPlates': 'Piatti decorativi', 'gen:kitchenShelf': 'Mensola', 'gen:coatHook': 'Appendiabiti', 'gen:bathCabinet': 'Mobiletto', 'gen:credenza': 'Credenza', 'gen:gardenChair': 'Sedia da esterno', 'gen:nightstand': 'Comodino', 'gen:bathBottles': 'Shampoo e sapone', 'gen:towelStack': 'Asciugamani piegati', 'gen:cookingPot': 'Pentola', 'gen:smallPlant': 'Piantina in vaso', 'gen:armchairRed': 'Poltrona', 'gen:diningChair': 'Sedia', diningTable: 'Tavolo', kitchenTable: 'Tavolino', bed: 'Letto', fridge: 'Frigo',
   rug: 'Tappeto', bedsideRug: 'Tappeto piccolo', bathMat: 'Tappetino del bagno', coffeeCabinet: 'Mobile del caffè',
   painting: 'Quadro', wallPlates: 'Piatti decorativi', kitchenShelf: 'Mensola', coatHook: 'Appendiabiti', bathCabinet: 'Mobiletto',
   chairLeft: 'Sedia', chairRight: 'Sedia', chairFront: 'Sedia', chairBack: 'Sedia', credenzaTowels: 'Credenza', credenzaPot: 'Credenza',

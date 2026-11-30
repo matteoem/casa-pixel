@@ -28,7 +28,7 @@ describe('room geometry', () => {
 
   it('furniture blocks its whole footprint, rugs do not', () => {
     expect(isWalkable(salone, 8, 5)).toBe(false); // table
-    expect(isWalkable(salone, 9, 7)).toBe(false); // table, last row
+    expect(isWalkable(salone, 10, 6)).toBe(false); // table, last row and column
     expect(isWalkable(salone, 6, 4)).toBe(true); // rug only
   });
 

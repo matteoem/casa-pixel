@@ -49,7 +49,7 @@ export function registerTemplate(sprite: PieceSprite, t: Template): void {
 }
 
 /** Pieces with more than one view: the back and the side (facing right; left is the side mirrored). */
-type Shape = Pick<Template, 'w' | 'h' | 'dx' | 'dy'>;
+type Shape = Pick<Template, 'w' | 'h' | 'dx' | 'dy' | 'againstWall'>;
 interface Views {
   readonly back?: PieceSprite;
   readonly side?: PieceSprite;

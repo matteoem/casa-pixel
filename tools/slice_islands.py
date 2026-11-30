@@ -1,7 +1,7 @@
 """Cut a generated sheet whose objects are NOT on a regular grid and whose background may be
 plain white or magenta (exports sometimes lose the magenta).
 
-    python tools/slice_islands.py <sheet> <out_dir> name:WxH[:top] ...   ("-" skips an object; :top for things hung on a wall)
+    python tools/slice_islands.py <sheet> <out_dir> name:WxH[:top][:w] ...   ("-" skips an object; :top for things hung on a wall; :w exactly W wide; :x exactly W x H)
 
 The background is what is close to the corner colour AND connected to the border, so white
 inside an object (a snowman, a cushion) is kept. Every remaining "island" is one object
@@ -54,13 +54,15 @@ def islands(fg: np.ndarray) -> list[tuple[slice, slice, np.ndarray]]:
     return [t for _, r, _ in rows for t in sorted(r, key=lambda t: t[1].start)]
 
 
-def shrink(rgb: np.ndarray, mask: np.ndarray, W: int, H: int) -> np.ndarray:
+def shrink(rgb: np.ndarray, mask: np.ndarray, W: int, H: int, fill: str = '') -> np.ndarray:
     ys, xs = np.where(mask)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     crop, m = rgb[y0:y1, x0:x1], mask[y0:y1, x0:x1]
     h, w = m.shape
-    scale = max(w / W, h / H)
-    ow, oh = max(1, round(w / scale)), max(1, round(h / scale))
+    # furniture must fill its tiles: 'w' exactly W wide (height in proportion), 'x' exactly W x H
+    # (stretched: generators rarely keep the proportions asked)
+    scale = w / W if fill == 'w' else max(w / W, h / H)
+    ow, oh = (W, H) if fill == 'x' else (max(1, round(w / scale)), max(1, round(h / scale)))
     out = np.zeros((oh, ow, 4), dtype=np.uint8)
     for j in range(oh):
         for i in range(ow):
@@ -95,8 +97,9 @@ def main() -> None:
         name, size, *opts = spec.split(':')
         W, H = (int(v) for v in size.split('x'))
         top = 'top' in opts  # things hung on a wall: aligned to the top of their box
-        small = shrink(rgb[ys, xs], own, W, H)
+        small = shrink(rgb[ys, xs], own, W, H, fill='x' if 'x' in opts else 'w' if 'w' in opts else '')
         sh, sw = small.shape[:2]
+        H = max(H, sh)
         canvas = np.zeros((H, W, 4), dtype=np.uint8)
         x0 = (W - sw) // 2
         if top:

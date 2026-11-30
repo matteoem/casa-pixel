@@ -111,3 +111,28 @@ describe('never lost', () => {
     expect(loadSlot(kv, 3).state.xp).toBe(40);
   });
 });
+
+describe('version 3: the furniture was redrawn on the grid', () => {
+  it('the house starts again from the default arrangement; pieces she bought go to the backpack', () => {
+    const v2 = {
+      ...newState(),
+      version: 2,
+      home: {
+        placed: [
+          { uid: 'salone:diningTable', sprite: 'gen:diningTable', room: 'salone', x: 8, y: 5 },
+          { uid: 'gen:monstera#1', sprite: 'gen:monstera', room: 'salone', x: 3, y: 4, tint: 'blu' },
+        ],
+        backpack: [{ uid: 'gen:radio#1', sprite: 'gen:radio' }],
+        known: ['salone'],
+      },
+    };
+    const s = migrate(v2);
+    expect(s.home?.placed).toEqual([]);
+    expect(s.home?.known).toEqual([]);
+    expect(s.home?.backpack).toEqual([{ uid: 'gen:radio#1', sprite: 'gen:radio' }, { uid: 'gen:monstera#1', sprite: 'gen:monstera', tint: 'blu' }]);
+  });
+});
+
+it('a new game is born at the current version', () => {
+  expect(newState().version).toBe(SAVE_VERSION);
+});
