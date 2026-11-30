@@ -50,7 +50,7 @@ export interface Placement {
   readonly w?: number;
   readonly h?: number;
   /** floor = under everything (rugs); wall = painted on the back wall; object = depth-sorted (default). */
-  readonly layer?: 'floor' | 'wall' | 'object';
+  readonly layer?: 'floor' | 'wall' | 'object' | 'surface';
   /** Blocks movement (default: true for objects, false for floor/wall). */
   readonly solid?: boolean;
   readonly interact?: InteractionId;
@@ -61,6 +61,14 @@ export interface Placement {
   readonly shadow?: boolean;
   /** Warm light source when lamps are on: radius in px, centre relative to the sprite's top-left. */
   readonly light?: { readonly r: number; readonly cx: number; readonly cy: number };
+  /** Drawn mirrored (a piece turned the other way). */
+  readonly flip?: boolean;
+  /** Only with its back to the back wall (bookcase, record player…: they have no side view). */
+  readonly againstWall?: boolean;
+  /** A top where small things can be put ('surface' pieces): they are drawn dy px from the tile bottom. */
+  readonly surface?: { readonly dy: number };
+  /** For a 'surface' piece: the bottom row of the furniture it stands on (draw order). */
+  readonly depthRow?: number;
   /** Built into the house (counters, stove, shower, doors…): cannot be moved in the arrange mode. */
   readonly fixed?: boolean;
   /** Colour variant (a ramp swap of the sprite), chosen in the arrange mode. */

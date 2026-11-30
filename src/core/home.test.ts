@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomDef } from '../world/types';
-import { addToBackpack, composeRoom, defaultHome, homeOf, placeItem, placementProblem, stillWorks, toBackpack, type HomeState } from './home';
+import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementProblem, registerTemplate, registerViews, stillWorks, toBackpack, turnsOf, type HomeState } from './home';
 
 // a 7x8 room: back wall rows 0-2, floor rows 3-6 between the side trims, door at the bottom
 const room: RoomDef = {
@@ -128,5 +128,68 @@ describe('rooms added later', () => {
     // and an emptied room stays empty: it is known
     const emptied = { ...before, placed: before.placed.filter((p) => p.room !== 'camera') };
     expect(homeOf(emptied, rooms).placed.filter((p) => p.room === 'camera')).toEqual([]);
+  });
+});
+
+describe('against the wall, on top of furniture, turning', () => {
+  const roomT: RoomDef = {
+    ...room,
+    placements: [
+      { sprite: 'nightstand', x: 5, y: 3, interact: 'comodino', surface: { dy: -20 } },
+      { sprite: 'bed', x: 1, y: 3, w: 2, h: 2, interact: 'letto' },
+    ],
+  };
+  const roomsT = { camera: roomT };
+  registerTemplate('gen:bookcase', { w: 2, againstWall: true });
+  registerTemplate('gen:mokaTray', { layer: 'surface', solid: false });
+
+  it('a bookcase only stands with its back to the back wall', () => {
+    const home = addToBackpack(defaultHome(roomsT), { uid: 'b#1', sprite: 'gen:bookcase' });
+    const it = { uid: 'b#1', sprite: 'gen:bookcase' as const };
+    expect(placementProblem(roomT, home, it, 3, 3, roomsT)).toBeNull();
+    expect(placementProblem(roomT, home, it, 3, 5, roomsT)).toBe('muro');
+  });
+
+  it('a moka goes on a piece of furniture with a top, never on the floor', () => {
+    const home = addToBackpack(defaultHome(roomsT), { uid: 'm#1', sprite: 'gen:mokaTray' });
+    const moka = { uid: 'm#1', sprite: 'gen:mokaTray' as const };
+    expect(placementProblem(roomT, home, moka, 5, 3, roomsT)).toBeNull(); // on the nightstand
+    expect(placementProblem(roomT, home, moka, 4, 5, roomsT)).toBe('sopra'); // the floor
+    expect(placementProblem(roomT, home, moka, 1, 3, roomsT)).toBe('sopra'); // the bed has no top
+    const on = placeItem(home, moka, 'camera', 5, 3);
+    const second = { uid: 'm#2', sprite: 'gen:mokaTray' as const };
+    expect(placementProblem(roomT, addToBackpack(on, second), second, 5, 3, roomsT)).toBe('occupato');
+    // drawn on the top: the room gives it the host's height
+    const p = composeRoom(roomT, on, roomsT).placements.find((x) => x.sprite === 'gen:mokaTray');
+    expect(p?.dy).toBe(-20);
+  });
+
+  it('a piece with things on top cannot be moved until they are taken off', () => {
+    const home = addToBackpack(defaultHome(roomsT), { uid: 'm#1', sprite: 'gen:mokaTray' });
+    const on = placeItem(home, { uid: 'm#1', sprite: 'gen:mokaTray' }, 'camera', 5, 3);
+    const stand = on.placed.find((p) => p.sprite === 'nightstand') as HomeState['placed'][number];
+    expect(hasThingsOnTop(roomT, on, stand.uid, roomsT)).toBe(true);
+    expect(hasThingsOnTop(roomT, home, stand.uid, roomsT)).toBe(false);
+  });
+
+  it('turning: four views when the piece has them, otherwise just mirrored', () => {
+    registerViews('gen:cozyArmchair', { back: 'gen:cozyArmchair@back', side: 'gen:cozyArmchair@side' });
+    expect(turnsOf('gen:cozyArmchair')).toBe(4);
+    expect(appearance({ uid: 'a', sprite: 'gen:cozyArmchair', turn: 1 })).toEqual({ sprite: 'gen:cozyArmchair@side', flip: false });
+    expect(appearance({ uid: 'a', sprite: 'gen:cozyArmchair', turn: 2 })).toEqual({ sprite: 'gen:cozyArmchair@back', flip: false });
+    expect(appearance({ uid: 'a', sprite: 'gen:cozyArmchair', turn: 3 })).toEqual({ sprite: 'gen:cozyArmchair@side', flip: true });
+    expect(turnsOf('gen:sled')).toBe(2);
+    expect(appearance({ uid: 's', sprite: 'gen:sled', turn: 1 })).toEqual({ sprite: 'gen:sled', flip: true });
+    const placed = placeItem(defaultHome(roomsT), { uid: 's#1', sprite: 'gen:sled', turn: 1 }, 'camera', 3, 5);
+    expect(composeRoom(roomT, placed, roomsT).placements.find((p) => p.sprite === 'gen:sled')?.flip).toBe(true);
+  });
+});
+
+describe('the arrangement remembers its rooms', () => {
+  it('moving or stashing a piece keeps the list of known rooms (an emptied room stays empty)', () => {
+    const home = defaultHome(rooms);
+    const stand = home.placed.find((p) => p.sprite === 'nightstand') as HomeState['placed'][number];
+    expect(placeItem(home, stand, 'camera', 5, 4).known).toEqual(['camera']);
+    expect(toBackpack(home, stand.uid).known).toEqual(['camera']);
   });
 });

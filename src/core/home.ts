@@ -15,6 +15,8 @@ export interface HomeItem {
   readonly sprite: PieceSprite;
   /** colour variant (a ramp swap), if she changed it */
   readonly tint?: string;
+  /** which way it faces: 0 as drawn; with views 1 side, 2 back, 3 other side; without views 1 = mirrored */
+  readonly turn?: number;
 }
 
 export interface PlacedItem extends HomeItem {
@@ -42,6 +44,29 @@ export const ESSENTIAL = new Set(['letto', 'fornelli', 'lavandino', 'frigo', 'po
 const extraTemplates = new Map<string, Template>();
 export function registerTemplate(sprite: PieceSprite, t: Template): void {
   extraTemplates.set(sprite, t);
+}
+
+/** Pieces with more than one view: the back and the side (facing right; left is the side mirrored). */
+const VIEWS = new Map<string, { readonly back?: PieceSprite; readonly side?: PieceSprite }>();
+export function registerViews(base: PieceSprite, views: { readonly back?: PieceSprite; readonly side?: PieceSprite }): void {
+  VIEWS.set(base, views);
+}
+
+/** How many ways a piece can face: 4 with its views, 2 (as drawn, mirrored) without. */
+export function turnsOf(sprite: PieceSprite): number {
+  return VIEWS.has(sprite) ? 4 : 2;
+}
+
+/** The sprite actually drawn for the way the item faces, and whether it is mirrored. */
+export function appearance(item: HomeItem): { sprite: PieceSprite; flip: boolean } {
+  const n = turnsOf(item.sprite);
+  const t = (((item.turn ?? 0) % n) + n) % n;
+  const v = VIEWS.get(item.sprite);
+  if (!v) return { sprite: item.sprite, flip: t === 1 };
+  if (t === 1) return { sprite: v.side ?? item.sprite, flip: false };
+  if (t === 2) return { sprite: v.back ?? item.sprite, flip: false };
+  if (t === 3) return { sprite: v.side ?? item.sprite, flip: true };
+  return { sprite: item.sprite, flip: false };
 }
 
 /** Her arrangement, or the default house if she never changed anything. */
@@ -78,17 +103,37 @@ export function templateOf(item: HomeItem, rooms: Rooms): Template {
 }
 
 function asPlacement(item: HomeItem, x: number, y: number, rooms: Rooms): Placement {
-  return { ...templateOf(item, rooms), sprite: item.sprite, x, y, ...(item.tint ? { tint: item.tint } : {}) };
+  const look = appearance(item);
+  // a view can have its own footprint (a sofa seen from the side is narrower and deeper)
+  const viewT = look.sprite !== item.sprite ? (extraTemplates.get(look.sprite) ?? {}) : {};
+  return {
+    ...templateOf(item, rooms),
+    ...viewT,
+    sprite: look.sprite,
+    x,
+    y,
+    ...(look.flip ? { flip: true } : {}),
+    ...(item.tint ? { tint: item.tint } : {}),
+  };
+}
+
+/** What a 'surface' piece stands on: drawn on its top, in front of it. */
+function onTopOf(p: Placement, all: readonly Placement[]): Placement {
+  if (p.layer !== 'surface') return p;
+  const host = all.find((o) => o.surface && (o.layer ?? 'object') === 'object' && covers(o, p.x, p.y));
+  if (!host?.surface) return p;
+  return { ...p, dy: (p.dy ?? 0) + host.surface.dy, depthRow: host.y + (host.h ?? 1) };
 }
 
 /** The room as it is now: the fixed pieces plus what she placed there. */
 export function composeRoom(def: RoomDef, home: HomeState, rooms: Rooms, skip?: string): RoomDef {
   const fixed = def.placements.filter((p) => p.fixed);
   const mine = home.placed.filter((p) => p.room === def.id && p.uid !== skip).map((p) => asPlacement(p, p.x, p.y, rooms));
-  return { ...def, placements: [...fixed, ...mine] };
+  const all = [...fixed, ...mine];
+  return { ...def, placements: all.map((p) => onTopOf(p, all)) };
 }
 
-export type PlacementProblem = 'fuori' | 'occupato' | 'blocca';
+export type PlacementProblem = 'fuori' | 'occupato' | 'blocca' | 'muro' | 'sopra';
 
 function footprint(p: Placement): [number, number][] {
   const out: [number, number][] = [];
@@ -110,11 +155,19 @@ export function placementProblem(def: RoomDef, home: HomeState, item: HomeItem, 
     }
     return null;
   }
+  if (layer === 'surface') {
+    // small things go on a piece of furniture with a top, one per spot, never on the floor
+    const host = others.placements.some((o) => o.surface && (o.layer ?? 'object') === 'object' && covers(o, x, y));
+    if (!host) return 'sopra';
+    if (others.placements.some((o) => o.layer === 'surface' && o.x === x && o.y === y)) return 'occupato';
+    return null;
+  }
+  if (p.againstWall && y !== WALL_ROWS) return 'muro';
   for (const [cx, cy] of footprint(p)) {
     if (cx < 1 || cx > def.width - 2 || cy < WALL_ROWS || cy > def.height - 2) return 'fuori';
     const clash = others.placements.some((o) => {
       const ol = o.layer ?? 'object';
-      if (ol === 'wall') return false;
+      if (ol === 'wall' || ol === 'surface') return false;
       // a rug goes under furniture, furniture goes on a rug; two of the same layer never overlap
       return ol === layer && covers(o, cx, cy);
     });
@@ -153,7 +206,8 @@ export function stillWorks(def: RoomDef): boolean {
 export function placeItem(home: HomeState, item: HomeItem, room: RoomId, x: number, y: number, _rooms?: Rooms): HomeState {
   const base: HomeItem = { uid: item.uid, sprite: item.sprite, ...(item.tint ? { tint: item.tint } : {}) };
   return {
-    placed: [...home.placed.filter((p) => p.uid !== item.uid), { ...base, room, x, y }],
+    ...home,
+    placed: [...home.placed.filter((p) => p.uid !== item.uid), { ...base, ...(item.turn ? { turn: item.turn } : {}), room, x, y }],
     backpack: home.backpack.filter((b) => b.uid !== item.uid),
   };
 }
@@ -162,7 +216,16 @@ export function toBackpack(home: HomeState, uid: string): HomeState {
   const it = home.placed.find((p) => p.uid === uid);
   if (!it) return home;
   const { room: _r, x: _x, y: _y, ...item } = it;
-  return { placed: home.placed.filter((p) => p.uid !== uid), backpack: [...home.backpack, item] };
+  return { ...home, placed: home.placed.filter((p) => p.uid !== uid), backpack: [...home.backpack, item] };
+}
+
+/** Something stands on top of this piece (it can't be moved until that is taken off). */
+export function hasThingsOnTop(def: RoomDef, home: HomeState, uid: string, rooms: Rooms): boolean {
+  const it = home.placed.find((p) => p.uid === uid);
+  if (!it) return false;
+  const me = asPlacement(it, it.x, it.y, rooms);
+  if (!me.surface) return false;
+  return home.placed.some((o) => o.room === def.id && o.uid !== uid && asPlacement(o, o.x, o.y, rooms).layer === 'surface' && covers(me, o.x, o.y));
 }
 
 export function addToBackpack(home: HomeState, item: HomeItem): HomeState {

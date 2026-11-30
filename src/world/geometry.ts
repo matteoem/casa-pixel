@@ -49,8 +49,8 @@ export function isWalkable(room: RoomDef, x: number, y: number): boolean {
 /** What the player examines when pressing A while facing tile (x, y). */
 export function interactionAt(room: RoomDef, x: number, y: number): InteractionId | undefined {
   const hits = room.placements.filter((p) => p.interact && (p.layer ?? 'object') !== 'floor' && covers(p, x, y));
-  // Objects in front win over things hung on the wall behind them.
-  const hit = hits.find((p) => (p.layer ?? 'object') === 'object') ?? hits[0];
+  // What stands on top of a table wins, then objects in front, then things hung on the wall.
+  const hit = hits.find((p) => p.layer === 'surface') ?? hits.find((p) => (p.layer ?? 'object') === 'object') ?? hits[0];
   if (hit?.interact) return hit.interact;
   if (isBackWall(y) && room.windows?.includes(x)) return 'finestra';
   if (isBoundary(room, x, y) && !doorAt(room, x, y)) return room.wallInteract ?? 'muro';

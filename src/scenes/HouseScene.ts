@@ -575,7 +575,12 @@ export class HouseScene extends Phaser.Scene {
       const img = add(this.add.image(0, 0, furnitureTexture(this, p.sprite, p.tint)));
       const dx = p.dx ?? 0;
       const dy = p.dy ?? 0;
-      if (layer === 'wall') {
+      if (p.flip) img.setFlipX(true);
+      if (layer === 'surface') {
+        // on the top of a table / nightstand: in front of it in the draw order
+        const bottom = oy + (p.y + 1) * T;
+        img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, bottom + dy).setDepth(oy + (p.depthRow ?? p.y + 1) * T + 0.5);
+      } else if (layer === 'wall') {
         img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_WALL_DECOR);
       } else if (layer === 'floor') {
         img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_FLOOR_DECOR);

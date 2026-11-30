@@ -40,7 +40,7 @@ const salone: RoomDef = {
     { sprite: 'sofa', x: 1, y: 7, w: 2, h: 3, interact: 'divano' },
     // table: two chairs per long side, one at each head
     { sprite: 'chairFront', x: 8, y: 4, w: 2, dx: 8, interact: 'sedia' },
-    { sprite: 'diningTable', x: 8, y: 5, w: 2, h: 3, interact: 'tavolo' },
+    { sprite: 'diningTable', x: 8, y: 5, w: 2, h: 3, interact: 'tavolo', surface: { dy: -10 } },
     { sprite: 'chairLeft', x: 7, y: 5, dy: 6, interact: 'sedia' },
     { sprite: 'chairLeft', x: 7, y: 7, dy: -2, interact: 'sedia' },
     { sprite: 'chairRight', x: 10, y: 5, dy: 6, interact: 'sedia' },
@@ -77,7 +77,7 @@ const cucina: RoomDef = {
     { sprite: 'sideSink', x: 1, y: 5, interact: 'lavandino', shadow: false, fixed: true },
     { sprite: 'sideEnd', x: 1, y: 6, dy: 12, interact: 'ripiano', fixed: true },
     // long narrow table against the right wall, chair at the short end and on the long side
-    { sprite: 'kitchenTable', x: 8, y: 4, w: 2, h: 3, dx: 8, interact: 'tavolino' },
+    { sprite: 'kitchenTable', x: 8, y: 4, w: 2, h: 3, dx: 8, interact: 'tavolino', surface: { dy: -10 } },
     { sprite: 'chairLeft', x: 7, y: 6, dx: 6, interact: 'sedia' },
     { sprite: 'chairBack', x: 9, y: 7, dx: -4, interact: 'sedia' },
     // ant bait in the corner, just in case
@@ -97,7 +97,7 @@ const camera: RoomDef = {
   placements: [
     { sprite: 'framedPictures', x: 1, y: 1, w: 2, dy: 1, layer: 'wall', interact: 'quadretti' },
     { sprite: 'bed', x: 1, y: 3, w: 3, h: 4, interact: 'letto' },
-    { sprite: 'nightstand', x: 4, y: 3, interact: 'comodino', light: { r: 34, cx: 8, cy: 4 } },
+    { sprite: 'nightstand', x: 4, y: 3, interact: 'comodino', light: { r: 34, cx: 8, cy: 4 }, surface: { dy: -24 } },
     { sprite: 'nook', x: 6, y: 3, w: 2, interact: 'ripostiglio', shadow: false, fixed: true },
     { sprite: 'wardrobe', x: 6, y: 4, w: 2, interact: 'armadio', fixed: true },
     { sprite: 'bedsideRug', x: 4, y: 5, w: 2, h: 2, layer: 'floor' },
@@ -117,9 +117,9 @@ const corridoio: RoomDef = {
   ],
   placements: [
     { sprite: 'fridge', x: 1, y: 3, interact: 'frigo' },
-    { sprite: 'credenzaTowels', x: 3, y: 3, interact: 'credenze' },
-    { sprite: 'credenzaPot', x: 4, y: 3, interact: 'credenze' },
-    { sprite: 'credenzaTowels', x: 5, y: 3, interact: 'credenze' },
+    { sprite: 'credenzaTowels', x: 3, y: 3, interact: 'credenze', surface: { dy: -22 } },
+    { sprite: 'credenzaPot', x: 4, y: 3, interact: 'credenze', surface: { dy: -22 } },
+    { sprite: 'credenzaTowels', x: 5, y: 3, interact: 'credenze', surface: { dy: -22 } },
     { sprite: 'credenzaPlant', x: 6, y: 3, interact: 'credenze' },
     { sprite: 'painting', x: 7, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'quadro' },
   ],
@@ -140,7 +140,7 @@ const bagno: RoomDef = {
     { sprite: 'bathSink', x: 2, y: 3, interact: 'lavandinoBagno', fixed: true },
     { sprite: 'bidet', x: 1, y: 4, interact: 'bidet', fixed: true },
     { sprite: 'toilet', x: 1, y: 6, interact: 'water', fixed: true },
-    { sprite: 'bathCabinet', x: 3, y: 7, interact: 'mobiletto' },
+    { sprite: 'bathCabinet', x: 3, y: 7, interact: 'mobiletto', surface: { dy: -20 } },
     { sprite: 'bathMat', x: 3, y: 4, w: 2, layer: 'floor' },
     { sprite: 'shower', x: 5, y: 5, w: 3, h: 3, interact: 'doccia', fixed: true },
     { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
@@ -172,7 +172,7 @@ const cortile: RoomDef = {
     // the oval table, long side horizontal, with six chairs: two above, two below, one per end
     { sprite: 'gen:gardenChairFront', x: 11, y: 3, interact: 'sediaGiardino' },
     { sprite: 'gen:gardenChairFront', x: 12, y: 3, interact: 'sediaGiardino' },
-    { sprite: 'gen:ovalTable', x: 10, y: 4, w: 4, h: 2, interact: 'tavoloOvale' },
+    { sprite: 'gen:ovalTable', x: 10, y: 4, w: 4, h: 2, interact: 'tavoloOvale', surface: { dy: -10 } },
     { sprite: 'gen:gardenChairRight', x: 9, y: 5, dy: -6, interact: 'sediaGiardino' },
     { sprite: 'gen:gardenChairLeft', x: 14, y: 5, dy: -6, interact: 'sediaGiardino' },
     { sprite: 'gen:gardenChairBack', x: 11, y: 6, interact: 'sediaGiardino' },

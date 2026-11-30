@@ -3,7 +3,9 @@ import { furnitureTexture } from '../art/textures';
 import { tintOf, TINTS, type TintId } from '../art/tints';
 import { sfx } from '../audio/sfx';
 import { WALL_ROWS } from '../config';
-import { composeRoom, homeOf, placeItem, placementProblem, templateOf, toBackpack, type HomeItem, type PlacedItem, type PlacementProblem } from '../core/home';
+import { appearance, composeRoom, hasThingsOnTop, homeOf, placeItem, placementProblem, templateOf, toBackpack, turnsOf, type HomeItem, type PlacedItem, type PlacementProblem } from '../core/home';
+import { services } from '../services';
+import { choose } from '../ui/overlays';
 import { ownedTints } from '../core/catalog';
 import { store } from '../game/store';
 import { input } from '../input/input';
@@ -29,6 +31,8 @@ const WHY: Record<PlacementProblem, string> = {
   fuori: 'Lì non ci sta.',
   occupato: 'C\'è già qualcosa.',
   blocca: 'Così blocchi il passaggio.',
+  muro: 'Va appoggiato al muro di fondo.',
+  sopra: 'Va sopra un mobile: un tavolo, un comodino, una credenza.',
 };
 
 /**
@@ -45,7 +49,7 @@ export class ArrangeMode {
   private ghost: Phaser.GameObjects.Image | null = null;
   private readonly bar: HTMLElement;
   private readonly tip: HTMLElement;
-  private readonly buttons: Record<'take' | 'bag' | 'tint' | 'done', HTMLButtonElement>;
+  private readonly buttons: Record<'take' | 'turn' | 'bag' | 'tint' | 'done', HTMLButtonElement>;
   private problem: PlacementProblem | null = null;
 
   constructor(
@@ -67,6 +71,7 @@ export class ArrangeMode {
     };
     this.buttons = {
       take: btn('Prendi', () => this.pressA()),
+      turn: btn('Ruota', () => this.turn()),
       bag: btn('Nello zaino', () => this.toBag()),
       tint: btn('Colore', () => this.nextTint()),
       done: btn('Fine', () => this.pressB()),
@@ -99,8 +104,8 @@ export class ArrangeMode {
     }
     if (input.consumeA()) this.pressA();
     if (input.consumeB()) this.pressB();
-    // the phone button: with a piece in hand, put it in the backpack
-    if (input.consumePhone() && this.held) this.toBag();
+    // the phone button: with a piece in hand, the menu (turn, colour, backpack)
+    if (input.consumePhone() && this.held) void this.menu();
   }
 
   private onTap(p: Phaser.Input.Pointer): void {
@@ -144,15 +149,39 @@ export class ArrangeMode {
     this.exit();
   }
 
+  private async menu(): Promise<void> {
+    if (!this.held) return;
+    const options = ['Ruota', ...(tintOf(this.held.sprite) ? ['Colore'] : []), 'Nello zaino', 'Indietro'];
+    const i = await choose(services().hud, services().modals, 'Cosa faccio?', options);
+    if (i === null) return;
+    const pick = options[i];
+    if (pick === 'Ruota') this.turn();
+    else if (pick === 'Colore') this.nextTint();
+    else if (pick === 'Nello zaino') this.toBag();
+  }
+
+  /** Turns the piece in hand: through its views if it has them, otherwise mirrored. */
+  private turn(): void {
+    if (!this.held) return;
+    this.held = { ...this.held, turn: ((this.held.turn ?? 0) + 1) % turnsOf(this.held.sprite) };
+    sfx.blip();
+    this.render();
+  }
+
   private pickUp(): void {
     const it = this.pieceAt(this.cursor.x, this.cursor.y);
+    if (it && hasThingsOnTop(this.baseDef(), this.home(), it.uid, ROOMS)) {
+      sfx.cancel();
+      this.tip.textContent = 'Prima togli quello che c\'è sopra.';
+      return;
+    }
     if (!it) {
       sfx.cancel();
       this.tip.textContent = this.fixedAt(this.cursor.x, this.cursor.y) ? 'Questo è murato: non si sposta.' : 'Qui non c\'è niente da spostare.';
       return;
     }
     sfx.open();
-    this.held = { uid: it.uid, sprite: it.sprite, ...(it.tint ? { tint: it.tint } : {}) };
+    this.held = { uid: it.uid, sprite: it.sprite, ...(it.tint ? { tint: it.tint } : {}), ...(it.turn ? { turn: it.turn } : {}) };
     this.origin = it;
     this.host.rebuild(it.uid);
     this.render();
@@ -217,7 +246,8 @@ export class ArrangeMode {
   }
 
   private asPlacement(item: HomeItem, x: number, y: number): Placement {
-    return { ...templateOf(item, ROOMS), sprite: item.sprite, x, y };
+    const look = appearance(item);
+    return { ...templateOf(item, ROOMS), sprite: look.sprite, x, y, ...(look.flip ? { flip: true } : {}) };
   }
 
   private problemAt(x: number, y: number): PlacementProblem | null {
@@ -229,7 +259,7 @@ export class ArrangeMode {
   private pieceAt(x: number, y: number): PlacedItem | undefined {
     const mine = this.home().placed.filter((p) => p.room === this.roomId());
     const at = (layer: string) => mine.find((p) => (this.asPlacement(p, p.x, p.y).layer ?? 'object') === layer && covers(this.asPlacement(p, p.x, p.y), x, y));
-    return at('object') ?? at('wall') ?? at('floor');
+    return at('surface') ?? at('object') ?? at('wall') ?? at('floor');
   }
 
   private fixedAt(x: number, y: number): boolean {
@@ -271,10 +301,12 @@ export class ArrangeMode {
       const p = this.asPlacement(this.held, this.cursor.x, this.cursor.y);
       const layer = p.layer ?? 'object';
       this.problem = this.problemAt(this.cursor.x, this.cursor.y);
-      const img = sc.add.image(0, 0, furnitureTexture(sc, this.held.sprite, this.held.tint)).setAlpha(0.9).setDepth(99999);
+      const img = sc.add.image(0, 0, furnitureTexture(sc, p.sprite, this.held.tint)).setAlpha(0.9).setDepth(99999).setFlipX(p.flip === true);
       const dx = p.dx ?? 0;
-      const dy = p.dy ?? 0;
-      if (layer === 'object') img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, oy + (p.y + (p.h ?? 1)) * T + dy);
+      // on a table: show it on the top, as it will be drawn
+      const host = layer === 'surface' ? this.host.room().def.placements.find((o) => o.surface && covers(o, p.x, p.y)) : undefined;
+      const dy = (p.dy ?? 0) + (host?.surface?.dy ?? 0);
+      if (layer === 'object' || layer === 'surface') img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, oy + (p.y + (p.h ?? 1)) * T + dy);
       else img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy);
       if (this.problem) img.setTint(0xff7a6a);
       this.ghost = img;
@@ -299,10 +331,11 @@ export class ArrangeMode {
     this.bar.classList.toggle('top', this.cursor.y >= this.host.room().def.height / 2);
     this.buttons.take.textContent = this.held ? 'Posa' : 'Prendi';
     this.buttons.bag.hidden = !this.held;
+    this.buttons.turn.hidden = !this.held;
     this.buttons.tint.hidden = !this.held || !tintOf(this.held.sprite);
     this.buttons.done.textContent = this.held ? 'Annulla' : 'Fine';
     if (!this.held) this.tip.textContent = 'Scegli un mobile e premi A (o toccalo due volte)';
-    else if (!this.problem) this.tip.textContent = 'A per posarlo qui · B annulla';
+    else if (!this.problem) this.tip.textContent = 'A per posarlo qui · B annulla · Invio: ruota e altro';
     else this.tip.textContent = WHY[this.problem];
   }
 }
