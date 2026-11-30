@@ -22,7 +22,7 @@ import { composeRoom, homeOf } from '../core/home';
 import { setArrangeLauncher, setRoomGetter } from '../game/arrange';
 import { ArrangeMode } from './ArrangeMode';
 import { HALL_ARRIVE, HALL_PEDESTALS, ROOMS, startPosition } from '../world/rooms';
-import { PORTAL, TROPHIES } from '../core/trophies';
+import { PORTAL, PORTAL_SPOT, TROPHIES } from '../core/trophies';
 import type { PieceSprite } from '../art/furniture';
 import type { Door, Placement, RoomDef, RoomId } from '../world/types';
 
@@ -443,12 +443,16 @@ export class HouseScene extends Phaser.Scene {
     if (!id) return;
     if (id === 'portale') return this.teleport('grotta', HALL_ARRIVE.x, HALL_ARRIVE.y, 'down');
     if (id === 'portaleRitorno') {
-      // back to the bedroom, in front of the portal (wherever she moved it)
-      const portal = homeOf(store.state.home, ROOMS).placed.find((p) => p.sprite === PORTAL && p.room === 'camera');
-      const camera = composeRoom(ROOMS.camera as RoomDef, homeOf(store.state.home, ROOMS), ROOMS);
-      const near = portal ? [[portal.x, portal.y + 1], [portal.x + 1, portal.y + 1], [portal.x - 1, portal.y], [portal.x + 2, portal.y]].find(([x, y]) => isWalkable(camera, x!, y!)) : undefined;
-      const at = near ?? [ROOMS.camera!.doors[0]!.x, ROOMS.camera!.doors[0]!.y - 1];
-      return this.teleport('camera', at[0]!, at[1]!, 'down');
+      // back home, in front of the portal (wherever she moved it)
+      const home = homeOf(store.state.home, ROOMS);
+      const portal = home.placed.find((p) => p.sprite === PORTAL);
+      const room = (portal?.room ?? PORTAL_SPOT.room) as RoomId;
+      const def = composeRoom(ROOMS[room] as RoomDef, home, ROOMS);
+      const px = portal?.x ?? PORTAL_SPOT.x;
+      const py = portal?.y ?? PORTAL_SPOT.y;
+      const near = [[px, py + 1], [px + 1, py + 1], [px - 1, py], [px + 2, py], [px, py - 1]].find(([x, y]) => isWalkable(def, x!, y!));
+      const at = near ?? [def.doors[0]!.x, def.doors[0]!.y];
+      return this.teleport(room, at[0]!, at[1]!, 'down');
     }
     this.busy = true;
     void interact(id)

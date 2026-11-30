@@ -82,6 +82,11 @@ describe('house data is consistent', () => {
     expect(isWalkable(room, START.x, START.y)).toBe(true);
   });
 
+  it('the game does not start next to a door (one step back by mistake and she would be outside)', () => {
+    const room = ROOMS[START.room] as RoomDef;
+    for (const d of room.doors) expect(Math.abs(d.x - START.x) + Math.abs(d.y - START.y), `door to ${d.to}`).toBeGreaterThan(2);
+  });
+
   it('every sprite, tile and interaction referenced by a room exists', () => {
     for (const r of rooms) {
       for (const f of r.floor) expect(TILES[f], f).toBeDefined();

@@ -107,7 +107,7 @@ function announceTrophies(): void {
       if (trophy) await celebrate(`Trofeo: ${trophy.name}!`, 'Ti aspetta nella Hall of Fame');
     }
     if (first && t.newly.length) {
-      await services().dialog.show(['Hai sentito anche tu?', 'Ai piedi del letto è comparso qualcosa di strano… un portale!', 'Chissà dove porta.']);
+      await services().dialog.show(['Hai sentito anche tu?', 'Nel corridoio, sotto il quadro, è comparso qualcosa di strano… un portale!', 'Chissà dove porta.']);
     }
     for (const days of r.newly) {
       const rew = STREAK_REWARDS.find((x) => x.days === days);

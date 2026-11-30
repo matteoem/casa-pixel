@@ -30,11 +30,11 @@ describe('trophies', () => {
     expect(check(s).newly).toEqual([]);
     expect(s.trophies).toEqual(['cento-quiz']);
   });
-  it('the first trophy opens the portal at the foot of the bed; the house still works', () => {
+  it('the first trophy opens the portal in the corridor, against the wall under the painting', () => {
     const s = check({ ...newState(), quizTotal: 120 }).state;
     const portal = homeOf(s.home, ROOMS).placed.filter((p) => p.sprite === 'gen:portal0');
     expect(portal).toHaveLength(1);
-    expect(portal[0]?.room).toBe('camera');
+    expect(portal[0]).toMatchObject({ room: 'corridoio', x: 7, y: 3 });
     const again = check({ ...s, quizTotal: 600 }).state;
     expect(homeOf(again.home, ROOMS).placed.filter((p) => p.sprite === 'gen:portal0')).toHaveLength(1);
   });

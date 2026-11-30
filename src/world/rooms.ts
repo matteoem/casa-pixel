@@ -226,7 +226,8 @@ const grotta: RoomDef = {
 
 export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile, grotta };
 
-export const START = { room: 'cucina' as RoomId, x: 7, y: 3, facing: 'down' as const };
+/** The middle of the kitchen: not in front of a door (one step back and she would be outside). */
+export const START = { room: 'cucina' as RoomId, x: 5, y: 6, facing: 'down' as const };
 
 /** Where to start: ?stanza=<id> (for previews) puts her just inside that room, else the kitchen. */
 export function startPosition(search: string): { room: RoomId; x: number; y: number; facing: 'up' | 'down' | 'left' | 'right' } {

@@ -11,7 +11,7 @@ import { dayKey } from './time';
 /**
  * Trophies: the road to the licence, told by what she did. Mostly the quizzes (the heart of the
  * game), a few for cooking. Each one shows up on its pedestal in the crystal cave (the Hall of
- * Fame), reached through a portal that appears at the foot of the bed with the first trophy.
+ * Fame), reached through a portal that appears in the corridor with the first trophy.
  */
 export interface Trophy {
   readonly id: string;
@@ -40,20 +40,21 @@ for (const t of TROPHIES) registerPiece(t.sprite, t.name, { layer: 'surface', in
 export const PORTAL: PieceSprite = 'gen:portal0';
 registerPiece(PORTAL, 'Portale magico', { w: 2, interact: 'portale', light: { r: 30, cx: 16, cy: 20 } });
 
-/** Where the portal appears: the free spot closest to the foot of the bed that keeps the room working. */
+/** Where the portal appears: in the corridor, right as she comes in, against the wall under the
+ *  painting; if that spot is taken, the free spot closest to it that keeps the room working. */
+export const PORTAL_SPOT = { room: 'corridoio', x: 7, y: 3 } as const;
 function withPortal(state: GameState): GameState {
   const home = homeOf(state.home, ROOMS);
   if ([...home.placed, ...home.backpack, ...state.parcels].some((p) => p.sprite === PORTAL)) return state;
-  const def = ROOMS.camera as RoomDef;
-  const bed = home.placed.find((p) => p.room === 'camera' && p.uid === 'camera:bed');
-  const foot = { x: (bed?.x ?? 1) + 1, y: (bed?.y ?? 3) + 3 };
+  const def = ROOMS[PORTAL_SPOT.room] as RoomDef;
   const item = { uid: `${PORTAL}#1`, sprite: PORTAL };
   const spots: { x: number; y: number }[] = [];
   for (let y = 0; y < def.height; y++) for (let x = 0; x < def.width; x++) spots.push({ x, y });
-  spots.sort((a, b) => Math.abs(a.x - foot.x) + Math.abs(a.y - foot.y) - (Math.abs(b.x - foot.x) + Math.abs(b.y - foot.y)));
+  const far = (p: { x: number; y: number }) => Math.abs(p.x - PORTAL_SPOT.x) + Math.abs(p.y - PORTAL_SPOT.y);
+  spots.sort((a, b) => far(a) - far(b));
   const spot = spots.find((p) => placementProblem(def, home, item, p.x, p.y, ROOMS) === null);
-  // no room at all in the bedroom: it waits in the backpack
-  const next = spot ? placeItem(home, item, 'camera', spot.x, spot.y) : { ...home, backpack: [...home.backpack, item] };
+  // no room at all: it waits in the backpack
+  const next = spot ? placeItem(home, item, PORTAL_SPOT.room, spot.x, spot.y) : { ...home, backpack: [...home.backpack, item] };
   return { ...state, home: next };
 }
 
