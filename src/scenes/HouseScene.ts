@@ -281,6 +281,7 @@ export class HouseScene extends Phaser.Scene {
 
   override update(): void {
     this.playerShadow.setPosition(this.player.x, this.player.y - 1);
+    this.seeThroughHud();
     this.updateHint();
     if (this.sliding) return;
     const { dialog, modals, phone } = services();
@@ -428,6 +429,27 @@ export class HouseScene extends Phaser.Scene {
     return { x: this.room.ox + x * T + T / 2, y: this.room.oy + (y + 1) * T };
   }
 
+  /**
+   * When she walks under (or right next to) the quest panel or the level badge, they turn
+   * see-through: what is behind them (a door, in the living room) stays visible.
+   */
+  private hudCheckFrame = 0;
+  private seeThroughHud(): void {
+    if (++this.hudCheckFrame % 6) return;
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const cam = this.cameras.main;
+    const k = (canvas.width / this.scale.width) * cam.zoom;
+    const px = canvas.left + (this.player.x - cam.scrollX) * k;
+    const py = canvas.top + (this.player.y - cam.scrollY) * k;
+    const margin = 2 * T * k;
+    const me = { l: px - margin, r: px + margin, t: py - 24 * k - margin, b: py + margin };
+    for (const el of document.querySelectorAll<HTMLElement>('.quests, .badge')) {
+      const r = el.getBoundingClientRect();
+      const over = r.width > 0 && me.l < r.right && me.r > r.left && me.t < r.bottom && me.b > r.top;
+      el.classList.toggle('see-through', over);
+    }
+  }
+
   private buildRoom(baseDef: RoomDef, regionX: number, regionY: number): LoadedRoom {
     const def = this.withPosters(baseDef);
     const pending = pendingQuestObjects();
@@ -446,6 +468,27 @@ export class HouseScene extends Phaser.Scene {
     }
     // soft shadow the back wall casts on the floor
     add(this.add.rectangle(ox + T, oy + WALL_ROWS * T, (def.width - 2) * T, 5, SHADOW_COLOR, 0.22).setOrigin(0, 0).setDepth(DEPTH_SHADOW));
+
+    // every way out is marked: two small light chevrons on the floor, pointing at the exit
+    for (const door of def.doors) {
+      const dir = exitDirection(def, door);
+      const { dx, dy } = DELTA[dir];
+      // the floor tile just inside the room, in front of the door
+      const tx = door.x - (dir === 'left' || dir === 'right' ? dx : 0);
+      const ty = door.y - (dir === 'up' ? dy : dir === 'down' ? dy : 0);
+      const cx = ox + tx * T + T / 2;
+      const cy = oy + ty * T + T / 2;
+      const g = add(this.add.graphics().setDepth(DEPTH_FLOOR_DECOR + 0.5));
+      g.fillStyle(0xfffaf0, 0.55);
+      for (const k of [-2.5, 2.5]) {
+        // a chevron pointing (dx, dy): tip ahead, two wings behind
+        const px = cx + dx * k;
+        const py = cy + dy * k;
+        const sx = -dy;
+        const sy = dx;
+        g.fillTriangle(px + dx * 2, py + dy * 2, px - dx + sx * 3, py - dy + sy * 3, px - dx - sx * 3, py - dy - sy * 3);
+      }
+    }
 
     for (const p of def.placements) {
       const layer = p.layer ?? 'object';

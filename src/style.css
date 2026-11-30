@@ -2597,3 +2597,14 @@ canvas {
     opacity: 0;
   }
 }
+
+/* the player is behind the quest panel / level badge: let the room show through */
+.quests,
+.badge {
+  transition: opacity 0.2s;
+}
+
+.quests.see-through,
+.badge.see-through {
+  opacity: 0.22;
+}
