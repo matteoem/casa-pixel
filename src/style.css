@@ -589,13 +589,15 @@ body {
 }
 
 .phone {
+  /* held sideways, like the game: the screen is as wide as the game's */
   position: relative;
-  height: 94%;
-  aspect-ratio: 0.52;
+  width: min(94%, 172vh);
+  max-height: 94%;
+  aspect-ratio: 1.85;
   background: #262b44;
   border: calc(var(--px) * 1.5) solid #0c0a0f;
   border-radius: calc(var(--px) * 9);
-  padding: calc(var(--px) * 5) calc(var(--px) * 3) calc(var(--px) * 4);
+  padding: calc(var(--px) * 3) calc(var(--px) * 6) calc(var(--px) * 3) calc(var(--px) * 7);
   box-sizing: border-box;
   box-shadow:
     inset 0 0 0 calc(var(--px) * 1) #5a6988,
@@ -611,12 +613,13 @@ body {
 }
 
 .phone-notch {
+  /* sideways: the notch is on the left */
   position: absolute;
-  top: calc(var(--px) * 1.8);
-  left: 50%;
-  width: 26%;
-  height: calc(var(--px) * 2.5);
-  transform: translateX(-50%);
+  left: calc(var(--px) * 2.2);
+  top: 50%;
+  width: calc(var(--px) * 2.5);
+  height: 26%;
+  transform: translateY(-50%);
   background: #0c0a0f;
   border-radius: 99px;
 }
@@ -624,7 +627,8 @@ body {
 .phone-close {
   position: absolute;
   top: calc(var(--px) * -4);
-  right: calc(var(--px) * -14);
+  right: calc(var(--px) * -4);
+  z-index: 3;
   width: calc(var(--px) * 11);
   height: calc(var(--px) * 11);
   border-radius: 50%;
@@ -647,14 +651,14 @@ body {
 
 .phone-clock {
   text-align: center;
-  font-size: calc(var(--px) * 13);
+  font-size: calc(var(--px) * 9);
   color: var(--wood-dark);
-  margin: calc(var(--px) * 5) 0 calc(var(--px) * 3);
+  margin: calc(var(--px) * 2) 0 calc(var(--px) * 1);
 }
 
 .app-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(5, 1fr);
   gap: calc(var(--px) * 3);
   padding: 0 calc(var(--px) * 4);
 }
@@ -803,7 +807,7 @@ body {
 
 .gallery {
   display: grid !important;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-content: start;
 }
 
@@ -2822,7 +2826,7 @@ body.arranging .tutorial-goal {
 
 .advent-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: calc(var(--px) * 1.5);
   margin-top: calc(var(--px) * 2);
 }
@@ -3231,4 +3235,50 @@ body.arranging .tutorial-goal {
 }
 .shop-item.locked .shop-price {
   color: var(--wood);
+}
+
+/* the first time in a session: held upright in her hand, then turned sideways */
+.phone.phone-turn {
+  animation: phone-turn 1s ease-in-out both;
+}
+@keyframes phone-turn {
+  0%, 38% { transform: rotate(-90deg) scale(0.5); }
+  88% { transform: rotate(3deg) scale(1.02); }
+  100% { transform: none; }
+}
+.phone.phone-turn .phone-screen > * {
+  animation: phone-screen-wait 1s both;
+}
+@keyframes phone-screen-wait {
+  0%, 82% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.phone-hand {
+  position: absolute;
+  z-index: 4;
+  image-rendering: pixelated;
+  pointer-events: none;
+  animation: phone-hand-away 1s ease-in forwards;
+}
+@keyframes phone-hand-away {
+  0%, 30% { transform: none; opacity: 1; }
+  55% { transform: translateY(70%); opacity: 0; }
+  100% { transform: translateY(70%); opacity: 0; }
+}
+
+/* the shop, sideways: two columns of items */
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: calc(var(--px) * 1.5);
+}
+.shop-grid > .app-sub,
+.shop-grid > .empty,
+.shop-grid > .quest-title {
+  grid-column: 1 / -1;
+}
+/* trophies: picture and name side by side, from the left */
+.stat.trophy-row {
+  justify-content: flex-start;
 }

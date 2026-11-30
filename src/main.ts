@@ -154,7 +154,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 // dev only: lets the headless checks inspect the audio
-if (import.meta.env.DEV) (window as unknown as { __casa: unknown }).__casa = { music, game, store, pending: () => [...pendingQuestObjects()] };
+if (import.meta.env.DEV) (window as unknown as { __casa: unknown }).__casa = { music, game, store, pending: () => [...pendingQuestObjects()], phone: () => services().phone };
 
 /** Every reward, wherever it comes from, is seen and heard: "+N" by the badge, a party on level up. */
 function watchRewards(): void {

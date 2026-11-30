@@ -1,3 +1,4 @@
+import HAND_URL from '../assets/title/hand.png';
 import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
 import { TROPHIES } from '../core/trophies';
 import { STREAK_REWARDS, streakOf } from '../core/streak';
@@ -97,6 +98,11 @@ function christmasTime(): boolean {
 const visibleApps = () =>
   APPS.filter((a) => (a.id === 'avvento' ? christmasTime() : !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string)));
 
+/** Columns of the home screen (the phone is held sideways). */
+const HOME_COLS = 5;
+/** The phone turns in her hand once per session, then it just pops up. */
+let turnedThisSession = false;
+
 export class Phone implements Modal {
   private veil: HTMLElement | null = null;
   private screen!: HTMLElement;
@@ -124,9 +130,31 @@ export class Phone implements Modal {
     this.veil = h('div', 'veil veil-phone', undefined, [body]);
     this.hud.append(this.veil);
     this.modals.push(this);
+    if (!turnedThisSession) {
+      turnedThisSession = true;
+      this.turnInHand(body);
+    }
     sfx.open();
     emit('phoneOpened');
     this.go('home');
+  }
+
+  /** Upright in her hand, then turned sideways (the hand lets go as it turns). */
+  private turnInHand(body: HTMLElement): void {
+    body.classList.add('phone-turn');
+    body.addEventListener('animationend', () => body.classList.remove('phone-turn'), { once: true });
+    const url = spriteUrl('ui', 'hand') || HAND_URL;
+    if (!url || !this.veil) return;
+    // where the upright phone's bottom edge is (its box already rotated), so the hand holds it there
+    const r = body.getBoundingClientRect();
+    const v = this.veil.getBoundingClientRect();
+    const w = r.width * 1.3;
+    const hand = Object.assign(h('img', 'phone-hand'), { src: url, alt: '' });
+    hand.style.width = `${w}px`;
+    hand.style.left = `${r.left - v.left + r.width / 2 - w / 2}px`;
+    hand.style.top = `${r.bottom - v.top - w * 0.42}px`;
+    hand.addEventListener('animationend', () => hand.remove(), { once: true });
+    this.veil.append(hand);
   }
 
   /** Opens the phone straight on an app (e.g. tapping the on-screen quests). */
@@ -152,7 +180,7 @@ export class Phone implements Modal {
       return this.go(this.view === 'foto' ? 'galleria' : 'home');
     }
     if (this.view === 'home') {
-      const cols = 2;
+      const cols = HOME_COLS;
       const apps = visibleApps();
       if (k === 'left') this.sel = (this.sel + apps.length - 1) % apps.length;
       if (k === 'right') this.sel = (this.sel + 1) % apps.length;
@@ -161,9 +189,13 @@ export class Phone implements Modal {
       if (k === 'a') return this.go(apps[this.sel]?.id ?? 'home');
       return this.highlight();
     }
-    if (this.view === 'negozio' && (k === 'left' || k === 'right') && this.shopTabKey(k)) return;
+    // the shop is two columns: left/right move in the row, and change tab from the edge
+    if (this.view === 'negozio' && (k === 'left' || k === 'right')) {
+      const atEdge = this.items.length === 0 || (k === 'left' ? this.sel % 2 === 0 : this.sel % 2 === 1 || this.sel === this.items.length - 1);
+      if (atEdge && this.shopTabKey(k)) return;
+    }
     if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery') {
-      const cols = this.view === 'galleria' ? 3 : 1;
+      const cols = this.view === 'galleria' ? 5 : this.view === 'negozio' ? 2 : 1;
       const n = this.items.length;
       if (n === 0) return;
       if (k === 'left') this.sel = Math.max(0, this.sel - 1);
@@ -567,7 +599,7 @@ export class Phone implements Modal {
       b.onclick = () => this.switchTab(t);
       return b;
     });
-    const body = h('div', 'app-body');
+    const body = h('div', 'app-body shop-grid');
     if (this.shopTab === 'poster') this.fillPosterShop(body);
     else if (this.shopTab === 'musica') this.fillMusicShop(body);
     else if (this.shopTab === 'mobili') this.fillFurnitureShop(body);
