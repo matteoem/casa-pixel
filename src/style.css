@@ -3237,52 +3237,51 @@ body.arranging .tutorial-goal {
   color: var(--wood);
 }
 
-/* the first time in a session: upright in her hand with its icons, then it turns sideways */
-.phone.phone-upright {
-  width: auto;
-  height: 92%;
-  max-height: none;
-  aspect-ratio: 0.52;
-  padding: calc(var(--px) * 5) calc(var(--px) * 3) calc(var(--px) * 4);
-}
-.phone.phone-upright .app-grid {
+/* the first time in a session: upright in her hand, then it really tilts sideways */
+.phone.phone-upright-content .app-grid {
   grid-template-columns: repeat(3, 1fr);
 }
-.phone.phone-upright .phone-notch {
-  left: 50%;
-  top: calc(var(--px) * 1.8);
-  width: 26%;
-  height: calc(var(--px) * 2.5);
-  transform: translateX(-50%);
+.phone-rig {
+  position: relative;
+  flex: none;
 }
-.phone.phone-morph {
+.phone-rig.phone-tilt {
+  transition: transform 0.7s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.phone-rig.phone-tilt .phone-hand {
   transition:
-    width 0.6s ease-in-out,
-    height 0.6s ease-in-out,
-    padding 0.6s ease-in-out;
+    scale 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    opacity 0.4s ease-in,
+    translate 0.4s ease-in;
 }
-.phone.phone-morph .app-tile {
+.phone-rig .phone-close {
+  display: none;
+}
+.phone.phone-tilt .phone-screen {
   transition:
-    left 0.6s ease-in-out,
-    top 0.6s ease-in-out,
-    width 0.6s ease-in-out,
-    height 0.6s ease-in-out;
+    transform 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    width 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    height 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    left 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    top 0.7s cubic-bezier(0.45, 0, 0.25, 1);
 }
-.phone.phone-morph .phone-notch {
-  opacity: 0;
+.phone.phone-tilt .app-tile {
+  transition:
+    left 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    top 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    width 0.7s cubic-bezier(0.45, 0, 0.25, 1),
+    height 0.7s cubic-bezier(0.45, 0, 0.25, 1);
 }
 .phone-hand {
   position: absolute;
   z-index: 4;
   image-rendering: pixelated;
   pointer-events: none;
-  transition:
-    transform 0.4s ease-in,
-    opacity 0.4s ease-in;
+  transition: opacity 0.4s ease-in, translate 0.4s ease-in;
 }
 .phone-hand.away {
-  transform: translateY(70%);
   opacity: 0;
+  translate: 0 40%;
 }
 
 /* the shop, sideways: two columns of items */

@@ -140,64 +140,84 @@ export class Phone implements Modal {
   }
 
   /**
-   * The first time in a session: upright in her hand, with its icons; then the hand lets go and
-   * it turns sideways the way a real phone does: the screen widens and the icons glide from
-   * three columns to five.
+   * The first time in a session it turns in her hand like a real phone: the frame starts upright
+   * and really tilts by 90 degrees, with her hand on it; the screen turns the other way at the
+   * same time, so it always stays upright, and its icons glide from three columns to five.
+   * Once it is sideways the hand lets go.
    */
   private turnInHand(body: HTMLElement): void {
     const veil = this.veil;
     if (!veil) return;
-    body.classList.add('phone-upright');
-    const r = body.getBoundingClientRect();
-    const v = veil.getBoundingClientRect();
-    const w = r.width * 1.3;
-    const hand = Object.assign(h('img', 'phone-hand'), { src: HAND_URL, alt: '' });
-    hand.style.width = `${w}px`;
-    hand.style.left = `${r.left - v.left + r.width / 2 - w / 2}px`;
-    hand.style.top = `${r.bottom - v.top - w * 0.42}px`;
-    veil.append(hand);
-    window.setTimeout(() => this.reflowSideways(body, hand), 650);
-  }
-
-  private reflowSideways(body: HTMLElement, hand: HTMLElement): void {
-    hand.classList.add('away');
-    window.setTimeout(() => hand.remove(), 500);
-    if (!body.isConnected) return;
     const screen = this.screen;
-    const tiles = [...screen.querySelectorAll<HTMLElement>('.app-tile')];
-    const rel = (el: HTMLElement) => {
-      const a = el.getBoundingClientRect();
-      const o = screen.getBoundingClientRect();
-      return { left: a.left - o.left, top: a.top - o.top, width: a.width, height: a.height };
-    };
-    // where everything is now (upright) and where it will be (sideways)
-    const from = body.getBoundingClientRect();
-    const first = tiles.map(rel);
-    body.classList.remove('phone-upright');
-    const to = body.getBoundingClientRect();
-    const last = tiles.map(rel);
-    // back to the upright size, the icons pinned where they were...
     const px = (n: number) => `${n}px`;
-    Object.assign(body.style, { width: px(from.width), height: px(from.height), aspectRatio: 'auto', maxHeight: 'none' });
-    screen.style.position = 'relative';
+    const cs = getComputedStyle(body);
+    const padL = parseFloat(cs.paddingLeft);
+    const padT = parseFloat(cs.paddingTop);
+    // sideways, as it will end: sizes and where the icons go
+    const W = body.offsetWidth;
+    const H = body.offsetHeight;
+    const Wc = screen.offsetWidth;
+    const Hc = screen.offsetHeight;
+    const tiles = [...screen.querySelectorAll<HTMLElement>('.app-tile')];
+    const at = (t: HTMLElement) => ({ left: t.offsetLeft, top: t.offsetTop, width: t.offsetWidth, height: t.offsetHeight });
+    screen.style.position = 'absolute';
+    Object.assign(screen.style, { left: px(padL), top: px(padT), width: px(Wc), height: px(Hc) });
+    const last = tiles.map(at);
+    // upright: the screen turned back by 90 degrees and laid out for portrait (three columns)
+    body.classList.add('phone-upright-content');
+    Object.assign(screen.style, { width: px(Hc), height: px(Wc), left: px(padL + (Wc - Hc) / 2), top: px(padT + (Hc - Wc) / 2), transform: 'rotate(-90deg)' });
+    const first = tiles.map(at);
     tiles.forEach((t, i) => {
       const f = first[i]!;
       Object.assign(t.style, { position: 'absolute', margin: '0', left: px(f.left), top: px(f.top), width: px(f.width), height: px(f.height) });
     });
-    void body.offsetWidth;
-    // ...then the screen widens and the icons glide to their new places
-    body.classList.add('phone-morph');
-    Object.assign(body.style, { width: px(to.width), height: px(to.height) });
-    tiles.forEach((t, i) => {
-      const l = last[i]!;
-      Object.assign(t.style, { left: px(l.left), top: px(l.top), width: px(l.width), height: px(l.height) });
-    });
+    // the frame and her hand turn together: both go in a holder that does the turning
+    const k = Math.min(1, (veil.clientHeight * 0.9) / W);
+    const rig = h('div', 'phone-rig');
+    Object.assign(rig.style, { width: px(W), height: px(H), transform: `rotate(90deg) scale(${k})` });
+    body.replaceWith(rig);
+    rig.append(body);
+    // its size in pixels while it is in the holder (it is sized on the screen, not on the holder)
+    Object.assign(body.style, { width: px(W), height: px(H), maxHeight: 'none', aspectRatio: 'auto', animation: 'none' });
+    // while it turns, the screen stays inside the frame
+    body.style.overflow = 'hidden';
+    // her hand holds its bottom edge (the right edge of the sideways frame)
+    const hw = H * 1.3;
+    const hh = hw * 0.97;
+    const hand = Object.assign(h('img', 'phone-hand'), { src: HAND_URL, alt: '' });
+    const handLeft = W + 0.08 * hh - hw / 2;
+    const handTop = H / 2 - hh / 2;
+    Object.assign(hand.style, { width: px(hw), left: px(handLeft), top: px(handTop), transform: 'rotate(-90deg)' });
+    rig.append(hand);
+    void rig.offsetWidth;
     window.setTimeout(() => {
-      body.classList.remove('phone-morph');
-      for (const k of ['width', 'height', 'aspectRatio', 'maxHeight'] as const) body.style[k] = '';
-      screen.style.position = '';
-      for (const t of tiles) for (const k of ['position', 'margin', 'left', 'top', 'width', 'height'] as const) t.style[k] = '';
-    }, 650);
+      if (!body.isConnected) return;
+      body.classList.add('phone-tilt');
+      rig.classList.add('phone-tilt');
+      body.classList.remove('phone-upright-content');
+      rig.style.transform = 'none';
+      // the frame grows as it turns: the hand shrinks as much, so it keeps its size
+      hand.style.scale = String(k);
+      Object.assign(screen.style, { width: px(Wc), height: px(Hc), left: px(padL), top: px(padT), transform: 'none' });
+      tiles.forEach((t, i) => {
+        const l = last[i]!;
+        Object.assign(t.style, { left: px(l.left), top: px(l.top), width: px(l.width), height: px(l.height) });
+      });
+      window.setTimeout(() => {
+        // sideways now: the hand lets go (it fades while still on the frame)...
+        hand.classList.add('away');
+        window.setTimeout(() => {
+          // ...then everything back to normal
+          // (its opening animation stays off: put back in the page it would play again and blink)
+          hand.remove();
+          body.classList.remove('phone-tilt');
+          for (const k2 of ['overflow', 'width', 'height', 'maxHeight', 'aspectRatio'] as const) body.style[k2] = '';
+          rig.replaceWith(body);
+          for (const k2 of ['position', 'left', 'top', 'width', 'height', 'transform'] as const) screen.style[k2] = '';
+          for (const t of tiles) for (const k2 of ['position', 'margin', 'left', 'top', 'width', 'height'] as const) t.style[k2] = '';
+        }, 420);
+      }, 750);
+    }, 600);
   }
 
   /** Opens the phone straight on an app (e.g. tapping the on-screen quests). */
