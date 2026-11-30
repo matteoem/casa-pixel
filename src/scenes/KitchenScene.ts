@@ -51,6 +51,18 @@ type Runner = { update(dt: number): void; destroy(): void };
 /** At the start of a step, presses are ignored for this long. */
 /** a phone or tablet (finger), not a mouse and keyboard */
 const TOUCH = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+/** What each poured ingredient looks like in the pot and in the stream (water is the default). */
+const LIQUID: Readonly<Record<string, number>> = {
+  water: 0x9bc0ea,
+  oil: 0xe3ae3d,
+  soySauce: 0x4a2c33,
+  broth: 0xe2b86a,
+  passata: 0xc23a2a,
+  milk: 0xf4efe4,
+  cream: 0xf7f0dc,
+};
+/** draining pasta: cloudy, starchy water, not the clear water from the jug */
+const PASTA_WATER = 0xd9e3e0;
 const GRACE_MS = 300;
 
 export class KitchenScene extends Phaser.Scene {
@@ -560,7 +572,7 @@ export class KitchenScene extends Phaser.Scene {
     const gx = W - 52;
     const gy = 56;
     const gh = 96;
-    const liquid = ingredient === 'oil' ? 0xe3ae3d : ingredient === 'soySauce' ? 0x4a2c33 : ingredient === 'broth' ? 0xe2b86a : 0x9bc0ea;
+    const liquid = LIQUID[ingredient] ?? 0x9bc0ea;
     let level = 0;
     let pouring = false;
     let poured = false;
@@ -1101,7 +1113,7 @@ export class KitchenScene extends Phaser.Scene {
           const top = pot.getTopCenter(undefined, true);
           const corner = pot.getTopRight(undefined, true);
           const rim = { x: top.x + (corner.x - top.x) * 0.55, y: top.y + (corner.y - top.y) * 0.55 + 4 };
-          stream.clear().fillStyle(0x9bc0ea, 0.8).fillRect(Math.round(rim.x) - 1, Math.round(rim.y), 3, 70 * Math.min(1, v * 1.4));
+          stream.clear().fillStyle(PASTA_WATER, 0.85).fillRect(Math.round(rim.x) - 1, Math.round(rim.y), 3, 70 * Math.min(1, v * 1.4));
           water.level(1);
           if (v >= 1) finish();
         } else if (holding && v > 0.08) finish();
