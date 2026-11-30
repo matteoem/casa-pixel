@@ -7,6 +7,12 @@ import {
   cookLevelFor,
   cookXpForLevel,
   cutAccuracy,
+  garnishAccuracy,
+  medalFor,
+  rollAccuracy,
+  seasonAccuracy,
+  timingAccuracy,
+  zoneAccuracy,
   dishStars,
   heatAccuracy,
   pickAccuracy,
@@ -64,17 +70,17 @@ describe('step scoring: 1 to 3 stars, never less than 1', () => {
 });
 
 describe('recipe book data', () => {
-  it('every recipe: 3-5 steps, starts by picking, known ingredients, cut/pour on its own ingredients', () => {
+  it('every recipe: 3-8 steps, starts by picking, known ingredients, steps use its own ingredients', () => {
     const ids = new Set<string>();
     for (const r of RECIPE_BOOK) {
       expect(ids.has(r.id), r.id).toBe(false);
       ids.add(r.id);
       expect(r.steps.length, r.id).toBeGreaterThanOrEqual(3);
-      expect(r.steps.length, r.id).toBeLessThanOrEqual(5);
+      expect(r.steps.length, r.id).toBeLessThanOrEqual(8);
       expect(r.steps[0]?.kind, r.id).toBe('pick');
       expect(r.ingredients.length, r.id).toBeGreaterThanOrEqual(2);
       for (const i of r.ingredients) expect(INGREDIENTS[i], `${r.id}: ${i}`).toBeDefined();
-      for (const s of r.steps) if (s.kind === 'cut' || s.kind === 'pour') expect(r.ingredients, `${r.id}: ${s.ingredient}`).toContain(s.ingredient);
+      for (const s of r.steps) if ('ingredient' in s) expect(r.ingredients, `${r.id}: ${s.ingredient}`).toContain(s.ingredient);
       expect(r.unlock, r.id).toBeGreaterThanOrEqual(1);
     }
   });
@@ -145,5 +151,52 @@ describe('applyCooking', () => {
     const s = { ...newState(), pantry: { noodles: 2, peanutButter: 1, soySauce: 1, springOnion: 1 } };
     const r = applyCooking(s, { recipeId: book.id, stepStars: [3], uses: book }, null, t);
     expect(r.state.pantry).toEqual({ noodles: 1 });
+  });
+});
+
+describe('new gestures: scoring', () => {
+  it('zone: full marks inside, fading outside (browning, creaming off the heat, draining)', () => {
+    expect(zoneAccuracy(0.6, 0.5, 0.7)).toBe(1);
+    expect(zoneAccuracy(0.775, 0.5, 0.7)).toBeCloseTo(0.5);
+    expect(zoneAccuracy(1, 0.5, 0.7)).toBe(0);
+  });
+
+  it('timing taps (eggs, meatballs): how close each tap was to the beat', () => {
+    expect(timingAccuracy([0, 0])).toBe(1);
+    expect(timingAccuracy([0.1, 0.3])).toBeCloseTo(0.5);
+  });
+
+  it('garnish: toppings spread evenly over the four quarters', () => {
+    expect(garnishAccuracy([2, 2, 2, 2])).toBe(1);
+    expect(garnishAccuracy([8, 0, 0, 0])).toBe(0);
+    expect(garnishAccuracy([3, 2, 2, 1])).toBeCloseTo(0.75);
+  });
+
+  it('season: the right number of shakes', () => {
+    expect(seasonAccuracy(3, 3)).toBe(1);
+    expect(seasonAccuracy(4, 3)).toBeCloseTo(2 / 3);
+    expect(seasonAccuracy(9, 3)).toBe(0);
+  });
+
+  it('roll the dough: how much of the circle is covered', () => {
+    expect(rollAccuracy(0.95)).toBe(1);
+    expect(rollAccuracy(0.6)).toBeCloseTo(0.5);
+  });
+
+  it('medal: gold for a near-perfect dish, silver for a good one, bronze otherwise', () => {
+    expect(medalFor([3, 3, 3, 3, 2])).toBe('oro');
+    expect(medalFor([2, 2, 3, 2])).toBe('argento');
+    expect(medalFor([1, 2, 1])).toBe('bronzo');
+  });
+});
+
+describe('recipes faithful to the real procedure (first five)', () => {
+  it('carbonara, amatriciana, pizza, ramen and chocolate cake have 6-8 steps with the new gestures', () => {
+    const kinds = (id: string) => RECIPE_BOOK.find((r) => r.id === id)?.steps.map((s) => s.kind) ?? [];
+    for (const id of ['carbonara', 'amatriciana', 'pizza', 'ramen', 'torta-cioccolato']) {
+      expect(kinds(id).length, id).toBeGreaterThanOrEqual(6);
+    }
+    expect(kinds('carbonara')).toEqual(expect.arrayContaining(['brown', 'crack', 'whisk', 'grate', 'drain', 'cream']));
+    expect(kinds('pizza')).toEqual(expect.arrayContaining(['shape', 'roll', 'garnish']));
   });
 });

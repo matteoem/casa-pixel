@@ -8,14 +8,34 @@ import type { GameState } from './state';
  * cut, stir, pour, heat). Each step earns 1-3 stars, never less: the dish always comes out.
  * Stars feed a separate cooking level that unlocks new recipes in the recipe book.
  */
-export type StepKind = 'pick' | 'cut' | 'stir' | 'pour' | 'heat';
-
 export type Step =
   | { readonly kind: 'pick' }
   | { readonly kind: 'cut'; readonly ingredient: string; readonly cuts: number }
   | { readonly kind: 'stir'; readonly turns: number }
   | { readonly kind: 'pour'; readonly ingredient: string; readonly target: number }
-  | { readonly kind: 'heat'; readonly seconds: number };
+  | { readonly kind: 'heat'; readonly seconds: number }
+  /** rosola a punto: it browns stage by stage, take it off when golden (late = burnt) */
+  | { readonly kind: 'brown'; readonly ingredient: string; readonly label: string; readonly bake?: boolean }
+  /** manteca fuori dal fuoco: the pan cools down, add when it is in the right zone */
+  | { readonly kind: 'cream' }
+  /** sbatti: fast circles until creamy */
+  | { readonly kind: 'whisk'; readonly turns: number }
+  /** grattugia: strokes back and forth, the little mountain grows */
+  | { readonly kind: 'grate'; readonly ingredient: string; readonly strokes: number }
+  /** rompi le uova: tap when the egg is over the rim */
+  | { readonly kind: 'crack'; readonly eggs: number }
+  /** stendi: drag from the centre to the edge until the disc is covered */
+  | { readonly kind: 'roll' }
+  /** guarnisci: drop the toppings evenly on the four quarters */
+  | { readonly kind: 'garnish'; readonly ingredient: string; readonly pieces: number }
+  /** scola: hold to tilt, let go when the water is out (before the pasta falls) */
+  | { readonly kind: 'drain' }
+  /** forma: tap to the beat to shape meatballs / burgers */
+  | { readonly kind: 'shape'; readonly count: number; readonly label: string }
+  /** condisci: the right number of shakes */
+  | { readonly kind: 'season'; readonly ingredient: string; readonly taps: number };
+
+export type StepKind = Step['kind'];
 
 export interface Recipe {
   readonly id: string;
@@ -61,6 +81,42 @@ export function heatAccuracy(inZoneMs: number, totalMs: number): number {
 /** Pick: each wrong ingredient tapped costs a bit. */
 export function pickAccuracy(wrong: number): number {
   return clamp01(1 - 0.3 * wrong);
+}
+
+/** Inside [lo, hi] full marks, fading to 0 at `margin` outside (browning, creaming, draining). */
+export function zoneAccuracy(value: number, lo: number, hi: number, margin = 0.15): number {
+  const dist = value < lo ? lo - value : value > hi ? value - hi : 0;
+  return clamp01(1 - dist / margin);
+}
+
+/** Taps on a beat: each offset (seconds) from its perfect moment; `tolerance` off is a miss. */
+export function timingAccuracy(offsets: readonly number[], tolerance = 0.4): number {
+  if (!offsets.length) return 1;
+  return offsets.reduce((s, o) => s + clamp01(1 - Math.abs(o) / tolerance), 0) / offsets.length;
+}
+
+/** Toppings per quarter of the plate: an even spread is best. */
+export function garnishAccuracy(perQuarter: readonly number[]): number {
+  const total = perQuarter.reduce((a, b) => a + b, 0);
+  if (!total) return 0;
+  const ideal = total / perQuarter.length;
+  return clamp01(1 - perQuarter.reduce((d, c) => d + Math.abs(c - ideal), 0) / total);
+}
+
+export function seasonAccuracy(taps: number, target: number): number {
+  return clamp01(1 - Math.abs(taps - target) / Math.max(1, target));
+}
+
+/** Share of the dough disc covered while rolling. */
+export function rollAccuracy(coverage: number): number {
+  return coverage >= 0.9 ? 1 : clamp01((coverage - 0.4) / 0.4);
+}
+
+export type Medal = 'oro' | 'argento' | 'bronzo';
+
+export function medalFor(stepStars: readonly number[]): Medal {
+  const avg = stepStars.length ? stepStars.reduce((a, b) => a + b, 0) / stepStars.length : 1;
+  return avg >= 2.7 ? 'oro' : avg >= 2 ? 'argento' : 'bronzo';
 }
 
 export function dishStars(stepStars: readonly number[]): number {

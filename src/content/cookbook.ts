@@ -222,12 +222,16 @@ export const RECIPE_BOOK: readonly Recipe[] = [
     unlock: 2,
     color: '#d6573f',
     ingredients: ['flour', 'yeast', 'water', 'passata', 'mozzarella', 'basil'],
+    // procedure: GialloZafferano "Pizza Margherita" (impasta, stendi dal centro, pomodoro, mozzarella, forno, basilico)
     steps: [
       { kind: 'pick' },
       { kind: 'pour', ingredient: 'water', target: 0.5 },
-      { kind: 'stir', turns: 3 },
-      { kind: 'cut', ingredient: 'mozzarella', cuts: 4 },
-      { kind: 'heat', seconds: 7 },
+      { kind: 'shape', count: 5, label: 'Impasta' },
+      { kind: 'roll' },
+      { kind: 'pour', ingredient: 'passata', target: 0.4 },
+      { kind: 'garnish', ingredient: 'mozzarella', pieces: 8 },
+      { kind: 'brown', ingredient: 'flour', label: 'Inforna la pizza', bake: true },
+      { kind: 'season', ingredient: 'basil', taps: 3 },
     ],
   },
   {
@@ -236,11 +240,17 @@ export const RECIPE_BOOK: readonly Recipe[] = [
     unlock: 3,
     color: '#ecc85a',
     ingredients: ['pasta', 'guanciale', 'egg', 'pecorino', 'pepper'],
+    // procedure: GialloZafferano "Spaghetti alla Carbonara" (guanciale rosolato, uova e pecorino,
+    // pasta scolata, mantecata fuori dal fuoco)
     steps: [
       { kind: 'pick' },
       { kind: 'cut', ingredient: 'guanciale', cuts: 4 },
-      { kind: 'heat', seconds: 6 },
-      { kind: 'stir', turns: 3 },
+      { kind: 'brown', ingredient: 'guanciale', label: 'Rosola il guanciale' },
+      { kind: 'crack', eggs: 2 },
+      { kind: 'grate', ingredient: 'pecorino', strokes: 8 },
+      { kind: 'whisk', turns: 3 },
+      { kind: 'drain' },
+      { kind: 'cream' },
     ],
   },
   {
@@ -249,12 +259,17 @@ export const RECIPE_BOOK: readonly Recipe[] = [
     unlock: 3,
     color: '#c8452f',
     ingredients: ['rigatoni', 'guanciale', 'passata', 'pecorino', 'chili'],
+    // procedure: GialloZafferano "Spaghetti all'Amatriciana" (guanciale rosolato, pomodoro e
+    // peperoncino, pasta scolata e saltata, pecorino)
     steps: [
       { kind: 'pick' },
       { kind: 'cut', ingredient: 'guanciale', cuts: 4 },
+      { kind: 'brown', ingredient: 'guanciale', label: 'Rosola il guanciale' },
       { kind: 'pour', ingredient: 'passata', target: 0.55 },
-      { kind: 'heat', seconds: 6 },
-      { kind: 'stir', turns: 2 },
+      { kind: 'season', ingredient: 'chili', taps: 2 },
+      { kind: 'heat', seconds: 5 },
+      { kind: 'drain' },
+      { kind: 'grate', ingredient: 'pecorino', strokes: 6 },
     ],
   },
   {
@@ -263,12 +278,17 @@ export const RECIPE_BOOK: readonly Recipe[] = [
     unlock: 4,
     color: '#c98a4b',
     ingredients: ['noodles', 'chashu', 'ramenEgg', 'nori', 'springOnion', 'miso', 'water'],
+    // procedure: GialloZafferano "Ramen" (brodo, noodles scolati, chashu, uovo, cipollotto, nori),
+    // semplificata: niente brodo di 12 ore
     steps: [
       { kind: 'pick' },
-      { kind: 'cut', ingredient: 'springOnion', cuts: 4 },
-      { kind: 'cut', ingredient: 'chashu', cuts: 3 },
       { kind: 'pour', ingredient: 'water', target: 0.8 },
-      { kind: 'heat', seconds: 7 },
+      { kind: 'stir', turns: 2 },
+      { kind: 'heat', seconds: 5 },
+      { kind: 'drain' },
+      { kind: 'cut', ingredient: 'chashu', cuts: 3 },
+      { kind: 'cut', ingredient: 'springOnion', cuts: 4 },
+      { kind: 'garnish', ingredient: 'nori', pieces: 4 },
     ],
   },
   {
@@ -290,11 +310,15 @@ export const RECIPE_BOOK: readonly Recipe[] = [
     unlock: 5,
     color: '#5a3424',
     ingredients: ['flour', 'sugar', 'egg', 'butter', 'chocolate', 'yeast'],
+    // procedure: GialloZafferano "Torta al cioccolato" (cioccolato, burro e zucchero montati,
+    // uova, farina e lievito, forno)
     steps: [
       { kind: 'pick' },
       { kind: 'cut', ingredient: 'chocolate', cuts: 3 },
-      { kind: 'stir', turns: 4 },
-      { kind: 'heat', seconds: 8 },
+      { kind: 'whisk', turns: 3 },
+      { kind: 'crack', eggs: 3 },
+      { kind: 'stir', turns: 3 },
+      { kind: 'brown', ingredient: 'chocolate', label: 'Inforna la torta', bake: true },
     ],
   },
   {
