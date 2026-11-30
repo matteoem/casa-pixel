@@ -19,7 +19,7 @@ export type Step =
   /** manteca fuori dal fuoco: the pan cools down, add when it is in the right zone */
   | { readonly kind: 'cream' }
   /** sbatti: fast circles until creamy */
-  | { readonly kind: 'whisk'; readonly turns: number }
+  | { readonly kind: 'whisk'; readonly turns: number; readonly label?: string }
   /** grattugia: strokes back and forth, the little mountain grows */
   | { readonly kind: 'grate'; readonly ingredient: string; readonly strokes: number }
   /** rompi le uova: tap when the egg is over the rim */
@@ -138,6 +138,14 @@ export function cookLevelFor(xp: number): number {
   let level = 1;
   while (xp >= cookXpForLevel(level + 1)) level++;
   return level;
+}
+
+/**
+ * The steps actually played: once a recipe has come out well (2+ stars), she knows what goes in
+ * it, so picking the ingredients off the shelf is skipped.
+ */
+export function stepsToPlay(recipe: Recipe, record: { readonly best: number; readonly times?: number } | undefined): readonly Step[] {
+  return record && record.best >= 2 ? recipe.steps.filter((s) => s.kind !== 'pick') : recipe.steps;
 }
 
 export function unlockedRecipes(book: readonly Recipe[], level: number, bonus: readonly string[] = []): Recipe[] {

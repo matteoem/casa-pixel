@@ -3,7 +3,7 @@ import { cleanDirt, pendingDirt } from '../core/dirt';
 import { DIRT_SPOTS } from '../world/dirt';
 import { FLAVOR } from '../content/flavor';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
-import { applyCooking, cookLevelFor, unlockedRecipes } from '../core/cooking';
+import { applyCooking, cookLevelFor, stepsToPlay, unlockedRecipes } from '../core/cooking';
 import { mealDue, PHASE_LABEL, quickMeal, sleep, type Meal } from '../core/calendar';
 import { sfx } from '../audio/sfx';
 import { emit } from './signals';
@@ -238,7 +238,8 @@ async function cookAtStove(): Promise<void> {
   }
 
   await tipOnce('cucina', TIPS.cucina);
-  const played = await cook(recipe);
+  // a dish she already makes well: no need to pick the ingredients off the shelf again
+  const played = await cook({ ...recipe, steps: stepsToPlay(recipe, store.state.cookBook[recipe.id]) });
   if (!played) return;
   const xpBefore = store.state.xp;
   const openBefore = new Set(openRecipes().map((r) => r.id));

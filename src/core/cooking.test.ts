@@ -10,6 +10,7 @@ import {
   garnishAccuracy,
   medalFor,
   rollAccuracy,
+  stepsToPlay,
   seasonAccuracy,
   timingAccuracy,
   zoneAccuracy,
@@ -198,5 +199,40 @@ describe('recipes faithful to the real procedure (first five)', () => {
     }
     expect(kinds('carbonara')).toEqual(expect.arrayContaining(['brown', 'crack', 'whisk', 'grate', 'drain', 'cream']));
     expect(kinds('pizza')).toEqual(expect.arrayContaining(['shape', 'roll', 'garnish']));
+  });
+});
+
+describe('variety: no recipe is a monotonous chore', () => {
+  const BASIC = new Set(['pick', 'cut', 'pour', 'heat', 'stir']);
+  it('never the same gesture twice in a row', () => {
+    for (const r of RECIPE_BOOK) {
+      r.steps.forEach((s, i) => {
+        if (i > 0) expect(s.kind, `${r.id} step ${i + 1}`).not.toBe(r.steps[i - 1]?.kind);
+      });
+    }
+  });
+
+  it('every recipe, even the first ones, has at least one special gesture', () => {
+    for (const r of RECIPE_BOOK) expect(r.steps.some((s) => !BASIC.has(s.kind)), r.id).toBe(true);
+  });
+
+  it('the slow flame step at most once per recipe, and short', () => {
+    for (const r of RECIPE_BOOK) {
+      const heats = r.steps.filter((s) => s.kind === 'heat');
+      expect(heats.length, r.id).toBeLessThanOrEqual(1);
+      for (const h of heats) if (h.kind === 'heat') expect(h.seconds, r.id).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('the basic gestures are under half of the cooking steps (picking aside: it is skipped once a dish comes out well)', () => {
+    const all = RECIPE_BOOK.flatMap((r) => r.steps).filter((s) => s.kind !== 'pick');
+    expect(all.filter((s) => BASIC.has(s.kind)).length / all.length).toBeLessThan(0.5);
+  });
+
+  it('a recipe already cooked well (2+ stars) skips picking the ingredients', () => {
+    const carbonara = RECIPE_BOOK.find((r) => r.id === 'carbonara') as (typeof RECIPE_BOOK)[number];
+    expect(stepsToPlay(carbonara, undefined)[0]?.kind).toBe('pick');
+    expect(stepsToPlay(carbonara, { best: 1, times: 3 })[0]?.kind).toBe('pick');
+    expect(stepsToPlay(carbonara, { best: 2, times: 1 })).toEqual(carbonara.steps.slice(1));
   });
 });

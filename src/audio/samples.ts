@@ -65,7 +65,7 @@ export interface Loop {
 const SILENT: Loop = { level: () => undefined, stop: () => undefined };
 const running = new Set<Loop>();
 
-export function startLoop(name: LoopName, gain = 1): Loop {
+export function startLoop(name: LoopName, gain = 1, rate = 1): Loop {
   const a = audio();
   const buf = buffers.get(name);
   const v = audioSettings().sfx;
@@ -73,6 +73,7 @@ export function startLoop(name: LoopName, gain = 1): Loop {
   const src = a.createBufferSource();
   src.buffer = buf;
   src.loop = true;
+  src.playbackRate.value = rate;
   const g = a.createGain();
   g.gain.value = 0;
   src.connect(g).connect(a.destination);

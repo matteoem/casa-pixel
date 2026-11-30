@@ -49,6 +49,8 @@ const FOOD_RAW = 0xd9c7a0;
 type Runner = { update(dt: number): void; destroy(): void };
 
 /** At the start of a step, presses are ignored for this long. */
+/** a phone or tablet (finger), not a mouse and keyboard */
+const TOUCH = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 const GRACE_MS = 300;
 
 export class KitchenScene extends Phaser.Scene {
@@ -150,6 +152,7 @@ export class KitchenScene extends Phaser.Scene {
     if (!step) return this.serve();
     this.clearLayer();
     this.stepStartedAt = performance.now();
+    this.ui.tip.dataset.kind = step.kind;
     this.runner = this.makeRunner(step, (accuracy) => this.stepDone(accuracy));
   }
 
@@ -185,7 +188,7 @@ export class KitchenScene extends Phaser.Scene {
     }
     const medal = medalFor(this.stars);
     const medalText = medal === 'oro' ? '🥇 Medaglia d\'oro!' : medal === 'argento' ? '🥈 Medaglia d\'argento!' : '🥉 Medaglia di bronzo';
-    this.ui.tip.textContent = `${medalText} Buon appetito! A per continuare`;
+    this.say(`${medalText} Buon appetito! Tocca per continuare`, `${medalText} Buon appetito! A per continuare`);
     if (medal === 'oro') this.time.delayedCall(1100, () => sparkleBurst(this.ui.tip, 16));
     sfx.medal();
     this.runner = {
@@ -202,6 +205,11 @@ export class KitchenScene extends Phaser.Scene {
     const done = this.onDone;
     this.scene.stop();
     done(result);
+  }
+
+  /** One short line, for the device in hand: touch on the phone, keys on the computer. */
+  private say(touch: string, keys: string): void {
+    this.ui.tip.textContent = TOUCH ? touch : keys;
   }
 
   private flash(text: string, kind: 'great' | 'ok' | 'note'): void {
@@ -274,7 +282,13 @@ export class KitchenScene extends Phaser.Scene {
       case 'heat':
         return this.heat(step.seconds, done);
       case 'whisk':
-        return this.stir(step.turns, done, { tip: 'Sbatti: cerchi veloci finché è cremoso (o ▲ ▶ ▼ ◀ di corsa)', bowl: true, msPerTurn: 900, from: 0xf2d16b, to: '#f7e7a8' });
+        return this.stir(step.turns, done, {
+          tip: TOUCH ? `${step.label ?? 'Sbatti'}: cerchi veloci col dito` : `${step.label ?? 'Sbatti'}: ▲ ▶ ▼ ◀ di corsa`,
+          bowl: true,
+          msPerTurn: 900,
+          from: step.label ? Phaser.Display.Color.HexStringToColor(this.recipe.color).color : 0xf2d16b,
+          to: step.label ? this.recipe.color : '#f7e7a8',
+        });
       case 'brown':
         return this.brown(step.ingredient, step.label, done, step.bake === true);
       case 'cream':
@@ -302,7 +316,8 @@ export class KitchenScene extends Phaser.Scene {
     const needed = new Set(this.recipe.ingredients);
     const others = shuffle(Object.keys(INGREDIENTS).filter((k) => !needed.has(k)), Math.random).slice(0, Math.max(2, 7 - needed.size));
     const shelf = shuffle([...needed, ...others], Math.random);
-    this.ui.tip.textContent = `Prendi gli ingredienti: ${[...needed].map((i) => INGREDIENTS[i]?.name).join(', ')}`;
+    const list = [...needed].map((i) => INGREDIENTS[i]?.name).join(', ');
+    this.say(`Prendi: ${list}`, `Prendi (◀ ▶ e A): ${list}`);
     const bowl = this.keep(this.add.image(W / 2, 138, 'ui:bowl').setScale(2));
     const spacing = Math.min(36, (W - 24) / shelf.length);
     const x0 = W / 2 - ((shelf.length - 1) * spacing) / 2;
@@ -380,7 +395,8 @@ export class KitchenScene extends Phaser.Scene {
   // ---- cut: swipe on the dashed lines -------------------------------------------------------
 
   private cut(ingredient: string, cuts: number, done: (a: number) => void): Runner {
-    this.ui.tip.textContent = `Taglia: ${INGREDIENTS[ingredient]?.name ?? ''}. Striscia il dito sulle linee (o A quando il coltello è sopra)`;
+    const what = (INGREDIENTS[ingredient]?.name ?? '').toLowerCase();
+    this.say(`Taglia ${what}: striscia giù sulle linee`, `Taglia ${what}: A quando il coltello è sulla linea`);
     const cx = W / 2;
     const cy = 108;
     this.keep(this.add.image(cx, cy + 4, 'cook:cuttingBoard').setScale(1.6));
@@ -457,7 +473,8 @@ export class KitchenScene extends Phaser.Scene {
     done: (a: number) => void,
     opts: { tip?: string; bowl?: boolean; msPerTurn?: number; from?: number; to?: string } = {},
   ): Runner {
-    this.ui.tip.textContent = opts.tip ?? 'Mescola: disegna dei cerchi intorno alla pentola (o ▲ ▶ ▼ ◀ in ordine)';
+    if (opts.tip) this.ui.tip.textContent = opts.tip;
+    else this.say('Mescola: fai dei cerchi col dito', 'Mescola: ▲ ▶ ▼ ◀ in ordine');
     const cx = W / 2;
     const cy = 104;
     if (opts.bowl) this.keep(this.add.image(cx, cy + 4, 'ui:bowl').setScale(2.6));
@@ -531,7 +548,8 @@ export class KitchenScene extends Phaser.Scene {
   // ---- pour: hold, let go at the mark -------------------------------------------------------
 
   private pour(ingredient: string, target: number, done: (a: number) => void): Runner {
-    this.ui.tip.textContent = `Versa: ${INGREDIENTS[ingredient]?.name ?? ''}. Tieni premuto e lascia sul segno`;
+    const what = (INGREDIENTS[ingredient]?.name ?? '').toLowerCase();
+    this.say(`Versa ${what}: tieni premuto, lascia sul segno`, `Versa ${what}: tieni A, lascia sul segno`);
     const cx = W / 2 - 16;
     const cy = 118;
     this.keep(this.add.image(cx, cy, 'cook:pot').setScale(1.4));
@@ -550,7 +568,8 @@ export class KitchenScene extends Phaser.Scene {
     let pointerHeld = false;
     // a press carried over from the previous step (tapping the flame) must not start the pour
     let armed = !input.aHeld;
-    const flow = this.loop('versare');
+    // oil and sauces pour thicker than water: the same recording, slower and softer
+    const flow = ingredient === 'water' ? this.loop('versare') : this.loop('versare', 0.75, ingredient === 'passata' ? 0.6 : 0.72);
     const draw = () => {
       gauge.clear().fillStyle(0x2a1719).fillRect(gx - 1, gy - 1, 16, gh + 2).fillStyle(0xfffaf0).fillRect(gx, gy, 14, gh);
       const ty = gy + gh * (1 - target);
@@ -607,18 +626,20 @@ export class KitchenScene extends Phaser.Scene {
   // ---- heat: keep the flame in the green ----------------------------------------------------
 
   private heat(seconds: number, done: (a: number) => void): Runner {
-    this.ui.tip.textContent = 'Cuoci: tocca (o A) per tenere il fuoco nella zona verde';
+    this.say('Cuoci: tocca per tenere il fuoco nel verde', 'Cuoci: A per tenere il fuoco nel verde');
     const cx = W / 2;
-    this.keep(this.add.image(cx, 98, 'cook:pot').setScale(1.4));
+    const pot = this.keep(this.add.image(cx, 98, 'cook:pot').setScale(1.4));
     const food = this.keep(this.add.graphics());
     food.fillStyle(Phaser.Display.Color.HexStringToColor(this.recipe.color).color).fillEllipse(cx, 92, 62, 26);
+    const foam = this.keep(this.add.graphics());
     const flames = [-22, -8, 8, 22].map((dx) => this.keep(this.add.image(cx + dx, 140, 'cook:flame0').setOrigin(0.5, 1)));
     const steam = this.keep(this.add.graphics());
     const gauge = this.keep(this.add.graphics());
     const gx = cx - 60;
     const gy = 156;
-    const lo = 0.45;
-    const hi = 0.72;
+    let lo = 0.45;
+    let hi = 0.72;
+    let overflow = false;
     let v = 0.3;
     let elapsed = 0;
     let inZone = 0;
@@ -636,8 +657,24 @@ export class KitchenScene extends Phaser.Scene {
         if (input.consumeA()) bump();
         v = Math.max(0, v - (dt / 1000) * (0.22 + Math.sin(elapsed / 700) * 0.06));
         elapsed += dt;
+        if (!overflow && elapsed >= total * 0.4) {
+          // the twist: it's about to boil over, the right flame is now a low one
+          overflow = true;
+          lo = 0.15;
+          hi = 0.4;
+          this.flash('Trabocca! Abbassa il fuoco', 'note');
+          this.say('Trabocca! Smetti di toccare, abbassa', 'Trabocca! Lascia A, abbassa');
+          this.tweens.add({ targets: pot, x: cx + 2, yoyo: true, repeat: 5, duration: 45 });
+        }
+        foam.clear();
+        if (overflow && v > hi) {
+          const k = Math.min(1, (v - hi) / 0.3);
+          foam.fillStyle(0xfffaf0, 0.95);
+          for (let i = 0; i < 6; i++) foam.fillCircle(cx - 30 + i * 12, 84 - k * 6 + Math.sin(elapsed / 90 + i) * 2, 3 + k * 2);
+          if (k > 0.5) foam.fillRect(cx + 30, 86, 3, 10 + k * 14);
+        }
         if (v >= lo && v <= hi) inZone += dt;
-        boil.level(v < lo * 0.7 ? 0 : Math.min(1, v / hi));
+        boil.level(overflow ? Math.min(1, 0.4 + v) : v < lo * 0.7 ? 0 : Math.min(1, v / hi));
         frame += dt;
         const key = Math.floor(frame / 140) % 2 ? 'cook:flame1' : 'cook:flame0';
         for (const f of flames) f.setTexture(key).setScale(0.6 + v * 0.9);
@@ -689,7 +726,7 @@ export class KitchenScene extends Phaser.Scene {
   // ---- rosola a punto ---------------------------------------------------------------------
 
   private brown(ingredient: string, label: string, done: (a: number) => void, bake = false): Runner {
-    this.ui.tip.textContent = `${label}: togli quando è bello dorato (tocca o A). Se aspetti troppo, brucia!`;
+    this.say(`${label}: tocca per iniziare`, `${label}: A per iniziare`);
     const cx = W / 2;
     const cy = 104;
     // in the oven: the dish itself browns on its tray; on the stove: the ingredient in the pan
@@ -706,9 +743,18 @@ export class KitchenScene extends Phaser.Scene {
     let v = 0;
     let t = 0;
     let ended = false;
+    // nothing cooks until she says go: she can read the line first
+    let started = false;
+    for (const f of flames) f.setAlpha(0.25);
     const sizzling = bake ? null : this.loop('sfrigolio');
-    sizzling?.level(0.5);
+    const begin = () => {
+      started = true;
+      for (const f of flames) f.setAlpha(1);
+      sfx.move();
+      this.say('Tocca quando è dorato, prima che bruci!', 'A quando è dorato, prima che bruci!');
+    };
     const stop = () => {
+      if (!started) return begin();
       if (ended) return;
       ended = true;
       sizzling?.level(0);
@@ -721,6 +767,7 @@ export class KitchenScene extends Phaser.Scene {
       update: (dt) => {
         if (ended) return;
         if (input.consumeA()) return stop();
+        if (!started) return;
         t += dt;
         v = Math.min(1, v + (dt / 1000) * 0.16);
         food.setTint(v < lo ? this.mix(0xffffff, 0xffcf7a, v / lo) : v <= hi ? 0xffc35a : this.mix(0xffc35a, 0x3a2216, (v - hi) / (1 - hi)));
@@ -740,10 +787,11 @@ export class KitchenScene extends Phaser.Scene {
   // ---- manteca fuori dal fuoco ------------------------------------------------------------
 
   private cream(done: (a: number) => void): Runner {
-    this.ui.tip.textContent = 'Manteca fuori dal fuoco: aggiungi le uova quando la padella è tiepida (tocca o A). Troppo calda = frittata!';
+    this.say('Manteca: tocca per togliere la padella dal fuoco', 'Manteca: A per togliere la padella dal fuoco');
     const cx = W / 2;
     const cy = 104;
-    this.keep(this.add.image(cx + 10, cy + 2, 'ui:pan').setScale(2.6));
+    const flames = [-14, 0, 14].map((dx) => this.keep(this.add.image(cx + dx, cy + 40, 'cook:flame0').setScale(0.8)));
+    const pan = this.keep(this.add.image(cx + 10, cy + 2, 'ui:pan').setScale(2.6));
     const food = this.keep(this.add.graphics());
     const steam = this.keep(this.add.graphics());
     const gauge = this.keep(this.add.graphics());
@@ -754,7 +802,17 @@ export class KitchenScene extends Phaser.Scene {
     let t = 0;
     let ended = false;
     const hiss = this.loop('sfrigolio', 0.6);
+    hiss.level(1);
+    let offHeat = false;
+    const lift = () => {
+      offHeat = true;
+      for (const f of flames) f.setVisible(false);
+      this.tweens.add({ targets: [pan, food, steam], y: '-=6', duration: 160, ease: 'Quad.easeOut' });
+      sfx.move();
+      this.say('Aggiungi le uova quando è tiepida: tocca!', 'Aggiungi le uova quando è tiepida: A!');
+    };
     const stop = () => {
+      if (!offHeat) return lift();
       if (ended) return;
       ended = true;
       hiss.level(0);
@@ -770,7 +828,8 @@ export class KitchenScene extends Phaser.Scene {
         if (ended) return;
         if (input.consumeA()) return stop();
         t += dt;
-        temp = Math.max(0, temp - (dt / 1000) * 0.2);
+        if (!offHeat) for (const f of flames) f.setTexture(Math.floor(t / 120) % 2 ? 'cook:flame1' : 'cook:flame0');
+        if (offHeat) temp = Math.max(0, temp - (dt / 1000) * 0.2);
         hiss.level(temp);
         steam.clear().fillStyle(0xffffff, 0.35);
         const n = Math.round(temp * 5);
@@ -786,7 +845,7 @@ export class KitchenScene extends Phaser.Scene {
   // ---- grattugia --------------------------------------------------------------------------
 
   private grate(ingredient: string, strokes: number, done: (a: number) => void): Runner {
-    this.ui.tip.textContent = `Grattugia: striscia avanti e indietro sulla grattugia (o ◀ ▶ alternati)`;
+    this.say('Grattugia: avanti e indietro col dito', 'Grattugia: ◀ ▶ alternati');
     const cx = W / 2;
     const g = this.keep(this.add.graphics());
     g.fillStyle(0x2a1719).fillRect(cx - 31, 60, 62, 52).fillStyle(0xbcc3d6).fillRect(cx - 30, 61, 60, 50);
@@ -837,7 +896,8 @@ export class KitchenScene extends Phaser.Scene {
   // ---- rompi le uova ----------------------------------------------------------------------
 
   private crack(eggs: number, done: (a: number) => void): Runner {
-    this.ui.tip.textContent = `Rompi ${eggs === 1 ? 'l\'uovo' : `${eggs} uova`}: tocca (o A) quando l'uovo è sopra la linea`;
+    const which = eggs === 1 ? 'l\'uovo' : `${eggs} uova`;
+    this.say(`Rompi ${which}: tocca quando l'uovo è sulla linea`, `Rompi ${which}: A quando l'uovo è sulla linea`);
     const cx = W / 2;
     this.keep(this.add.image(cx, 128, 'ui:bowl').setScale(2.6));
     const line = this.keep(this.add.graphics());
@@ -887,7 +947,7 @@ export class KitchenScene extends Phaser.Scene {
   // ---- stendi l'impasto -------------------------------------------------------------------
 
   private roll(done: (a: number) => void): Runner {
-    this.ui.tip.textContent = 'Stendi l\'impasto: trascina dal centro verso il bordo finché è tutto steso (o croce)';
+    this.say('Stendi l\'impasto: trascina dal centro al bordo', 'Stendi l\'impasto: muovi con la croce');
     const cx = W / 2;
     const cy = 104;
     const R = 46;
@@ -962,7 +1022,7 @@ export class KitchenScene extends Phaser.Scene {
 
   private garnish(ingredient: string, pieces: number, done: (a: number) => void): Runner {
     const name = INGREDIENTS[ingredient]?.name ?? '';
-    this.ui.tip.textContent = `Guarnisci: ${pieces} pezzi di ${name}, ben distribuiti (tocca sul piatto, o croce + A)`;
+    this.say(`Guarnisci: ${pieces} pezzi di ${name.toLowerCase()}, sparsi bene`, `Guarnisci: ${pieces} pezzi di ${name.toLowerCase()} (croce e A)`);
     const cx = W / 2;
     const cy = 106;
     const R = 46;
@@ -1003,7 +1063,7 @@ export class KitchenScene extends Phaser.Scene {
   // ---- scola ------------------------------------------------------------------------------
 
   private drain(done: (a: number) => void): Runner {
-    this.ui.tip.textContent = 'Scola: tieni premuto per inclinare, lascia quando l\'acqua è uscita (prima che cada la pasta!)';
+    this.say('Scola: tieni premuto, lascia prima che cada la pasta', 'Scola: tieni A, lascia prima che cada la pasta');
     const cx = W / 2 - 20;
     const cy = 96;
     // above the stream: the water shows coming out from under the lip
@@ -1054,7 +1114,7 @@ export class KitchenScene extends Phaser.Scene {
   // ---- forma (a ritmo) --------------------------------------------------------------------
 
   private shape(count: number, label: string, done: (a: number) => void): Runner {
-    this.ui.tip.textContent = `${label}: tocca (o A) quando il cerchio si chiude sul centro`;
+    this.say(`${label}: tocca quando il cerchio si chiude`, `${label}: A quando il cerchio si chiude`);
     const cx = W / 2;
     const cy = 96;
     const BEAT = 900;
@@ -1107,7 +1167,8 @@ export class KitchenScene extends Phaser.Scene {
 
   private season(ingredient: string, taps: number, done: (a: number) => void): Runner {
     const name = INGREDIENTS[ingredient]?.name ?? '';
-    this.ui.tip.textContent = `Condisci: ${taps} ${taps === 1 ? 'pizzico' : 'pizzichi'} di ${name.toLowerCase()}, né più né meno (tocca o A)`;
+    const amount = `${taps} ${taps === 1 ? 'pizzico' : 'pizzichi'} di ${name.toLowerCase()}`;
+    this.say(`Condisci: ${amount}, né più né meno`, `Condisci: ${amount} (A)`);
     const cx = W / 2;
     this.keep(this.add.image(cx, 128, spriteKey('dishes', this.recipe.id)).setScale(1.4).setAlpha(0.9));
     const shaker = this.keep(this.add.image(cx, 70, `cook:ing:${ingredient}`).setScale(1.5).setAngle(160));
@@ -1121,7 +1182,7 @@ export class KitchenScene extends Phaser.Scene {
       idle = 0;
       sfx.salt();
       this.tweens.add({ targets: shaker, y: 76, yoyo: true, duration: 70 });
-      grains.fillStyle(ingredient === 'basil' ? 0x44833c : ingredient === 'chili' ? 0xb4473f : 0x2a1719);
+      grains.fillStyle(ingredient === 'basil' ? 0x44833c : ingredient === 'chili' ? 0xb4473f : ingredient === 'salt' ? 0xfffaf0 : 0x2a1719);
       for (let i = 0; i < 6; i++) grains.fillRect(cx - 10 + Math.random() * 20, 112 + Math.random() * 22, 1, 1);
     };
     this.listen('pointerdown', shake);

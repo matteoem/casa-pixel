@@ -76,7 +76,7 @@ const synthStep = () => {
 const synthBlip = () => tone(880 + Math.random() * 60, 0.035, { type: 'square', gain: 0.025 });
 
 /** A kitchen loop (sizzling, boiling, pouring, draining): see samples.ts. */
-export const sfxLoop = (name: LoopName, gain = 1) => startLoop(name, gain);
+export const sfxLoop = (name: LoopName, gain = 1, rate = 1) => startLoop(name, gain, rate);
 
 export const sfx = {
   /** text typing blip (call every couple of characters) */
