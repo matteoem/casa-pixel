@@ -136,8 +136,6 @@ async function registerScheda(): Promise<void> {
   await say(lines);
   chatAbout('scheda', { errori: errors });
   if (result.levelUp) {
-    sfx.levelUp();
-    services().toast(`Livello ${result.levelUp}!`);
     const hasPhoto = (content().gallery ?? []).some((p) => p.level === result.levelUp);
     await say(line('levelup', hasPhoto ? ['Livello {n}!', 'Sul telefono, nella Galleria, c\'è una foto nuova.'] : ['Livello {n}!'], { n: result.levelUp }));
     chatAbout('livello', { n: result.levelUp });
@@ -255,9 +253,6 @@ async function cookAtStove(): Promise<void> {
   ];
   await think(hud, modals, lines, portrait);
   if (r.cookLevelUp) {
-    sfx.levelUp();
-    services().toast(`Cucina: livello ${r.cookLevelUp}!`);
-    await say([`Livello di cucina ${r.cookLevelUp}!`]);
     const fresh = openRecipes().filter((x) => !openBefore.has(x.id));
     await announceRecipes(
       fresh.map((x) => x.title),

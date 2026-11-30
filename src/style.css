@@ -2431,3 +2431,165 @@ canvas {
   color: var(--wood-dark);
   text-align: center;
 }
+
+/* ---- reward feedback (juice) ------------------------------------------------------------- */
+.juice-float {
+  position: absolute;
+  z-index: 8;
+  translate: -50% 0;
+  font-size: calc(var(--px) * 7);
+  font-weight: bold;
+  pointer-events: none;
+  text-shadow:
+    0 1px 0 var(--wood-dark),
+    1px 0 0 var(--wood-dark),
+    -1px 0 0 var(--wood-dark),
+    0 -1px 0 var(--wood-dark);
+  animation: juice-up 1.25s ease-out forwards;
+}
+
+.juice-float.xp {
+  color: #b8e0ff;
+}
+
+.juice-float.coin {
+  color: #fde07a;
+}
+
+@keyframes juice-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  30% {
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(1);
+  }
+}
+
+.badge.bump {
+  animation: juice-bump 0.35s ease-out;
+}
+
+@keyframes juice-bump {
+  40% {
+    transform: scale(1.12);
+  }
+}
+
+.juice-spark {
+  position: absolute;
+  z-index: 9;
+  translate: -50% -50%;
+  color: #fde07a;
+  font-size: calc(var(--px) * 6);
+  pointer-events: none;
+  text-shadow: 0 0 4px rgba(255, 220, 120, 0.9);
+  animation: juice-spark 0.8s ease-out forwards;
+}
+
+@keyframes juice-spark {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.4) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(160deg);
+  }
+}
+
+.quests-row.just-done {
+  animation: juice-row 1s ease-out;
+}
+
+@keyframes juice-row {
+  0%,
+  60% {
+    background: rgba(253, 224, 122, 0.55);
+  }
+}
+
+.juice-celebrate {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--px) * 3);
+  background: radial-gradient(circle, rgba(62, 39, 49, 0.55), rgba(24, 20, 37, 0.85));
+  animation: juice-fade-in 0.2s ease-out;
+  overflow: hidden;
+}
+
+.juice-celebrate.out {
+  animation: juice-fade-out 0.25s ease-in forwards;
+}
+
+.juice-rays {
+  position: absolute;
+  width: 160vmax;
+  height: 160vmax;
+  background: repeating-conic-gradient(rgba(253, 224, 122, 0.22) 0deg 10deg, transparent 10deg 22deg);
+  animation: juice-spin 6s linear infinite;
+}
+
+.juice-title {
+  position: relative;
+  color: #fde07a;
+  font-size: calc(var(--px) * 20);
+  text-shadow:
+    0 calc(var(--px) * 1.2) 0 var(--wood-dark),
+    calc(var(--px) * 1.2) 0 0 var(--wood-dark),
+    calc(var(--px) * -1.2) 0 0 var(--wood-dark),
+    0 calc(var(--px) * -1.2) 0 var(--wood-dark);
+  animation: juice-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.juice-sub {
+  position: relative;
+  color: var(--paper-light);
+  font-size: calc(var(--px) * 7);
+  animation: juice-fade-in 0.6s ease-out;
+}
+
+@keyframes juice-pop {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes juice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes juice-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes juice-fade-out {
+  to {
+    opacity: 0;
+  }
+}

@@ -50,6 +50,7 @@ export function mountQuestHud(
           h('span', 'quests-check', q.done ? '✓' : ''),
           h('span', '', q.id === 'quiz' && !q.done ? `Fare 10 quiz (${Math.min(quizToday(s), QUIZ_GOAL)}/${QUIZ_GOAL})` : (SHORT[q.id] ?? q.title)),
         ]);
+        row.dataset.quest = q.id;
         row.onclick = openReminders;
         return row;
       }),

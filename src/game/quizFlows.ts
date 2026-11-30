@@ -1,4 +1,3 @@
-import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { levelForXp } from '../core/economy';
 import { addQuizAnswers } from '../core/calendar';
@@ -29,8 +28,6 @@ export async function announceLevelUp(xpBefore: number): Promise<void> {
   const level = levelForXp(store.state.xp);
   if (level <= levelForXp(xpBefore)) return;
   const { hud, modals } = services();
-  sfx.levelUp();
-  services().toast(`Livello ${level}!`);
   const hasPhoto = (content().gallery ?? []).some((p) => p.level === level);
   await think(hud, modals, line('levelup', hasPhoto ? ['Livello {n}!', 'Sul telefono, nella Galleria, c\'è una foto nuova.'] : ['Livello {n}!'], { n: level }));
 }

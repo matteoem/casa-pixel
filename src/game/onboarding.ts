@@ -1,5 +1,4 @@
 import { music } from '../audio/music';
-import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { tutorialGift } from '../core/economy';
 import { services } from '../services';
@@ -95,7 +94,6 @@ export async function runTutorial(): Promise<void> {
   const s = store.state;
   const gift = tutorialGift(s.xp);
   store.set({ ...s, xp: s.xp + gift.xp, coins: s.coins + gift.coins });
-  sfx.levelUp();
   await say(L('fine', ['Bravissima!', 'E questo è il mio primo regalo: sali subito di livello.', 'Nella Galleria, sul telefono, c\'è una sorpresa.']));
 
   // cooking demo: the fridge has what one recipe needs

@@ -7,7 +7,7 @@ import { pendingQuestObjects } from './game/interactions';
 import { music } from './audio/music';
 import { sfx, unlockAudioOnGesture } from './audio/sfx';
 import { checkUnlocks, UNLOCKS } from './core/unlocks';
-import { store } from './game/store';
+import { now, store } from './game/store';
 import { bindKeyboard, input } from './input/input';
 import { BootScene } from './scenes/BootScene';
 import { HouseScene } from './scenes/HouseScene';
@@ -15,6 +15,11 @@ import { KitchenScene } from './scenes/KitchenScene';
 import { provideServices, services } from './services';
 import { mountBadge } from './ui/badge';
 import { mountQuestHud } from './ui/questHud';
+import { celebrate, floatReward, mountJuice, sparkleBurst } from './ui/juice';
+import { levelForXp } from './core/economy';
+import { cookLevelFor } from './core/cooking';
+import { gameNowOf } from './core/calendar';
+import { questStatus } from './core/state';
 import { mountControls } from './ui/controls';
 import { DialogBox } from './ui/dialog';
 import { trackCanvas } from './ui/layout';
@@ -63,6 +68,8 @@ provideServices({
 
 mountBadge(hud, (l) => store.subscribe(l));
 mountQuestHud(hud, (l) => store.subscribe(l), () => services().phone.openApp('promemoria'));
+mountJuice(hud);
+watchRewards();
 // cloud copy of the save (only once a token is set in Impostazioni); restores an empty phone
 void startCloudSync().then((restored) => {
   if (restored) services().toast('Progressi ripristinati dal backup');
@@ -103,4 +110,32 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 // dev only: lets the headless checks inspect the audio
-if (import.meta.env.DEV) (window as unknown as { __casa: unknown }).__casa = { music, game, pending: () => [...pendingQuestObjects()] };
+if (import.meta.env.DEV) (window as unknown as { __casa: unknown }).__casa = { music, game, store, pending: () => [...pendingQuestObjects()] };
+
+/** Every reward, wherever it comes from, is seen and heard: "+N" by the badge, a party on level up. */
+function watchRewards(): void {
+  const doneIds = (st: typeof store.state) => new Set(questStatus(st, gameNowOf(st.calendar), now()).filter((q) => q.done).map((q) => `${st.calendar.day}:${q.id}`));
+  let prev = store.state;
+  let prevDone = doneIds(prev);
+  store.subscribe((s) => {
+    const before = prev;
+    prev = s;
+    if (s === before) return;
+    if (s.xp > before.xp) floatReward(`+${s.xp - before.xp} XP`, 'xp');
+    if (s.coins > before.coins) window.setTimeout(() => floatReward(`+${s.coins - before.coins} ●`, 'coin'), 150);
+    const level = levelForXp(s.xp);
+    if (level > levelForXp(before.xp)) void celebrate(`Livello ${level}!`, 'Sei sempre più vicina alla patente');
+    const cook = cookLevelFor(s.cookXp);
+    if (cook > cookLevelFor(before.cookXp)) window.setTimeout(() => void celebrate(`Cucina: livello ${cook}!`, 'Nuove ricette nel Ricettario'), level > levelForXp(before.xp) ? 2500 : 0);
+    const done = doneIds(s);
+    for (const id of done) {
+      if (prevDone.has(id)) continue;
+      const row = document.querySelector(`.quests-row[data-quest="${id.split(':')[1]}"]`);
+      if (row) {
+        row.classList.add('just-done');
+        sparkleBurst(row, 8);
+      }
+    }
+    prevDone = done;
+  });
+}
