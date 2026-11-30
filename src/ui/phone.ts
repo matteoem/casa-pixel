@@ -98,6 +98,19 @@ function christmasTime(): boolean {
 const visibleApps = () =>
   APPS.filter((a) => (a.id === 'avvento' ? christmasTime() : !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string)));
 
+/**
+ * Shop order: what she can buy now first, then what is still locked (the closest first), and
+ * what is already hers at the end. Stable: the catalogue order stays inside each group.
+ */
+function byAvailability<T>(items: readonly T[], req: (t: T) => Requirement | null, owned: (t: T) => boolean): T[] {
+  const rank = (t: T): number => {
+    if (owned(t)) return 1e6;
+    const r = req(t);
+    return meets(store.state, r) ? 0 : 1 + (r?.level ?? 0) * 1000 + (r?.quizzes ?? 0);
+  };
+  return items.map((t, i) => ({ t, i, r: rank(t) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.t);
+}
+
 /** Columns of the home screen (the phone is held sideways). */
 const HOME_COLS = 5;
 /** The phone turns in her hand once per session, then it just pops up. */
@@ -692,7 +705,7 @@ export class Phone implements Modal {
 
   private fillFurnitureShop(body: HTMLElement): void {
     body.append(h('div', 'app-sub', 'Arriva un pacco in cortile, vicino al cancello (su dalla porta della cucina).'));
-    for (const e of FURNITURE_SHOP) {
+    for (const e of byAvailability(FURNITURE_SHOP, (e) => requirementFor('mobili', e.price), () => false)) {
       const req = requirementFor('mobili', e.price);
       body.append(meets(store.state, req) ? this.row(furnitureDataUrl(e.sprite), e.name, `● ${e.price}`, '', () => void this.buyPiece(e.id)) : this.lockedRow(furnitureDataUrl(e.sprite), e.name, req));
     }
@@ -899,7 +912,7 @@ export class Phone implements Modal {
     const s = store.state;
     const items = (content().shop ?? []).filter((it) => !it.gift); // presents are not on sale
     if (items.length === 0) body.append(h('div', 'empty', 'Il negozio è chiuso.'));
-    for (const it of items) {
+    for (const it of byAvailability(items, (it) => requirementFor('poster', it.price), (it) => s.owned.includes(it.id))) {
       const owned = s.owned.includes(it.id);
       const req = requirementFor('poster', it.price);
       body.append(owned || meets(s, req) ? this.row(it.big, it.title, owned ? 'Già tuo ✓' : `● ${it.price}`, owned ? 'owned' : '', () => void this.buyPoster(it.id)) : this.lockedRow(it.big, it.title, req));
@@ -910,7 +923,7 @@ export class Phone implements Modal {
     const s = store.state;
     const tracks = content().music ?? [];
     if (tracks.length === 0) body.append(h('div', 'empty', 'Niente musica, per ora.'));
-    for (const m of tracks) {
+    for (const m of byAvailability(tracks, (m) => requirementFor('poster', m.price), (m) => m.price === 0 || s.owned.includes(`music:${m.id}`))) {
       const owned = m.price === 0 || s.owned.includes(`music:${m.id}`);
       const playing = music.current === m.id;
       const sub = playing ? '♪ In riproduzione' : owned ? 'Tua · A per ascoltarla' : `● ${m.price}`;

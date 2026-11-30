@@ -849,6 +849,8 @@ body {
 
 .photo-big {
   flex: 1;
+  /* it may shrink to the screen: the photo fits in it whole, never cut */
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -856,8 +858,12 @@ body {
 }
 
 .photo-big img {
-  width: 100%;
-  height: auto;
+  /* as tall as the screen allows (the photos are small pixel pictures: they grow), never cut */
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  box-sizing: border-box;
   border: calc(var(--px) * 2) solid #fff;
   box-shadow: 0 calc(var(--px) * 1) 0 rgba(0, 0, 0, 0.3);
 }
