@@ -27,12 +27,12 @@ import { runPracticeFlow } from '../game/quizFlows';
 import { loadBank } from '../quiz/bank';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
 import { buyFurniture, buyTint, FURNITURE_SHOP, itemName, ownedTints, tintGroup, TINT_PRICE } from '../core/catalog';
-import { homeOf } from '../core/home';
+import { homeOf, resetRoom } from '../core/home';
 import { ROOMS } from '../world/rooms';
 import { furnitureDataUrl } from '../art/textures';
 import { TINTABLE, TINTS, type TintId } from '../art/tints';
 import type { FurnitureKey, PieceSprite } from '../art/furniture';
-import { arrange } from '../game/arrange';
+import { arrange, currentRoom } from '../game/arrange';
 import { ADVENT, adventToday, adventView, openAdvent, quizzesOn } from '../core/advent';
 import { QUIZ_GOAL } from '../core/state';
 import { askPassphrase, choose, think, viewImage } from './overlays';
@@ -672,6 +672,16 @@ export class Phone implements Modal {
 
   // ---- Arreda: the backpack, and the way into the arrange mode --------------------------
 
+  private async resetRoomHere(): Promise<void> {
+    const room = currentRoom();
+    if (!room) return;
+    const pick = await choose(this.hud, this.modals, "Rimetto questa stanza com'era all'inizio?", ['Sì, rimettila', 'No']);
+    if (pick !== 0) return;
+    store.set({ ...store.state, home: resetRoom(homeOf(store.state.home, ROOMS), room, ROOMS) });
+    sfx.confirm();
+    this.go('arreda');
+  }
+
   private renderArreda(): void {
     const home = homeOf(store.state.home, ROOMS);
     const body = h('div', 'app-body');
@@ -682,6 +692,10 @@ export class Phone implements Modal {
     };
     this.items.push(fix);
     body.append(fix);
+    const reset = h('button', 'shop-item', undefined, [h('div', 'shop-info', undefined, [h('div', 'shop-title', "↺ Rimetti questa stanza com'era"), h('div', 'shop-price', "I mobili della stanza tornano al loro posto; quello che hai aggiunto va nello zaino")])]);
+    reset.onclick = () => void this.resetRoomHere();
+    this.items.push(reset);
+    body.append(reset);
     if (store.state.parcels.length) body.append(h('div', 'app-sub', `📦 ${store.state.parcels.length} ${store.state.parcels.length === 1 ? 'pacco' : 'pacchi'} da aprire in cortile, vicino al cancello.`));
     body.append(h('div', 'quest-title', `Nello zaino (${home.backpack.length})`));
     if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco in cortile); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));

@@ -63,6 +63,10 @@ export interface Placement {
   readonly light?: { readonly r: number; readonly cx: number; readonly cy: number };
   /** Which way a piece with views faces at first (see core/home.ts turnsOf). */
   readonly turn?: number;
+  /** Stable name of a movable piece in its room: her saved house refers to it (never reuse or rename). */
+  readonly id?: string;
+  /** Added to the room in a later version: old saves (that counted pieces by position) skip it. */
+  readonly addedLater?: boolean;
   /** Not drawn: only blocks and can be examined (the parts of a piece drawn as one picture). */
   readonly hidden?: boolean;
   /** Drawn mirrored (a piece turned the other way). */

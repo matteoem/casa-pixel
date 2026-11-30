@@ -19,7 +19,7 @@ import { input, type Dir } from '../input/input';
 import { services } from '../services';
 import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } from '../world/geometry';
 import { composeRoom, homeOf } from '../core/home';
-import { setArrangeLauncher } from '../game/arrange';
+import { setArrangeLauncher, setRoomGetter } from '../game/arrange';
 import { ArrangeMode } from './ArrangeMode';
 import { ROOMS, startPosition } from '../world/rooms';
 import type { Door, Placement, RoomDef } from '../world/types';
@@ -146,6 +146,7 @@ export class HouseScene extends Phaser.Scene {
           });
         }),
     );
+    setRoomGetter(() => this.room?.def.id ?? null);
     // the arrange mode runs inside the house: the game waits while she moves furniture
     setArrangeLauncher(
       (item) =>

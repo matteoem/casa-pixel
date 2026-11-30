@@ -134,3 +134,13 @@ describe('dirt spots', () => {
     }
   });
 });
+
+describe('saved houses', () => {
+  it('every movable piece has a stable name, unique in its room', () => {
+    for (const r of rooms) {
+      const ids = r.placements.filter((p) => !p.fixed).map((p) => p.id);
+      for (const id of ids) expect(id, `${r.id}: a movable piece without id`).toBeTruthy();
+      expect(new Set(ids).size, r.id).toBe(ids.length);
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomDef } from '../world/types';
-import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementProblem, registerTemplate, registerViews, stillWorks, toBackpack, turnsOf, type HomeState } from './home';
+import { addToBackpack, appearance, composeRoom, defaultHome, hasThingsOnTop, homeOf, placeItem, placementProblem, registerTemplate, registerViews, stillWorks, resetRoom, toBackpack, turnsOf, type HomeState } from './home';
 
 // a 7x8 room: back wall rows 0-2, floor rows 3-6 between the side trims, door at the bottom
 const room: RoomDef = {
@@ -202,5 +202,64 @@ describe('pieces redrawn in a later version', () => {
     const redrawn: RoomDef = { ...room, placements: room.placements.map((p) => (p.sprite === 'nightstand' ? { ...p, sprite: 'gen:sideTable' as const, turn: 1 } : p)) };
     const now = homeOf(saved, { camera: redrawn }).placed.find((p) => p.uid === stand.uid);
     expect(now).toMatchObject({ sprite: 'gen:sideTable', x: 4, y: 6, tint: 'blu' });
+  });
+});
+
+describe('a saved house survives changes to the room definitions', () => {
+  it('adding a fixed piece in the middle of a room does not scramble the furniture she already has', () => {
+    const before: RoomDef = { ...room, placements: [
+      { id: 'quadri', sprite: 'framedPictures', x: 4, y: 1, layer: 'wall', interact: 'quadretti' },
+      { id: 'letto', sprite: 'bed', x: 1, y: 3, w: 2, h: 2, interact: 'letto' },
+      { id: 'comodino', sprite: 'nightstand', x: 5, y: 3, interact: 'comodino' },
+    ] };
+    const saved = defaultHome({ camera: before });
+    // a later version adds a built-in piece before the others
+    const after: RoomDef = { ...before, placements: [before.placements[0] as RoomDef['placements'][number], { sprite: 'shower', x: 5, y: 5, fixed: true }, ...before.placements.slice(1)] };
+    const home = homeOf(saved, { camera: after });
+    const composed = composeRoom(after, home, { camera: after }).placements.filter((p) => !p.fixed);
+    expect(composed.map((p) => [p.sprite, p.x, p.y, p.w ?? 1, p.h ?? 1])).toEqual([
+      ['framedPictures', 4, 1, 1, 1],
+      ['bed', 1, 3, 2, 2],
+      ['nightstand', 5, 3, 1, 1],
+    ]);
+  });
+});
+
+describe('old saves and putting a room back', () => {
+  const kitchen: RoomDef = { ...room, id: 'cucina', placements: [
+    { id: 'mensola', sprite: 'gen:kitchenShelf', x: 2, y: 1, layer: 'wall' },
+    { id: 'bancone', sprite: 'gen:kitchenCounter', x: 1, y: 3, fixed: true, addedLater: true, solid: false },
+    { sprite: 'sideStove', x: 1, y: 4, fixed: true },
+    { id: 'tavolino', sprite: 'gen:kitchenTable', x: 4, y: 4, w: 2, h: 2 },
+    { id: 'sedia', sprite: 'gen:diningChair', x: 3, y: 5 },
+  ] };
+  const kr = { cucina: kitchen };
+
+  it('a save from before stable ids (cucina#3 = the 4th piece back then) finds the right pieces', () => {
+    // back then the counter did not exist: 0 shelf, 1 stove, 2 table, 3 chair
+    const legacy: HomeState = { placed: [
+      { uid: 'cucina#0', sprite: 'kitchenShelf', room: 'cucina', x: 2, y: 1 },
+      { uid: 'cucina#2', sprite: 'kitchenTable', room: 'cucina', x: 4, y: 4 },
+      { uid: 'cucina#3', sprite: 'chairLeft', room: 'cucina', x: 3, y: 5 },
+    ], backpack: [], known: ['cucina'] };
+    const home = homeOf(legacy, kr);
+    expect(home.placed.map((p) => [p.uid, p.sprite])).toEqual([
+      ['cucina:mensola', 'gen:kitchenShelf'],
+      ['cucina:tavolino', 'gen:kitchenTable'],
+      ['cucina:sedia', 'gen:diningChair'],
+    ]);
+    const table = composeRoom(kitchen, home, kr).placements.find((p) => p.sprite === 'gen:kitchenTable');
+    expect([table?.w, table?.h]).toEqual([2, 2]);
+  });
+
+  it('"put the room back": her pieces where they started, what she bought into the backpack', () => {
+    let home = defaultHome(kr);
+    const chair = home.placed.find((p) => p.sprite === 'gen:diningChair') as HomeState['placed'][number];
+    home = placeItem(home, chair, 'cucina', 2, 6);
+    home = placeItem(addToBackpack(home, { uid: 'gen:bonsai#1', sprite: 'gen:bonsai' }), { uid: 'gen:bonsai#1', sprite: 'gen:bonsai' }, 'cucina', 3, 3);
+    const back = resetRoom(home, 'cucina', kr);
+    expect(back.placed.find((p) => p.uid === chair.uid)).toMatchObject({ x: 3, y: 5 });
+    expect(back.placed.some((p) => p.uid === 'gen:bonsai#1')).toBe(false);
+    expect(back.backpack.map((b) => b.uid)).toContain('gen:bonsai#1');
   });
 });

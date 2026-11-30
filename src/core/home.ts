@@ -85,19 +85,44 @@ export function appearance(item: HomeItem): { sprite: PieceSprite; flip: boolean
   return { sprite: item.sprite, flip: false };
 }
 
-/** Her arrangement, or the default house if she never changed anything. */
-/** A default piece whose drawing changed in a later version takes the new one (same spot and colour). */
-function redrawn<T extends HomeItem>(item: T, rooms: Rooms): T {
-  const m = /^(\w+)#(\d+)$/.exec(item.uid);
-  const now = m ? rooms[m[1] as RoomId]?.placements[Number(m[2])] : undefined;
-  if (!now || now.fixed || now.sprite === item.sprite) return item;
-  const { turn: _t, ...rest } = item;
-  return { ...rest, sprite: now.sprite, ...(now.turn ? { turn: now.turn } : {}) } as T;
+/** The id a default piece has in her saved house: its stable name, or (rooms without names) its position. */
+function defaultUid(room: RoomId, p: Placement, i: number): string {
+  return p.id ? `${room}:${p.id}` : `${room}#${i}`;
 }
 
+/**
+ * The default piece an id refers to. 'room:name' is the stable form; 'room#i' is how saves
+ * counted pieces before: the i-th piece of the room as it was then (pieces added later skipped).
+ */
+function defaultPiece(uid: string, rooms: Rooms): { room: RoomId; piece: Placement; index: number } | null {
+  const named = /^(\w+):(\w+)$/.exec(uid);
+  if (named) {
+    const def = rooms[named[1] as RoomId];
+    const index = def?.placements.findIndex((p) => p.id === named[2]) ?? -1;
+    return def && index >= 0 ? { room: def.id, piece: def.placements[index] as Placement, index } : null;
+  }
+  const old = /^(\w+)#(\d+)$/.exec(uid);
+  if (!old) return null;
+  const def = rooms[old[1] as RoomId];
+  const then = def?.placements.filter((p) => !p.addedLater) ?? [];
+  const piece = then[Number(old[2])];
+  return def && piece ? { room: def.id, piece, index: def.placements.indexOf(piece) } : null;
+}
+
+/** An old-style id becomes the stable one, and a default piece redrawn later takes its new drawing. */
+function upgraded<T extends HomeItem>(item: T, rooms: Rooms): T {
+  const d = defaultPiece(item.uid, rooms);
+  if (!d || d.piece.fixed) return item;
+  const uid = defaultUid(d.room, d.piece, d.index);
+  if (d.piece.sprite === item.sprite) return { ...item, uid };
+  const { turn: _t, ...rest } = item;
+  return { ...rest, uid, sprite: d.piece.sprite, ...(d.piece.turn ? { turn: d.piece.turn } : {}) } as T;
+}
+
+/** Her arrangement, or the default house if she never changed anything. */
 export function homeOf(saved0: HomeState | null | undefined, rooms: Rooms): HomeState {
   if (!saved0) return defaultHome(rooms);
-  const saved = { ...saved0, placed: saved0.placed.map((p) => redrawn(p, rooms)), backpack: saved0.backpack.map((b) => redrawn(b, rooms)) };
+  const saved = { ...saved0, placed: saved0.placed.map((p) => upgraded(p, rooms)), backpack: saved0.backpack.map((b) => upgraded(b, rooms)) };
   const known = saved.known ?? [...new Set(saved.placed.map((p) => p.room))];
   const fresh = (Object.keys(rooms) as RoomId[]).filter((id) => !known.includes(id));
   if (!fresh.length && saved.known) return saved;
@@ -110,7 +135,7 @@ export function defaultHome(rooms: Rooms): HomeState {
   for (const def of Object.values(rooms)) {
     if (!def) continue;
     def.placements.forEach((p, i) => {
-      if (!p.fixed) placed.push({ uid: `${def.id}#${i}`, sprite: p.sprite, room: def.id, x: p.x, y: p.y, ...(p.turn ? { turn: p.turn } : {}) });
+      if (!p.fixed) placed.push({ uid: defaultUid(def.id, p, i), sprite: p.sprite, room: def.id, x: p.x, y: p.y, ...(p.turn ? { turn: p.turn } : {}) });
     });
   }
   return { placed, backpack: [], known: Object.keys(rooms) as RoomId[] };
@@ -118,9 +143,7 @@ export function defaultHome(rooms: Rooms): HomeState {
 
 /** How the item looks and behaves: a default piece keeps its own settings, anything else uses its catalog entry. */
 export function templateOf(item: HomeItem, rooms: Rooms): Template {
-  const m = /^(\w+)#(\d+)$/.exec(item.uid);
-  const def = m ? rooms[m[1] as RoomId] : undefined;
-  const original = def?.placements[Number(m?.[2])];
+  const original = defaultPiece(item.uid, rooms)?.piece;
   if (original && original.sprite === item.sprite) {
     const { x: _x, y: _y, sprite: _s, ...rest } = original;
     return rest;
@@ -242,6 +265,21 @@ export function toBackpack(home: HomeState, uid: string): HomeState {
   if (!it) return home;
   const { room: _r, x: _x, y: _y, ...item } = it;
   return { ...home, placed: home.placed.filter((p) => p.uid !== uid), backpack: [...home.backpack, item] };
+}
+
+/** The room as it was at the start: its own pieces back in place, anything she added into the backpack. */
+export function resetRoom(home: HomeState, room: RoomId, rooms: Rooms): HomeState {
+  const def = rooms[room];
+  if (!def) return home;
+  const defaults = defaultHome({ [room]: def } as Rooms).placed;
+  const ours = new Set(defaults.map((p) => p.uid));
+  const added = home.placed.filter((p) => p.room === room && !ours.has(p.uid)).map(({ room: _r, x: _x, y: _y, ...item }) => item);
+  return {
+    ...home,
+    // her own pieces: where they started (even if she had moved them to another room or the backpack)
+    placed: [...home.placed.filter((p) => p.room !== room && !ours.has(p.uid)), ...defaults],
+    backpack: [...home.backpack.filter((b) => !ours.has(b.uid)), ...added],
+  };
 }
 
 /** Something stands on top of this piece (it can't be moved until that is taken off). */
