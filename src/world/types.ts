@@ -2,7 +2,7 @@ import type { FurnitureKey } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Dir } from '../input/input';
 
-export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno';
+export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno';
 
 /** Key into the flavour/interaction texts (src/content). */
 export type InteractionId = string;
@@ -21,6 +21,10 @@ export interface RoomDef {
   readonly windows?: readonly number[];
   readonly doors: readonly Door[];
   readonly placements: readonly Placement[];
+  /** outdoor rooms: a wall with a climbing hedge instead of plaster and baseboard */
+  readonly wall?: 'plaster' | 'hedge';
+  /** what she examines when facing the walls (default: 'muro') */
+  readonly wallInteract?: InteractionId;
 }
 
 /**

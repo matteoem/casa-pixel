@@ -118,3 +118,15 @@ describe('the real house', () => {
     expect(homeOf(newState().home, ROOMS)).toEqual(defaultHome(ROOMS));
   });
 });
+
+describe('rooms added later', () => {
+  it('a room that did not exist when she arranged the house comes with its own furniture', () => {
+    const before = defaultHome(rooms); // knows only 'camera'
+    const kitchen: RoomDef = { ...room, id: 'cucina', placements: [{ sprite: 'fridge', x: 2, y: 3, interact: 'frigo' }] };
+    const after = homeOf(before, { camera: room, cucina: kitchen });
+    expect(after.placed.filter((p) => p.room === 'cucina').map((p) => p.sprite)).toEqual(['fridge']);
+    // and an emptied room stays empty: it is known
+    const emptied = { ...before, placed: before.placed.filter((p) => p.room !== 'camera') };
+    expect(homeOf(emptied, rooms).placed.filter((p) => p.room === 'camera')).toEqual([]);
+  });
+});

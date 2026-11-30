@@ -28,7 +28,7 @@ export const TINTABLE: Partial<Record<FurnitureKey, TintId>> = {
   rug: 'vino',
   bedsideRug: 'vino',
   bathMat: 'blu',
-  bed: 'crema',
+  // the bed's quilt uses the 2-tone cream ramp: not tintable until it gets a 5-tone fabric
 };
 
 export function isTint(id: string): id is TintId {

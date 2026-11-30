@@ -550,7 +550,7 @@ export class Phone implements Modal {
   // ---- furniture and colours: bought here, delivered as a parcel ------------------------
 
   private fillFurnitureShop(body: HTMLElement): void {
-    body.append(h('div', 'app-sub', 'Arriva un pacco davanti alla porta d\'ingresso, in cucina.'));
+    body.append(h('div', 'app-sub', 'Arriva un pacco in cortile, vicino al cancello (su dalla porta della cucina).'));
     for (const e of FURNITURE_SHOP) {
       body.append(this.row(furnitureDataUrl(e.sprite), e.name, `● ${e.price}`, '', () => void this.buyPiece(e.id)));
     }
@@ -568,7 +568,7 @@ export class Phone implements Modal {
     }
     store.set(r.state);
     sfx.purchase();
-    await think(this.hud, this.modals, [`${e.name}: ordinato!`, 'Il pacco ti aspetta davanti alla porta d\'ingresso.']);
+    await think(this.hud, this.modals, [`${e.name}: ordinato!`, 'Il pacco ti aspetta in cortile, vicino al cancello.']);
     this.go('negozio');
   }
 
@@ -614,9 +614,9 @@ export class Phone implements Modal {
     };
     this.items.push(fix);
     body.append(fix);
-    if (store.state.parcels.length) body.append(h('div', 'app-sub', `📦 ${store.state.parcels.length} ${store.state.parcels.length === 1 ? 'pacco' : 'pacchi'} da aprire davanti alla porta d'ingresso.`));
+    if (store.state.parcels.length) body.append(h('div', 'app-sub', `📦 ${store.state.parcels.length} ${store.state.parcels.length === 1 ? 'pacco' : 'pacchi'} da aprire in cortile, vicino al cancello.`));
     body.append(h('div', 'quest-title', `Nello zaino (${home.backpack.length})`));
-    if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));
+    if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco in cortile); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));
     for (const it of home.backpack) {
       body.append(
         this.row(furnitureDataUrl(it.sprite, it.tint), itemName(it.sprite), 'Posalo in questa stanza', '', () => {

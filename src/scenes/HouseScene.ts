@@ -26,9 +26,9 @@ import type { Door, Placement, RoomDef } from '../world/types';
 
 const STEP_MS = 170;
 
-/** Where bought things are delivered (the front door, until the garden exists). */
-const PARCEL_ROOM = 'cucina';
-const PARCEL_NEAR = { x: 6, y: 3 };
+/** Where bought things are delivered: just inside the courtyard gate. */
+const PARCEL_ROOM = 'cortile';
+const PARCEL_NEAR = { x: 2, y: 5 };
 
 /** The free floor tile closest to the delivery point (the parcel never lands on furniture). */
 function parcelSpot(def: RoomDef): { x: number; y: number } | null {
@@ -394,7 +394,7 @@ export class HouseScene extends Phaser.Scene {
     if (!isWalkable(def, nx, ny)) return;
     const door = doorAt(def, nx, ny);
     if (door && !ROOMS[door.to]) {
-      services().dialog.show(FLAVOR.cantiere ?? []);
+      services().dialog.show((door.to === 'esterno' ? FLAVOR.cancello : FLAVOR.cantiere) ?? []);
       return;
     }
 
@@ -661,7 +661,7 @@ export class HouseScene extends Phaser.Scene {
     }
     if (y === last) {
       if (!door) return 'trimBottom';
-      return def.floor[0] === 'floorCementine' ? 'bottomDoorCementine' : 'bottomDoorCotto';
+      return def.floor[0] === 'floorCementine' ? 'bottomDoorCementine' : def.floor[0]?.startsWith('floorStone') ? 'bottomDoorStone' : 'bottomDoorCotto';
     }
     if (y < WALL_ROWS) {
       if (doorAt(def, x, DOOR_ROW)) return (['doorTop', 'doorMid', 'doorBottom'] as const)[y] ?? 'doorBottom';
@@ -670,6 +670,7 @@ export class HouseScene extends Phaser.Scene {
         if (y === 0) return night ? 'windowTopNight' : 'windowTopDay';
         return night ? 'windowBottomNight' : 'windowBottomDay';
       }
+      if (def.wall === 'hedge') return (['hedgeTop', 'hedgeMid', 'hedgeBottom'] as const)[y] ?? 'hedgeBottom';
       return (['wallTop', 'wallMid', 'wallBottom'] as const)[y] ?? 'wallBottom';
     }
     return this.floorFor(def, x, y);

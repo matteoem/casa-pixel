@@ -224,7 +224,59 @@ const bottomDoorCementine = bottomDoor(cementine);
 const sideDoorLeft = sideDoor((x, y) => cottoForDoor.rows[y]?.[x] ?? 'd');
 const sideDoorRight: Grid = { rows: sideDoorLeft.rows.map((r) => [...r].reverse().join('')), map: RAMP };
 
+// ---- courtyard ------------------------------------------------------------------
+
+/** Light stone slabs: soft grout, a few speckles; one variant split in two half slabs. */
+function stone(seed: number, split = false): Grid {
+  return g((x, y) => {
+    if (x === 15 || y === 15 || (split && x === 7)) return 'x';
+    if (x === 0 || y === 0 || (split && x === 8)) return 'b';
+    const n = noise(x, y, seed);
+    if (n < 0.04) return 'x';
+    if (n < 0.09) return 'c';
+    return noise(x >> 2, y >> 2, seed + 5) < 0.3 ? 'c' : 'v';
+  });
+}
+
+/** Courtyard wall: old plaster under a climbing hedge (top), ivy (middle), the flower bed (bottom). */
+function leaf(x: number, y: number, seed: number): string {
+  const n = noise(x, y, seed);
+  return n < 0.12 ? '1' : n < 0.4 ? '3' : n < 0.75 ? '4' : '5';
+}
+const hedgeTop = g((x, y) => {
+  const edge = 13 + Math.round(noise(x, 0, 21) * 2);
+  if (y < edge) return leaf(x, y, 22);
+  if (y === edge) return '2';
+  return noise(x, y, 23) < 0.05 ? 'x' : 'c';
+});
+const hedgeMid = g((x, y) => {
+  // the hedge spills over the top in clumps, then ivy runners hang down the plaster
+  if (y < 3 + Math.round(noise(x >> 1, 1, 32) * 5)) return leaf(x, y, 33);
+  const vine = (x + Math.floor(noise(0, y >> 2, 24) * 3)) % 7 === 0;
+  if (vine && noise(x, y, 25) < 0.8) return noise(x, y, 26) < 0.5 ? '3' : '4';
+  return noise(x, y, 27) < 0.04 ? 'x' : 'c';
+});
+const hedgeBottom = g((x, y) => {
+  if (y < 7) return noise(x, y, 28) < 0.06 ? 'x' : 'c';
+  if (y === 7) return '#';
+  if (y === 8) return 'x'; // the stone edge of the bed
+  if (y === 9) return 'z';
+  // soil with little plants sprouting
+  const sprout = noise(x, 0, 29) < 0.45 && y < 13;
+  if (sprout) return leaf(x, y, 30);
+  return noise(x, y, 31) < 0.3 ? 'q' : 'w';
+});
+
+const stoneForDoor = stone(3);
+
 export const TILES = {
+  floorStone0: stoneForDoor,
+  floorStone1: stone(8),
+  floorStone2: stone(13, true),
+  hedgeTop,
+  hedgeMid,
+  hedgeBottom,
+  bottomDoorStone: bottomDoor(stoneForDoor),
   ...HOME_TILES,
   sideDoorLeft,
   sideDoorRight,

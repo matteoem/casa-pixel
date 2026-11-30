@@ -58,7 +58,11 @@ const cucina: RoomDef = {
   height: 10,
   floor: ['floorCementine'],
   windows: [5],
-  doors: [{ x: 8, y: 9, to: 'salone', arrive: { x: 13, y: 3, facing: 'down' } }],
+  doors: [
+    { x: 8, y: 9, to: 'salone', arrive: { x: 13, y: 3, facing: 'down' } },
+    // the front door: up the stairs to the shared courtyard
+    { x: 7, y: 2, to: 'cortile', arrive: { x: 8, y: 9, facing: 'up' } },
+  ],
   placements: [
     // back wall: shelf over the counter, front door, coat hook
     { sprite: 'kitchenShelf', x: 2, y: 1, w: 2, dy: -2, layer: 'wall', interact: 'mensola' },
@@ -142,8 +146,43 @@ const bagno: RoomDef = {
     { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
   ],
 };
+/**
+ * The shared courtyard, one floor up from the flat (the flat is a basement): the climbing hedge
+ * along the wall, barbecue and drying rack on the left, the oval table on the right, the gate to
+ * the street on the left, and along the bottom the stairs (up to the first floor, down to the kitchen).
+ * Parcels are left inside the gate.
+ */
+const cortile: RoomDef = {
+  id: 'cortile',
+  name: 'Cortile',
+  width: 17,
+  height: 11,
+  floor: ['floorStone0', 'floorStone1', 'floorStone2'],
+  wall: 'hedge',
+  wallInteract: 'aiuola',
+  doors: [
+    { x: 8, y: 10, to: 'cucina', arrive: { x: 7, y: 3, facing: 'down' } },
+    { x: 0, y: 6, to: 'esterno', arrive: { x: 1, y: 6, facing: 'right' } },
+  ],
+  placements: [
+    { sprite: 'barbecue', x: 1, y: 3, w: 2, interact: 'barbecue', fixed: true },
+    { sprite: 'dryingRack', x: 4, y: 3, w: 3, interact: 'stendino' },
+    // the oval table with six chairs (the generated garden set will replace these)
+    { sprite: 'chairFront', x: 11, y: 3, w: 2, dx: 8, interact: 'sediaGiardino' },
+    { sprite: 'diningTable', x: 11, y: 4, w: 2, h: 3, interact: 'tavoloOvale' },
+    { sprite: 'chairLeft', x: 10, y: 4, dy: 6, interact: 'sediaGiardino' },
+    { sprite: 'chairLeft', x: 10, y: 6, dy: -2, interact: 'sediaGiardino' },
+    { sprite: 'chairRight', x: 13, y: 4, dy: 6, interact: 'sediaGiardino' },
+    { sprite: 'chairRight', x: 13, y: 6, dy: -2, interact: 'sediaGiardino' },
+    { sprite: 'chairBack', x: 11, y: 7, w: 2, dx: 8, interact: 'sediaGiardino' },
+    // the stairs along the bottom: up to the first floor on the left, the railing over ours on the right
+    { sprite: 'stairsUp', x: 1, y: 8, w: 5, h: 2, interact: 'scalaSu', fixed: true, shadow: false },
+    { sprite: 'stairsDown', x: 10, y: 8, w: 6, h: 2, interact: 'ringhiera', fixed: true, shadow: false },
+  ],
+};
+
 /** Rooms built so far. Doors to missing rooms show a "coming soon" line instead. */
-export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno };
+export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile };
 
 export const START = { room: 'cucina' as RoomId, x: 7, y: 3, facing: 'down' as const };
 

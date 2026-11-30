@@ -26,6 +26,8 @@ export interface PlacedItem extends HomeItem {
 export interface HomeState {
   readonly placed: readonly PlacedItem[];
   readonly backpack: readonly HomeItem[];
+  /** rooms already furnished here: a room added to the game later gets its default furniture */
+  readonly known?: readonly RoomId[];
 }
 
 type Rooms = Partial<Record<RoomId, RoomDef>>;
@@ -44,7 +46,12 @@ export function registerTemplate(sprite: FurnitureKey, t: Template): void {
 
 /** Her arrangement, or the default house if she never changed anything. */
 export function homeOf(saved: HomeState | null | undefined, rooms: Rooms): HomeState {
-  return saved ?? defaultHome(rooms);
+  if (!saved) return defaultHome(rooms);
+  const known = saved.known ?? [...new Set(saved.placed.map((p) => p.room))];
+  const fresh = (Object.keys(rooms) as RoomId[]).filter((id) => !known.includes(id));
+  if (!fresh.length && saved.known) return saved;
+  const extra = defaultHome(Object.fromEntries(fresh.map((id) => [id, rooms[id]])) as Rooms);
+  return { ...saved, placed: [...saved.placed, ...extra.placed], known: [...known, ...fresh] };
 }
 
 export function defaultHome(rooms: Rooms): HomeState {
@@ -55,7 +62,7 @@ export function defaultHome(rooms: Rooms): HomeState {
       if (!p.fixed) placed.push({ uid: `${def.id}#${i}`, sprite: p.sprite, room: def.id, x: p.x, y: p.y });
     });
   }
-  return { placed, backpack: [] };
+  return { placed, backpack: [], known: Object.keys(rooms) as RoomId[] };
 }
 
 /** How the item looks and behaves: a default piece keeps its own settings, anything else uses its catalog entry. */

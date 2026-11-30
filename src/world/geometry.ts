@@ -53,7 +53,7 @@ export function interactionAt(room: RoomDef, x: number, y: number): InteractionI
   const hit = hits.find((p) => (p.layer ?? 'object') === 'object') ?? hits[0];
   if (hit?.interact) return hit.interact;
   if (isBackWall(y) && room.windows?.includes(x)) return 'finestra';
-  if (isBoundary(room, x, y) && !doorAt(room, x, y)) return 'muro';
+  if (isBoundary(room, x, y) && !doorAt(room, x, y)) return room.wallInteract ?? 'muro';
   return undefined;
 }
 

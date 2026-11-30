@@ -3,6 +3,7 @@ import { DECOR } from './decor';
 import type { Grid } from './grid';
 import { KITCHEN } from './kitchen';
 import { HOME_DECOR } from './rooms2';
+import { COURTYARD } from './courtyard';
 
 /**
  * All furniture sprites, 3/4 top-down view. A sprite is drawn bottom-aligned on its footprint,
@@ -13,6 +14,7 @@ export const FURNITURE = {
   ...KITCHEN,
   ...HOME_DECOR,
   ...CLUTTER,
+  ...COURTYARD,
 } satisfies Record<string, Grid>;
 
 export type FurnitureKey = keyof typeof FURNITURE;
