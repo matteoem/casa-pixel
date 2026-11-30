@@ -151,6 +151,7 @@ export class Phone implements Modal {
   }
 
   private go(view: AppId | 'home' | 'foto'): void {
+    if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
     if (view === 'home') this.sel = this.homeSel;
     else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche' || view === 'delivery') this.sel = 0;
@@ -585,6 +586,7 @@ export class Phone implements Modal {
       return;
     }
     store.set(r.state);
+    sfx.purchase();
     const where = POSTER_SLOTS.find((x) => x.id === r.slot);
     await think(this.hud, this.modals, [`${it.title}: comprato!`, where ? `L'ho appeso qui: ${where.label}. Puoi spostarlo da "I miei poster".` : 'I muri sono pieni, ma è tuo lo stesso.'], it.big);
     this.go('negozio');
@@ -624,6 +626,7 @@ export class Phone implements Modal {
         return;
       }
       store.set(r.state);
+      sfx.purchase();
     }
     await music.play(id);
     this.go('negozio');

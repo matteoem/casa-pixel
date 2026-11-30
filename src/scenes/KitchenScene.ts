@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
-import { sfx } from '../audio/sfx';
+import { type Loop } from '../audio/samples';
+import { sfx, sfxLoop } from '../audio/sfx';
 import { INGREDIENTS } from '../content/cookbook';
 import { GAME_HEIGHT as H, GAME_WIDTH as W } from '../config';
 import {
@@ -158,7 +159,7 @@ export class KitchenScene extends Phaser.Scene {
     this.runner?.destroy();
     this.runner = null;
     if (s === 3) {
-      sfx.sparkle();
+      sfx.perfect();
       this.cameras.main.shake(140, 0.006);
       sparkleBurst(this.ui.feedback, 12);
     } else sfx.confirm();
@@ -186,7 +187,7 @@ export class KitchenScene extends Phaser.Scene {
     const medalText = medal === 'oro' ? '🥇 Medaglia d\'oro!' : medal === 'argento' ? '🥈 Medaglia d\'argento!' : '🥉 Medaglia di bronzo';
     this.ui.tip.textContent = `${medalText} Buon appetito! A per continuare`;
     if (medal === 'oro') this.time.delayedCall(1100, () => sparkleBurst(this.ui.tip, 16));
-    sfx.levelUp();
+    sfx.medal();
     this.runner = {
       update: () => {
         if (input.consumeA()) this.leave(this.stars);
@@ -211,12 +212,22 @@ export class KitchenScene extends Phaser.Scene {
     f.dataset.timer = String(window.setTimeout(() => (f.className = 'cook-feedback'), 1100));
   }
 
+  /** Kitchen loops (sizzle, boil, pour, drain) of the current step: stopped with the step. */
+  private loops: Loop[] = [];
+  private loop(...args: Parameters<typeof sfxLoop>): Loop {
+    const l = sfxLoop(...args);
+    this.loops.push(l);
+    return l;
+  }
+
   private keep<O extends Phaser.GameObjects.GameObject>(o: O): O {
     this.layer.push(o);
     return o;
   }
 
   private clearLayer(): void {
+    for (const l of this.loops) l.stop();
+    this.loops = [];
     for (const o of this.layer) o.destroy();
     this.layer = [];
     for (const [ev, fn] of this.listeners) this.input.off(ev, fn);
@@ -400,7 +411,7 @@ export class KitchenScene extends Phaser.Scene {
       if (best < 0) return;
       cutAt[best] = x;
       distances.push(Math.abs((lines[best] as number) - x));
-      sfx.step();
+      sfx.chop();
       slices.fillStyle(COUNTER_DARK).fillRect(Math.round(x), cy - 30, 1, 60);
       slices.fillStyle(0xfffaf0, 0.6).fillRect(Math.round(x) + 1, cy - 30, 1, 60);
       this.tweens.add({ targets: food, scaleX: 2.08, yoyo: true, duration: 60 });
@@ -475,7 +486,10 @@ export class KitchenScene extends Phaser.Scene {
       if (!started) started = performance.now();
       total += Math.abs(d);
       angle += d;
-      if (Math.floor((total - Math.abs(d)) / (Math.PI / 2)) !== Math.floor(total / (Math.PI / 2))) sfx.step();
+      if (Math.floor((total - Math.abs(d)) / (Math.PI / 2)) !== Math.floor(total / (Math.PI / 2))) {
+        if (opts.bowl) sfx.whisk();
+        else sfx.stir();
+      }
       draw();
       if (total >= goal) {
         finished = true;
@@ -536,6 +550,7 @@ export class KitchenScene extends Phaser.Scene {
     let pointerHeld = false;
     // a press carried over from the previous step (tapping the flame) must not start the pour
     let armed = !input.aHeld;
+    const flow = this.loop('versare');
     const draw = () => {
       gauge.clear().fillStyle(0x2a1719).fillRect(gx - 1, gy - 1, 16, gh + 2).fillStyle(0xfffaf0).fillRect(gx, gy, 14, gh);
       const ty = gy + gh * (1 - target);
@@ -550,6 +565,7 @@ export class KitchenScene extends Phaser.Scene {
       if (ended) return;
       ended = true;
       pouring = false;
+      flow.level(0);
       draw();
       this.tweens.add({ targets: bottle, angle: 0, duration: 200 });
       this.time.delayedCall(300, () => done(pourAccuracy(level, target)));
@@ -573,12 +589,13 @@ export class KitchenScene extends Phaser.Scene {
         if (held) {
           level = Math.min(1, level + (dt / 1000) * 0.32);
           poured = true;
-          if (Math.random() < 0.3) sfx.blip();
+          flow.level(1);
           if (level >= 1) finish();
         } else if (pouring && poured && level >= 0.08) finish();
         else if (pouring) {
           // a stray tap: put the bottle back and wait for a real pour
           pouring = false;
+          flow.level(0);
           this.tweens.add({ targets: bottle, angle: 0, duration: 160 });
         }
         draw();
@@ -607,6 +624,7 @@ export class KitchenScene extends Phaser.Scene {
     let inZone = 0;
     let frame = 0;
     const total = seconds * 1000;
+    const boil = this.loop('bollore');
     const bump = () => {
       v = Math.min(1, v + 0.11);
       sfx.blip();
@@ -619,6 +637,7 @@ export class KitchenScene extends Phaser.Scene {
         v = Math.max(0, v - (dt / 1000) * (0.22 + Math.sin(elapsed / 700) * 0.06));
         elapsed += dt;
         if (v >= lo && v <= hi) inZone += dt;
+        boil.level(v < lo * 0.7 ? 0 : Math.min(1, v / hi));
         frame += dt;
         const key = Math.floor(frame / 140) % 2 ? 'cook:flame1' : 'cook:flame0';
         for (const f of flames) f.setTexture(key).setScale(0.6 + v * 0.9);
@@ -628,7 +647,10 @@ export class KitchenScene extends Phaser.Scene {
         gauge.fillStyle(0xd8924f).fillRect(gx, gy - 6, 120 * (elapsed / total), 2);
         steam.clear().fillStyle(0xffffff, 0.35);
         if (v >= lo) for (let i = 0; i < 3; i++) steam.fillCircle(cx - 16 + i * 16 + Math.sin(elapsed / 200 + i) * 3, 74 - ((elapsed / 12 + i * 20) % 26), 3);
-        if (elapsed >= total) done(heatAccuracy(inZone, total));
+        if (elapsed >= total) {
+          boil.level(0);
+          done(heatAccuracy(inZone, total));
+        }
       },
       destroy: () => undefined,
     };
@@ -684,9 +706,13 @@ export class KitchenScene extends Phaser.Scene {
     let v = 0;
     let t = 0;
     let ended = false;
+    const sizzling = bake ? null : this.loop('sfrigolio');
+    sizzling?.level(0.5);
     const stop = () => {
       if (ended) return;
       ended = true;
+      sizzling?.level(0);
+      if (bake) sfx.ding();
       if (v > hi + 0.1) this.flash('Bruciato…', 'note');
       done(zoneAccuracy(v, lo, hi));
     };
@@ -704,7 +730,7 @@ export class KitchenScene extends Phaser.Scene {
           sizzle.fillStyle(v > hi ? 0x8a8a8a : 0xfff6d0, 0.8).fillRect(cx - 18 + ((t / 7 + i * 37) % 36), cy - 14 - ((t / 9 + i * 13) % 14), 1, 1);
         }
         this.drawGauge(gauge, v, lo, hi);
-        if (Math.random() < 0.08) sfx.step();
+        sizzling?.level(0.5 + v * 0.5);
         if (v >= 1) stop();
       },
       destroy: () => undefined,
@@ -727,9 +753,11 @@ export class KitchenScene extends Phaser.Scene {
     let temp = 1;
     let t = 0;
     let ended = false;
+    const hiss = this.loop('sfrigolio', 0.6);
     const stop = () => {
       if (ended) return;
       ended = true;
+      hiss.level(0);
       food.fillStyle(temp > 0.65 ? 0xfff2b0 : 0xf2d16b).fillEllipse(cx - 2, cy - 6, 40, 14);
       if (temp > 0.65) this.flash('Frittata!', 'note');
       sfx.confirm();
@@ -743,6 +771,7 @@ export class KitchenScene extends Phaser.Scene {
         if (input.consumeA()) return stop();
         t += dt;
         temp = Math.max(0, temp - (dt / 1000) * 0.2);
+        hiss.level(temp);
         steam.clear().fillStyle(0xffffff, 0.35);
         const n = Math.round(temp * 5);
         for (let i = 0; i < n; i++) steam.fillCircle(cx - 16 + i * 8 + Math.sin(t / 200 + i) * 3, cy - 18 - ((t / 14 + i * 17) % 22), 2.5);
@@ -774,7 +803,7 @@ export class KitchenScene extends Phaser.Scene {
       lastDir = dir;
       if (!started) started = performance.now();
       count++;
-      sfx.step();
+      sfx.grate();
       cheese.x = cx + dir * 16;
       const k = Math.min(1, count / strokes);
       pile.clear().fillStyle(0xfde9a0).fillTriangle(cx - 8 - 18 * k, 150, cx + 8 + 18 * k, 150, cx, 146 - 22 * k);
@@ -824,7 +853,7 @@ export class KitchenScene extends Phaser.Scene {
       const acc = Math.max(0, 1 - Math.abs(egg.x - cx) / 30);
       scores.push(acc);
       falling = true;
-      sfx.blip();
+      sfx.crack();
       this.tweens.add({
         targets: egg,
         y: 116,
@@ -877,6 +906,7 @@ export class KitchenScene extends Phaser.Scene {
     let t = 0;
     let ended = false;
     let cur = { x: cx, y: cy };
+    let lastPress = 0;
     const draw = () => {
       dough.clear().fillStyle(0xf1d9a8);
       for (const i of covered) {
@@ -891,7 +921,11 @@ export class KitchenScene extends Phaser.Scene {
         if ((cx + x + 2 - px) ** 2 + (cy + y + 2 - py) ** 2 < 11 * 11) covered.add(i);
       });
       cursor.setPosition(px, py);
-      if (Math.random() < 0.2) sfx.step();
+      const now = performance.now();
+      if (now - lastPress > 380) {
+        lastPress = now;
+        sfx.dough();
+      }
     };
     const finish = () => {
       if (ended) return;
@@ -973,7 +1007,7 @@ export class KitchenScene extends Phaser.Scene {
     const cx = W / 2 - 20;
     const cy = 96;
     const pot = this.keep(this.add.image(cx, cy, 'ui:pot').setScale(2.2).setOrigin(0.8, 0.8));
-    const water = this.keep(this.add.graphics());
+    const stream = this.keep(this.add.graphics());
     const gauge = this.keep(this.add.graphics());
     const lo = 0.68;
     const hi = 0.88;
@@ -982,9 +1016,11 @@ export class KitchenScene extends Phaser.Scene {
     let holding = false;
     let pointer = false;
     let ended = false;
+    const water = this.loop('scolare');
     const finish = () => {
       if (ended) return;
       ended = true;
+      water.level(0);
       if (v >= 1) this.flash('La pasta nel lavello!', 'note');
       done(zoneAccuracy(v, lo, hi));
     };
@@ -999,8 +1035,8 @@ export class KitchenScene extends Phaser.Scene {
           holding = true;
           v = Math.min(1, v + (dt / 1000) * 0.38);
           pot.setAngle(-70 * v);
-          water.clear().fillStyle(0x9bc0ea, 0.8).fillRect(cx + 6, cy + 4, 3, 50 * Math.min(1, v * 1.4));
-          if (Math.random() < 0.3) sfx.blip();
+          stream.clear().fillStyle(0x9bc0ea, 0.8).fillRect(cx + 6, cy + 4, 3, 50 * Math.min(1, v * 1.4));
+          water.level(1);
           if (v >= 1) finish();
         } else if (holding && v > 0.08) finish();
         this.drawGauge(gauge, v, lo, hi);
@@ -1030,8 +1066,8 @@ export class KitchenScene extends Phaser.Scene {
     const record = (offsetS: number) => {
       offsets.push(offsetS);
       const good = Math.abs(offsetS) < 0.15;
+      sfx.dough();
       if (good) sfx.confirm();
-      else sfx.blip();
       addBall(good);
       if (offsets.length >= count) {
         ended = true;
@@ -1077,7 +1113,7 @@ export class KitchenScene extends Phaser.Scene {
       if (ended) return;
       count++;
       idle = 0;
-      sfx.step();
+      sfx.salt();
       this.tweens.add({ targets: shaker, y: 76, yoyo: true, duration: 70 });
       grains.fillStyle(ingredient === 'basil' ? 0x44833c : ingredient === 'chili' ? 0xb4473f : 0x2a1719);
       for (let i = 0; i < 6; i++) grains.fillRect(cx - 10 + Math.random() * 20, 112 + Math.random() * 22, 1, 1);

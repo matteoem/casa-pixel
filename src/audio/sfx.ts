@@ -1,31 +1,14 @@
+import { audio } from './context';
+import { playSample, startLoop, type LoopName, type SampleName } from './samples';
+
 import { audioSettings } from './settings';
 
+export { unlockAudioOnGesture } from './context';
+
 /**
- * Sound effects synthesised on the fly with Web Audio (no files): soft, cosy, chiptune-ish.
- * iOS only allows audio after a user gesture, so the context is (re)started on the first tap/key.
+ * Sound effects. Recorded samples where we have them (kitchen, rewards), little synthesised
+ * chiptune tones for the rest and as a fallback while the samples load.
  */
-let ctx: AudioContext | null = null;
-
-function audio(): AudioContext | null {
-  if (!ctx) {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    ctx = new Ctor();
-  }
-  if (ctx.state === 'suspended') void ctx.resume();
-  return ctx;
-}
-
-export function unlockAudioOnGesture(): void {
-  const go = () => {
-    audio();
-    window.removeEventListener('pointerdown', go);
-    window.removeEventListener('keydown', go);
-  };
-  window.addEventListener('pointerdown', go);
-  window.addEventListener('keydown', go);
-}
-
 function volume(): number {
   return audioSettings().sfx;
 }
@@ -74,27 +57,39 @@ function noise(dur: number, opts: { freq?: number; q?: number; gain?: number; de
 
 let stepFlip = false;
 
+/** A sample with a touch of pitch variation (repeated chops/strokes don't sound like a machine gun). */
+const varied = (name: SampleName, gain = 1) => playSample(name, { gain, rate: 0.92 + Math.random() * 0.16 });
+
+const synthLevelUp = () => {
+  [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.14, { type: 'triangle', gain: 0.09, delay: i * 0.09 }));
+  tone(1568, 0.4, { type: 'triangle', gain: 0.07, delay: 0.47 });
+};
+const synthCoin = () => {
+  tone(988, 0.06, { type: 'square', gain: 0.05 });
+  tone(1319, 0.16, { type: 'square', gain: 0.05, delay: 0.06 });
+};
+const synthSparkle = () => [1568, 2093, 2637].forEach((f, i) => tone(f, 0.08, { type: 'sine', gain: 0.04, delay: i * 0.06 }));
+const synthStep = () => {
+  stepFlip = !stepFlip;
+  noise(0.05, { freq: stepFlip ? 420 : 360, q: 2, gain: 0.08, type: 'lowpass' });
+};
+const synthBlip = () => tone(880 + Math.random() * 60, 0.035, { type: 'square', gain: 0.025 });
+
+/** A kitchen loop (sizzling, boiling, pouring, draining): see samples.ts. */
+export const sfxLoop = (name: LoopName, gain = 1) => startLoop(name, gain);
+
 export const sfx = {
   /** text typing blip (call every couple of characters) */
-  blip: () => tone(880 + Math.random() * 60, 0.035, { type: 'square', gain: 0.025 }),
-  step: () => {
-    stepFlip = !stepFlip;
-    noise(0.05, { freq: stepFlip ? 420 : 360, q: 2, gain: 0.08, type: 'lowpass' });
-  },
+  blip: synthBlip,
+  step: synthStep,
   move: () => tone(660, 0.04, { type: 'square', gain: 0.04 }),
   confirm: () => {
     tone(784, 0.06, { type: 'square', gain: 0.05 });
     tone(1175, 0.08, { type: 'square', gain: 0.045, delay: 0.05 });
   },
   cancel: () => tone(392, 0.08, { type: 'square', gain: 0.045, slide: 0.7 }),
-  coin: () => {
-    tone(988, 0.06, { type: 'square', gain: 0.05 });
-    tone(1319, 0.16, { type: 'square', gain: 0.05, delay: 0.06 });
-  },
-  levelUp: () => {
-    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.14, { type: 'triangle', gain: 0.09, delay: i * 0.09 }));
-    tone(1568, 0.4, { type: 'triangle', gain: 0.07, delay: 0.47 });
-  },
+  coin: () => playSample('moneta') || synthCoin(),
+  levelUp: () => playSample('livello') || synthLevelUp(),
   door: () => noise(0.35, { freq: 500, q: 0.7, gain: 0.08, type: 'lowpass' }),
   splash: () => {
     for (let i = 0; i < 5; i++) noise(0.25, { freq: 2500 + i * 300, q: 0.8, gain: 0.06, delay: i * 0.12 });
@@ -119,5 +114,26 @@ export const sfx = {
   scrub: () => {
     for (let i = 0; i < 4; i++) noise(0.12, { freq: 1800, q: 1.2, gain: 0.07, delay: i * 0.15 });
   },
-  sparkle: () => [1568, 2093, 2637].forEach((f, i) => tone(f, 0.08, { type: 'sine', gain: 0.04, delay: i * 0.06 })),
+  sparkle: () => playSample('scintilla') || synthSparkle(),
+
+  // ---- rewards and phone
+  /** a perfect step (three stars) */
+  perfect: () => playSample('perfetto') || synthSparkle(),
+  /** the dish is served, medal shown */
+  medal: () => playSample('medaglia') || synthLevelUp(),
+  notify: () => playSample('notifica') || synthCoin(),
+  doorbell: () => playSample('campanello') || noise(0.35, { freq: 500, q: 0.7, gain: 0.08, type: 'lowpass' }),
+  purchase: () => playSample('acquisto') || synthCoin(),
+  page: () => playSample('pagina') || noise(0.15, { freq: 2400, q: 0.6, gain: 0.05 }),
+
+  // ---- kitchen gestures
+  chop: () => varied('taglio') || synthStep(),
+  crack: () => playSample('uovo') || synthBlip(),
+  salt: () => varied('sale') || synthStep(),
+  grate: () => varied('grattugia') || synthStep(),
+  stir: () => varied('mescolare') || synthStep(),
+  whisk: () => varied('frusta') || synthStep(),
+  dough: () => varied('impasto') || synthStep(),
+  /** the oven timer: it's ready */
+  ding: () => playSample('forno') || synthCoin(),
 };

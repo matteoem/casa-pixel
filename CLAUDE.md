@@ -22,6 +22,7 @@ Se quel file non c'è, chiedi all'utente di clonare il repo privato in `referenc
 - `node tools/import-quiz.mjs`: scarica la banca dati dei quiz patente (listato ministeriale, dati pubblici) in `public/quiz/` (JSON ridotto + immagini). Si rilancia solo se esce un listato nuovo.
 - `npm run nuovi`: importa le immagini messe in `reference/nuovi/poster/` (poster del Negozio; `nome__60.jpg` = prezzo, `regalo-nome.jpg` = gia' suo e appeso) e `reference/nuovi/galleria/` (`nome__14.jpg` = livello), le aggiunge al bundle, crea `reference/nuovi/anteprima.png` e sigilla. Le gia' importate vengono saltate.
 - `npm run seal`: cifra `reference/content/bundle.json` (messaggi, battute, ritratti, galleria) in `public/content.enc` con la parola segreta di `reference/.passphrase`. Va rilanciato dopo ogni modifica ai contenuti.
+- `python tools/sounds.py "<cartella scaricati>" src/assets/sounds`: taglia, normalizza e rinomina i suoni (tabella dei tagli nello script). One-shot in mp3, loop in wav (l'mp3 ha silenzi che rompono il loop). In gioco: `src/audio/samples.ts`, con i suoni sintetizzati come riserva finché non sono caricati.
 - `tools/extract_sheet.py`, `tools/degrid.py`, `tools/outfit_recolor.py`, `tools/pixel_photo.py`: conversione fogli AI, ritratti, ricolorazione vestiti, foto della galleria. `tools/check_neck.py` gira in `check.bat`.
 
 ## Convenzioni

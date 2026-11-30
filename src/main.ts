@@ -5,6 +5,7 @@ import { fetchSealed, savedPassphrase, unlock } from './content/bundle';
 import { startCloudSync } from './game/cloudSync';
 import { pendingQuestObjects } from './game/interactions';
 import { music } from './audio/music';
+import { loadSamples } from './audio/samples';
 import { sfx, unlockAudioOnGesture } from './audio/sfx';
 import { checkUnlocks, UNLOCKS } from './core/unlocks';
 import { now, store } from './game/store';
@@ -40,6 +41,9 @@ toastEl.className = 'toast';
 hud.append(toastEl);
 let toastTimer = 0;
 
+// audio starts (and the recorded sounds load) on the very first tap or key, passphrase included
+unlockAudioOnGesture(() => void loadSamples());
+
 /** Personal content: try the remembered passphrase, otherwise ask once (or let her skip). */
 async function initContent(): Promise<void> {
   // opened in a phone's browser instead of the installed app: explain how to install first
@@ -74,7 +78,6 @@ watchRewards();
 void startCloudSync().then((restored) => {
   if (restored) services().toast('Progressi ripristinati dal backup');
 });
-unlockAudioOnGesture();
 // progressive unlocks: whatever opens up is announced once ("nuova app sul telefono")
 store.subscribe(() => queueMicrotask(announceUnlocks));
 function announceUnlocks(): void {

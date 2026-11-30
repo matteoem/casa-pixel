@@ -1,5 +1,6 @@
 import { content, line } from '../content/bundle';
 import { addChatEntry } from '../core/chat';
+import { sfx } from '../audio/sfx';
 import { services } from '../services';
 import { now, store } from './store';
 
@@ -24,6 +25,9 @@ export function chatAbout(topic: string, vars: Record<string, string | number> =
   store.set(addChatEntry(store.state, topic, text, now()));
   if (store.state.chatLog.length > before) {
     const who = line('chat.name', ['Amo ❤️'])[0];
-    window.setTimeout(() => services().toast(`💬 Nuovo messaggio da ${who}`), 1500);
+    window.setTimeout(() => {
+      sfx.notify();
+      services().toast(`💬 Nuovo messaggio da ${who}`);
+    }, 1500);
   }
 }

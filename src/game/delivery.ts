@@ -60,7 +60,7 @@ export async function payOrder(recipe: Recipe): Promise<Order | null> {
     },
   });
   if (!grade || !order) return null;
-  sfx.door();
+  sfx.doorbell();
   services().toast('Ding dong! Il rider ha lasciato le buste alla porta');
   emit('delivered');
   return order;

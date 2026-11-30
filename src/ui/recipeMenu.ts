@@ -22,6 +22,7 @@ export function chooseRecipe(
   modals: ModalStack,
   opts: { readonly title: string; readonly choices: readonly RecipeChoice[]; readonly quick: boolean },
 ): Promise<Recipe | 'quick' | null> {
+  sfx.page();
   return new Promise((resolve) => {
     let sel = 0;
     const tiles = opts.choices.map((c, i) => {
