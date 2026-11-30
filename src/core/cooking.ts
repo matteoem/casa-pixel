@@ -1,5 +1,5 @@
 import { CHORE_REWARD } from './economy';
-import { consumeFor } from './pantry';
+import { BASE_INGREDIENTS, consumeFor } from './pantry';
 import { eatMeal, mealDue, type Meal } from './calendar';
 import type { GameState } from './state';
 
@@ -194,17 +194,22 @@ export function applyCooking(
   _now: Date,
 ): CookingResult {
   const dish = dishStars(played.stepStars);
-  const earned = played.stepStars.reduce((a, b) => a + b, 0);
+  // a dish made only with the cupboard basics (pasta in bianco): always possible, so the meal
+  // never gets stuck, but it is just a meal: half the cooking XP and no bonus coins
+  const staple = played.uses ? played.uses.ingredients.every((i) => BASE_INGREDIENTS.includes(i)) : false;
+  const stars = played.stepStars.reduce((a, b) => a + b, 0);
+  const earned = staple ? Math.floor(stars / 2) : stars;
   const before = state.cookBook[played.recipeId];
   let s: GameState = {
     ...state,
     pantry: played.uses ? consumeFor(played.uses, state.pantry) : state.pantry,
     cookXp: state.cookXp + earned,
+    plainStreak: played.uses ? (staple ? (state.plainStreak ?? 0) + 1 : 0) : (state.plainStreak ?? 0),
     cookBook: { ...state.cookBook, [played.recipeId]: { best: Math.max(before?.best ?? 0, dish), times: (before?.times ?? 0) + 1 } },
   };
   let reward: CookingResult['reward'] = null;
   if (meal && mealDue(s.calendar) === meal) {
-    const bonus = cookBonus(dish);
+    const bonus = staple ? 0 : cookBonus(dish);
     reward = { xp: CHORE_REWARD.xp, coins: CHORE_REWARD.coins + bonus };
     s = eatMeal({ ...s, xp: s.xp + reward.xp, coins: s.coins + reward.coins }, meal);
   }

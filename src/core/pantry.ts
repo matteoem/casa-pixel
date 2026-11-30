@@ -31,13 +31,18 @@ export function consumeFor(recipe: Recipe, pantry: Pantry): Record<string, numbe
 }
 
 export interface Basket {
-  /** what the recipe needs: always delivered, even with 0 right answers */
+  /** what the recipe needs and was paid for: all of it from KIT_FULL_AT right answers, a share below */
   readonly kit: readonly string[];
-  /** one every 2 right answers */
+  /** what the recipe needs and did NOT arrive (too few right answers): order again */
+  readonly missing?: readonly string[];
+  /** one extra ingredient, only for a perfect order */
   readonly extras: readonly string[];
   /** all answers right: the next locked recipe opens right away (null otherwise) */
   readonly bonusRecipe: string | null;
 }
+
+/** Right answers (out of 10) that pay for the whole kit; below, only a share of it arrives. */
+export const KIT_FULL_AT = 7;
 
 const uniq = (list: string[]) => [...new Set(list)];
 
@@ -62,11 +67,13 @@ export function deliveryBasket(
   rng: () => number = Math.random,
   bonus: readonly string[] = [],
 ): Basket {
-  const pool = uniq(book.filter((r) => isOpen(r, level, bonus)).flatMap(fresh));
-  const extras: string[] = [];
-  for (let i = 0; i < Math.floor(correct / 2) && pool.length; i++) extras.push(pool[Math.floor(rng() * pool.length)] as string);
+  // scarcity on purpose: the groceries are paid with right answers, not just with trying
+  const all = fresh(recipe);
+  const paid = correct >= KIT_FULL_AT ? all.length : Math.floor((all.length * Math.max(0, correct)) / KIT_FULL_AT);
   const perfect = total > 0 && correct >= total;
-  return { kit: fresh(recipe), extras, bonusRecipe: perfect ? (nextLockedRecipe(book, level, bonus)?.id ?? null) : null };
+  const pool = uniq(book.filter((r) => isOpen(r, level, bonus)).flatMap(fresh));
+  const extras = perfect && pool.length ? [pool[Math.floor(rng() * pool.length)] as string] : [];
+  return { kit: all.slice(0, paid), missing: all.slice(paid), extras, bonusRecipe: perfect ? (nextLockedRecipe(book, level, bonus)?.id ?? null) : null };
 }
 
 /** XP and coins only for the first deliveries of the day (the ingredients always arrive). */
@@ -98,8 +105,21 @@ export function applyDelivery(
 }
 
 /** The official scheda brings a big bag: whatever is missing for every unlocked recipe. */
-export function schedaGroceries(book: readonly Recipe[], level: number, pantry: Pantry, bonus: readonly string[] = []): string[] {
-  return uniq(book.filter((r) => isOpen(r, level, bonus)).flatMap((r) => missingFor(r, pantry)));
+/** Recipes a registered scheda pays for: the richest reward, but not a week of shopping. */
+export const SCHEDA_KITS = 2;
+
+/** The official scheda brings what is missing for SCHEDA_KITS recipes she cannot cook yet. */
+export function schedaGroceries(
+  book: readonly Recipe[],
+  level: number,
+  pantry: Pantry,
+  bonus: readonly string[] = [],
+  rng: () => number = Math.random,
+): string[] {
+  const wanting = book.filter((r) => isOpen(r, level, bonus) && missingFor(r, pantry).length > 0);
+  const chosen: Recipe[] = [];
+  while (chosen.length < SCHEDA_KITS && wanting.length) chosen.push(wanting.splice(Math.floor(rng() * wanting.length), 1)[0] as Recipe);
+  return uniq(chosen.flatMap((r) => missingFor(r, pantry)));
 }
 
 export function addToPantry(pantry: Pantry, items: readonly string[]): Record<string, number> {

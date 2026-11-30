@@ -27,18 +27,22 @@ describe('pantry', () => {
 });
 
 describe('Patentino Delivery', () => {
-  it('the recipe kit always arrives, even with 0 right answers', () => {
-    const b = deliveryBasket(noodles, 0, 10, book, 1, seq(0.1));
-    expect(b.kit).toEqual(['noodles', 'soySauce']);
-    expect(b.extras).toEqual([]);
+  it('the kit is paid with right answers: whole from 7 out of 10, in part below, nothing at 0', () => {
+    const three = recipe('three', ['a', 'b', 'c']);
+    expect(deliveryBasket(three, 7, 10, book, 1, seq(0.1)).kit).toEqual(['a', 'b', 'c']);
+    expect(deliveryBasket(three, 7, 10, book, 1, seq(0.1)).missing).toEqual([]);
+    const part = deliveryBasket(three, 5, 10, book, 1, seq(0.1));
+    expect(part.kit).toEqual(['a', 'b']);
+    expect(part.missing).toEqual(['c']);
+    expect(deliveryBasket(three, 0, 10, book, 1, seq(0.1)).kit).toEqual([]);
+    expect(deliveryBasket(three, 0, 10, book, 1, seq(0.1)).missing).toEqual(['a', 'b', 'c']);
   });
 
-  it('one extra every 2 right answers, from the unlocked recipes; all right unlocks the next recipe', () => {
-    const b = deliveryBasket(noodles, 7, 10, book, 1, seq(0.1, 0.6, 0.9));
-    expect(b.extras).toHaveLength(3);
-    for (const e of b.extras) expect(['noodles', 'soySauce', 'broccoli', 'potato']).toContain(e);
+  it('one single extra, and only for a perfect order (which also unlocks the next recipe)', () => {
+    expect(deliveryBasket(noodles, 9, 10, book, 1, seq(0.3)).extras).toEqual([]);
     const perfect = deliveryBasket(noodles, 10, 10, book, 1, seq(0.3));
-    expect(perfect.extras).toHaveLength(5);
+    expect(perfect.extras).toHaveLength(1);
+    expect(['noodles', 'soySauce', 'broccoli', 'potato']).toContain(perfect.extras[0]);
     expect(perfect.bonusRecipe).toBe('fancy');
     expect(deliveryBasket(noodles, 9, 10, book, 1, seq(0.3)).bonusRecipe).toBeNull();
     // a recipe already unlocked early is not offered again
@@ -62,8 +66,16 @@ describe('Patentino Delivery', () => {
     expect(tomorrow.reward).not.toBeNull();
   });
 
-  it('the official scheda brings a big shopping bag: what is missing for every unlocked recipe', () => {
-    expect(schedaGroceries(book, 1, { noodles: 1 })).toEqual(['soySauce', 'broccoli', 'potato']);
+  it('the official scheda brings the kit of 2 recipes she cannot cook yet, not the whole fridge', () => {
+    const big = [noodles, soup, recipe('salad', ['lettuce', 'tomato']), recipe('rice', ['rice', 'zucchini']), fancy];
+    const bag = schedaGroceries(big, 1, { noodles: 1 }, [], seq(0.1, 0.1));
+    // 2 recipes among those missing something (noodles still lacks soy sauce, so it counts)
+    const kits = [['soySauce'], ['broccoli', 'potato'], ['lettuce', 'tomato'], ['rice', 'zucchini']];
+    expect(kits.filter((k) => k.every((i) => bag.includes(i))).length).toBe(2);
+    expect(bag.length).toBeLessThanOrEqual(4);
+    expect(bag).not.toContain('steak'); // locked recipe
+    // nothing missing: nothing to bring
+    expect(schedaGroceries([noodles], 1, { noodles: 1, soySauce: 1 })).toEqual([]);
   });
 });
 

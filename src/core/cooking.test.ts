@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { mealDue } from './calendar';
+import type { GameState } from './state';
 import { missingFor } from './pantry';
 import { hasSprite } from '../art/sprites';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
@@ -272,5 +274,31 @@ describe('the dish builds up, step by step', () => {
     expect(r?.unlock).toBe(1);
     expect(r?.ingredients).toEqual(expect.arrayContaining(['couscous', 'chickpeas', 'tomato', 'pesto']));
     expect(r?.steps.map((s) => s.kind)).toContain('combine');
+  });
+});
+
+describe('pasta in bianco: always possible, but only a meal', () => {
+  const pasta = RECIPE_BOOK.find((r) => r.id === 'pasta-bianco') as (typeof RECIPE_BOOK)[number];
+  const carbonara = RECIPE_BOOK.find((r) => r.id === 'carbonara') as (typeof RECIPE_BOOK)[number];
+  const t = new Date(2026, 10, 30, 13);
+  const lunch = (): GameState => ({ ...newState(), calendar: { ...newState().calendar, phase: 'mattina' } });
+
+  it('it counts as the meal, but no bonus coins and half the cooking XP', () => {
+    const s = lunch();
+    const meal = mealDue(s.calendar);
+    const plain = applyCooking(s, { recipeId: pasta.id, stepStars: [3, 3, 3, 3], uses: pasta }, meal, t);
+    const real = applyCooking(s, { recipeId: carbonara.id, stepStars: [3, 3, 3, 3], uses: carbonara }, meal, t);
+    if (meal) expect(plain.reward).toEqual({ xp: real.reward?.xp, coins: (real.reward?.coins ?? 0) - cookBonus(3) });
+    expect(plain.state.cookXp).toBe(6);
+    expect(real.state.cookXp).toBe(12);
+  });
+
+  it('counts how many times in a row she falls back on it', () => {
+    let s = lunch();
+    s = applyCooking(s, { recipeId: pasta.id, stepStars: [2], uses: pasta }, null, t).state;
+    s = applyCooking(s, { recipeId: pasta.id, stepStars: [2], uses: pasta }, null, t).state;
+    expect(s.plainStreak).toBe(2);
+    s = applyCooking(s, { recipeId: carbonara.id, stepStars: [2], uses: carbonara }, null, t).state;
+    expect(s.plainStreak).toBe(0);
   });
 });

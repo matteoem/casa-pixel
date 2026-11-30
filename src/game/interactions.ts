@@ -145,7 +145,7 @@ async function registerScheda(): Promise<void> {
     if (bag.length) {
       store.set({ ...store.state, pantry: addToPantry(store.state.pantry, bag) });
       sfx.door();
-      await say(['Ding dong!', `${DELIVERY_NAME} ti regala la spesa per la scheda fatta: ${ingredientNames(bag)}.`, 'È tutto nel frigo.']);
+      await say(['Ding dong!', `${DELIVERY_NAME} ti regala la spesa per la scheda fatta: ${ingredientNames(bag)}.`, 'È nel frigo: basta per un paio di ricette.']);
     }
   }
   emit('scheda');
@@ -251,6 +251,8 @@ async function cookAtStove(): Promise<void> {
     `${recipe.title}: ${stars(r.dish)}`,
     ...variantLines(`piatto.${recipe.title}`, [verdict]),
     ...(r.reward ? [`+${r.reward.xp} XP, +${r.reward.coins} monetine`] : []),
+    // cupboard basics again and again: a nudge towards the quizzes (Patentino Delivery)
+    ...(r.state.plainStreak >= 2 ? ['Di nuovo pasta in bianco…', 'Dovrei proprio fare la spesa.'] : []),
   ];
   await think(hud, modals, lines, portrait);
   if (r.cookLevelUp) {

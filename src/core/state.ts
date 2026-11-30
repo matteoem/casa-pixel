@@ -56,6 +56,8 @@ export interface GameState {
   readonly practiceToday: { readonly day: string; readonly count: number } | null;
   /** recipes unlocked early (a perfect delivery), on top of the cooking level */
   readonly bonusRecipes: readonly string[];
+  /** dishes in a row made only with the cupboard basics (pasta in bianco): time to shop */
+  readonly plainStreak: number;
   /** chat beyond his daily messages: reactions, quiz answers, chosen replies (chat.ts) */
   readonly chatLog: readonly ChatLogEntry[];
   readonly chatQuiz: Readonly<Record<string, boolean>>;
@@ -71,7 +73,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 1, xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {} };
+  return { version: 1, xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {} };
 }
 
 export const MAX_ERRORS = 30;

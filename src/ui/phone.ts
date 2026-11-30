@@ -12,7 +12,7 @@ import { audioSettings, saveAudioSettings } from '../audio/settings';
 import { statsView } from '../core/stats';
 import { answerChatQuiz, assignChatQuestion, chatQuizzesDue, pickChoice } from '../core/chat';
 import { callHim } from '../core/calendar';
-import { nextLockedRecipe } from '../core/pantry';
+import { nextLockedRecipe, KIT_FULL_AT } from '../core/pantry';
 import { unlockedRecipes } from '../core/cooking';
 import { imageSrc } from '../quiz/bank';
 import { dayKey } from '../core/time';
@@ -391,7 +391,7 @@ export class Phone implements Modal {
     void tipOnce('delivery-app', [
       `Benvenuta su ${DELIVERY_NAME}!`,
       'L\'app nuova che porta la spesa a casa a chi torna distrutto dal lavoro.',
-      `Scegli cosa vuoi cucinare e paghi con ${QUIZ_PER_ORDER} quiz della patente: la spesa arriva comunque, e ogni 2 risposte giuste aggiungono un ingrediente in più.`,
+      `Scegli cosa vuoi cucinare e paghi con ${QUIZ_PER_ORDER} quiz della patente: con ${KIT_FULL_AT} risposte giuste arriva tutta la spesa, con meno solo una parte. Con 10 su 10 c'è anche un regalo.`,
       'Se le fai tutte giuste, sblocchi subito una ricetta nuova.',
     ]);
   }
@@ -408,8 +408,14 @@ export class Phone implements Modal {
         h('div', 'receipt-title', `${recipe.title}`),
         h('div', 'receipt-line', `Risposte giuste: ${done.correct} / ${QUIZ_PER_ORDER}`),
         h('div', 'quest-title', 'Nelle buste'),
-        h('div', 'receipt-line', ingredientNames(done.basket.kit) || 'Avevi già tutto: solo extra!'),
-        ...(done.basket.extras.length ? [h('div', 'quest-title', 'Extra per le risposte giuste'), h('div', 'receipt-line', ingredientNames(done.basket.extras))] : []),
+        h('div', 'receipt-line', ingredientNames(done.basket.kit) || 'Niente: troppe risposte sbagliate per pagare la spesa.'),
+        ...(done.basket.missing?.length
+          ? [
+              h('div', 'quest-title', 'Non pagato'),
+              h('div', 'receipt-line receipt-missing', `${ingredientNames(done.basket.missing)}: servono almeno ${KIT_FULL_AT} risposte giuste per avere tutta la spesa. Riordina per completarla.`),
+            ]
+          : []),
+        ...(done.basket.extras.length ? [h('div', 'quest-title', 'Regalo per il 10 su 10'), h('div', 'receipt-line', ingredientNames(done.basket.extras))] : []),
         h('div', 'app-sub', done.reward ? `+${done.reward.xp} XP, +${done.reward.coins} monetine` : ''),
         ...(done.basket.bonusRecipe
           ? [
@@ -417,7 +423,7 @@ export class Phone implements Modal {
               h('div', 'receipt-line receipt-bonus', `Ricetta sbloccata: ${RECIPE_BOOK.find((r) => r.id === done.basket.bonusRecipe)?.title ?? ''}. I suoi ingredienti ora si possono ordinare.`),
             ]
           : []),
-        h('div', 'app-sub', 'È tutto nel frigo, in corridoio. Buona cena!'),
+        h('div', 'app-sub', done.basket.kit.length ? 'È nel frigo, in corridoio.' : 'Il rider è ripartito con le buste…'),
       ]),
     );
   }

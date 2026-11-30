@@ -2324,6 +2324,10 @@ img.delivery-logo {
   color: #3d7a52;
 }
 
+.receipt-missing {
+  color: #b4473f;
+}
+
 /* iOS: no double-tap zoom anywhere (lists can still scroll) */
 *,
 *::before,

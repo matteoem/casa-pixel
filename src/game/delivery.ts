@@ -3,7 +3,7 @@ import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { cookLevelFor, type Recipe } from '../core/cooking';
 import { addQuizAnswers } from '../core/calendar';
 import { buildMixed } from '../core/exam';
-import { applyDelivery, deliveryBasket, type Basket } from '../core/pantry';
+import { applyDelivery, deliveryBasket, type Basket, KIT_FULL_AT } from '../core/pantry';
 import { recordAnswers, statsView } from '../core/stats';
 import { loadBank } from '../quiz/bank';
 import { services } from '../services';
@@ -48,7 +48,7 @@ export async function payOrder(recipe: Recipe): Promise<Order | null> {
   const grade = await runQuiz(hud, modals, {
     mode: 'practice',
     title: `${DELIVERY_NAME} · pagamento`,
-    subtitle: `Ordine: ${recipe.title}. Paghi con ${QUIZ_PER_ORDER} quiz: la spesa arriva comunque, ogni 2 risposte giuste aggiungono un ingrediente in più.`,
+    subtitle: `Ordine: ${recipe.title}. Paghi con ${QUIZ_PER_ORDER} quiz: con ${KIT_FULL_AT} giuste arriva tutta la spesa, con meno solo una parte.`,
     questions,
     onFinish: (g) => {
       const correct = questions.length - g.errors;
@@ -56,7 +56,7 @@ export async function payOrder(recipe: Recipe): Promise<Order | null> {
       const r = applyDelivery(recordAnswers(store.state, g.byChapter, now()), basket, correct, now());
       store.set(addQuizAnswers(r.state, questions.length));
       order = { basket, correct, reward: r.reward };
-      return r.reward ? `+${r.reward.xp} XP, +${r.reward.coins} monetine` : 'Premi in XP solo per le prime spese del giorno: gli ingredienti arrivano sempre.';
+      return r.reward ? `+${r.reward.xp} XP, +${r.reward.coins} monetine` : 'Premi in XP solo per le prime spese del giorno: gli ingredienti arrivano lo stesso, se pagati.';
     },
   });
   if (!grade || !order) return null;
