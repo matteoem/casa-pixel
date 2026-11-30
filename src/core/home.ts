@@ -1,4 +1,4 @@
-import type { FurnitureKey } from '../art/furniture';
+import type { PieceSprite } from '../art/furniture';
 import { WALL_ROWS } from '../config';
 import { covers, isWalkable } from '../world/geometry';
 import type { Placement, RoomDef, RoomId } from '../world/types';
@@ -12,7 +12,7 @@ import type { Placement, RoomDef, RoomId } from '../world/types';
 export interface HomeItem {
   /** default pieces: '<room>#<index in rooms.ts>'; things that arrived later: '<sprite>#<n>' */
   readonly uid: string;
-  readonly sprite: FurnitureKey;
+  readonly sprite: PieceSprite;
   /** colour variant (a ramp swap), if she changed it */
   readonly tint?: string;
 }
@@ -40,7 +40,7 @@ export const ESSENTIAL = new Set(['letto', 'fornelli', 'lavandino', 'frigo', 'po
 
 /** Templates of pieces bought or received (filled by the catalog). */
 const extraTemplates = new Map<string, Template>();
-export function registerTemplate(sprite: FurnitureKey, t: Template): void {
+export function registerTemplate(sprite: PieceSprite, t: Template): void {
   extraTemplates.set(sprite, t);
 }
 

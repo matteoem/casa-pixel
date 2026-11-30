@@ -167,16 +167,16 @@ const cortile: RoomDef = {
   ],
   descent: { x0: 10, x1: 15, y: 9 },
   placements: [
-    { sprite: 'barbecue', x: 1, y: 3, w: 2, interact: 'barbecue', fixed: true },
-    { sprite: 'dryingRack', x: 4, y: 3, w: 3, interact: 'stendino' },
-    // the oval table with six chairs (the generated garden set will replace these)
-    { sprite: 'chairFront', x: 11, y: 3, w: 2, dx: 8, interact: 'sediaGiardino' },
-    { sprite: 'diningTable', x: 11, y: 4, w: 2, h: 3, interact: 'tavoloOvale' },
-    { sprite: 'chairLeft', x: 10, y: 4, dy: 6, interact: 'sediaGiardino' },
-    { sprite: 'chairLeft', x: 10, y: 6, dy: -2, interact: 'sediaGiardino' },
-    { sprite: 'chairRight', x: 13, y: 4, dy: 6, interact: 'sediaGiardino' },
-    { sprite: 'chairRight', x: 13, y: 6, dy: -2, interact: 'sediaGiardino' },
-    { sprite: 'chairBack', x: 11, y: 7, w: 2, dx: 8, interact: 'sediaGiardino' },
+    { sprite: 'gen:barbecue', x: 1, y: 3, w: 2, interact: 'barbecue', fixed: true },
+    { sprite: 'gen:dryingRack', x: 4, y: 3, w: 3, interact: 'stendino' },
+    // the oval table, long side horizontal, with six chairs: two above, two below, one per end
+    { sprite: 'gen:gardenChairFront', x: 11, y: 3, interact: 'sediaGiardino' },
+    { sprite: 'gen:gardenChairFront', x: 12, y: 3, interact: 'sediaGiardino' },
+    { sprite: 'gen:ovalTable', x: 10, y: 4, w: 4, h: 2, interact: 'tavoloOvale' },
+    { sprite: 'gen:gardenChairRight', x: 9, y: 5, dy: -6, interact: 'sediaGiardino' },
+    { sprite: 'gen:gardenChairLeft', x: 14, y: 5, dy: -6, interact: 'sediaGiardino' },
+    { sprite: 'gen:gardenChairBack', x: 11, y: 6, interact: 'sediaGiardino' },
+    { sprite: 'gen:gardenChairBack', x: 12, y: 6, interact: 'sediaGiardino' },
     // the stairs along the bottom: up to the first floor on the left, the railing over ours on the right
     { sprite: 'stairsUp', x: 1, y: 8, w: 5, h: 2, interact: 'scalaSu', fixed: true, shadow: false },
     { sprite: 'railing', x: 10, y: 8, w: 6, interact: 'ringhiera', fixed: true, shadow: false },

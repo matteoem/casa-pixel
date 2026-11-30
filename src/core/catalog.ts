@@ -1,4 +1,4 @@
-import type { FurnitureKey } from '../art/furniture';
+import type { FurnitureKey, PieceSprite } from '../art/furniture';
 import { TINTABLE, TINTS, type TintId } from '../art/tints';
 import { ROOMS } from '../world/rooms';
 import { addToBackpack, homeOf, registerTemplate, type HomeItem, type Template } from './home';
@@ -11,7 +11,7 @@ import type { GameState } from './state';
  */
 export interface CatalogEntry {
   readonly id: string;
-  readonly sprite: FurnitureKey;
+  readonly sprite: PieceSprite;
   readonly name: string;
   readonly price: number;
   readonly template: Template;
@@ -30,6 +30,33 @@ export const FURNITURE_SHOP: readonly CatalogEntry[] = [
   { id: 'poltrona', sprite: 'armchair', name: 'Poltrona', price: 80, template: { interact: 'poltroncina' } },
   { id: 'tappetino', sprite: 'bedsideRug', name: 'Tappeto piccolo', price: 45, template: { w: 2, h: 2, layer: 'floor' } },
   { id: 'sedia', sprite: 'chairRight', name: 'Sedia', price: 25, template: { interact: 'sedia' } },
+  // indoors
+  { id: 'libreria', sprite: 'gen:bookcase', name: 'Libreria', price: 90, template: { w: 2, interact: 'libreria' } },
+  { id: 'monstera', sprite: 'gen:monstera', name: 'Monstera', price: 45, template: { interact: 'pianta' } },
+  { id: 'cactus', sprite: 'gen:cactus', name: 'Cactus', price: 15, template: { interact: 'pianta' } },
+  { id: 'ficus', sprite: 'gen:fiddleFig', name: 'Ficus lyrata', price: 50, template: { interact: 'pianta' } },
+  { id: 'lampada-carta', sprite: 'gen:paperLamp', name: 'Lampada di carta', price: 45, template: { interact: 'lampada', light: { r: 56, cx: 7, cy: 5 } } },
+  { id: 'tavolino-tondo', sprite: 'gen:sideTable', name: 'Tavolino tondo', price: 30, template: { interact: 'tavolinoTondo' } },
+  { id: 'pouf', sprite: 'gen:beanbag', name: 'Pouf', price: 40, template: { interact: 'pouf' } },
+  { id: 'giradischi', sprite: 'gen:recordPlayer', name: 'Giradischi', price: 70, template: { interact: 'giradischi' } },
+  { id: 'acquario', sprite: 'gen:aquarium', name: 'Acquario', price: 80, template: { interact: 'acquario' } },
+  { id: 'moka', sprite: 'gen:mokaTray', name: 'Moka e tazzine', price: 20, template: { interact: 'moka', solid: false } },
+  { id: 'mensola-libri', sprite: 'gen:bookShelf', name: 'Mensola con libri', price: 35, template: { layer: 'wall', w: 2, dy: 18, interact: 'mensolaLibri' } },
+  { id: 'cornice', sprite: 'gen:pictureFrame', name: 'Cornice', price: 15, template: { layer: 'wall', dy: 14, interact: 'cornice' } },
+  { id: 'tappeto-tondo', sprite: 'gen:roundRug', name: 'Tappeto ovale', price: 60, template: { layer: 'floor', w: 3, h: 2 } },
+  { id: 'poltrona-plaid', sprite: 'gen:cozyArmchair', name: 'Poltrona col plaid', price: 70, template: { interact: 'poltroncina' } },
+  { id: 'cuscinone', sprite: 'gen:floorCushion', name: 'Cuscinone', price: 20, template: { interact: 'cuscino', solid: false } },
+  // outdoors
+  { id: 'geranio', sprite: 'gen:potGeranium', name: 'Vaso di gerani', price: 20, template: { interact: 'pianta' } },
+  { id: 'limone', sprite: 'gen:potLemon', name: 'Limone in vaso', price: 45, template: { interact: 'pianta' } },
+  { id: 'lavanda', sprite: 'gen:potLavender', name: 'Lavanda', price: 25, template: { interact: 'pianta' } },
+  { id: 'fioriera', sprite: 'gen:planterBox', name: 'Fioriera', price: 40, template: { w: 2, interact: 'fioriera' } },
+  { id: 'fontanella', sprite: 'gen:birdBath', name: 'Fontanella', price: 50, template: { interact: 'fontanella' } },
+  { id: 'lucine', sprite: 'gen:fairyLights', name: 'Lucine', price: 40, template: { layer: 'wall', w: 2, dy: 20, interact: 'lucine', light: { r: 30, cx: 16, cy: 8 } } },
+  { id: 'sdraio', sprite: 'gen:deckChair', name: 'Sdraio', price: 35, template: { interact: 'sdraio' } },
+  { id: 'annaffiatoio', sprite: 'gen:wateringCan', name: 'Annaffiatoio', price: 10, template: { interact: 'annaffiatoio', solid: false } },
+  { id: 'panchina', sprite: 'gen:gardenBench', name: 'Panchina', price: 55, template: { w: 2, interact: 'panchina' } },
+  { id: 'lanterna', sprite: 'gen:gardenLantern', name: 'Lanterna da giardino', price: 40, template: { interact: 'lanterna', light: { r: 40, cx: 8, cy: 8 } } },
 ];
 
 for (const e of FURNITURE_SHOP) registerTemplate(e.sprite, e.template);
@@ -37,20 +64,20 @@ for (const e of FURNITURE_SHOP) registerTemplate(e.sprite, e.template);
 export const TINT_PRICE = 30;
 
 /** Default names for the pieces of the house (what the backpack shows). */
-const HOUSE_NAMES: Partial<Record<FurnitureKey, string>> = {
+const HOUSE_NAMES: Partial<Record<PieceSprite, string>> = {
   sofa: 'Divano', armchair: 'Poltrona', diningTable: 'Tavolo', kitchenTable: 'Tavolino', bed: 'Letto', fridge: 'Frigo',
   rug: 'Tappeto', bedsideRug: 'Tappeto piccolo', bathMat: 'Tappetino del bagno', coffeeCabinet: 'Mobile del caffè',
   painting: 'Quadro', wallPlates: 'Piatti decorativi', kitchenShelf: 'Mensola', coatHook: 'Appendiabiti', bathCabinet: 'Mobiletto',
   chairLeft: 'Sedia', chairRight: 'Sedia', chairFront: 'Sedia', chairBack: 'Sedia', credenzaTowels: 'Credenza', credenzaPot: 'Credenza',
 };
 
-export function itemName(sprite: FurnitureKey): string {
+export function itemName(sprite: PieceSprite): string {
   return FURNITURE_SHOP.find((e) => e.sprite === sprite)?.name ?? HOUSE_NAMES[sprite] ?? 'Mobile';
 }
 
 export type BuyResult = { ok: true; state: GameState } | { ok: false; reason: 'monetine' | 'già tuo' | 'non si colora' | 'non esiste' };
 
-function nextUid(state: GameState, sprite: FurnitureKey): string {
+function nextUid(state: GameState, sprite: PieceSprite): string {
   const home = homeOf(state.home, ROOMS);
   const all = [...home.placed, ...home.backpack, ...state.parcels].map((i) => i.uid);
   let n = 1;
@@ -74,21 +101,21 @@ export function openParcel(state: GameState): { state: GameState; item: HomeItem
 }
 
 /** Pieces that share their colours (one colour bought for a chair works for all chairs). */
-export function tintGroup(sprite: FurnitureKey): string {
+export function tintGroup(sprite: PieceSprite): string {
   return sprite.startsWith('chair') ? 'sedia' : sprite;
 }
 
 /** The colours she can give this kind of piece: its own, plus the ones she bought. */
-export function ownedTints(state: GameState, sprite: FurnitureKey): TintId[] {
-  const base = TINTABLE[sprite];
+export function ownedTints(state: GameState, sprite: PieceSprite): TintId[] {
+  const base = TINTABLE[sprite as FurnitureKey];
   if (!base) return [];
   const g = tintGroup(sprite);
   const bought = state.tints.filter((t) => t.startsWith(`${g}:`)).map((t) => t.slice(g.length + 1) as TintId);
   return [base, ...(Object.keys(TINTS) as TintId[]).filter((t) => t !== base && bought.includes(t))];
 }
 
-export function buyTint(state: GameState, sprite: FurnitureKey, tint: TintId): BuyResult {
-  if (!TINTABLE[sprite]) return { ok: false, reason: 'non si colora' };
+export function buyTint(state: GameState, sprite: PieceSprite, tint: TintId): BuyResult {
+  if (!TINTABLE[sprite as FurnitureKey]) return { ok: false, reason: 'non si colora' };
   if (ownedTints(state, sprite).includes(tint)) return { ok: false, reason: 'già tuo' };
   if (state.coins < TINT_PRICE) return { ok: false, reason: 'monetine' };
   return { ok: true, state: { ...state, coins: state.coins - TINT_PRICE, tints: [...state.tints, `${tintGroup(sprite)}:${tint}`] } };

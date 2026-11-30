@@ -16,7 +16,7 @@ for (const [path, url] of Object.entries(files)) {
   if (m && !m[2]?.startsWith('_')) URLS[`${m[1]}/${m[2]}`] = url;
 }
 
-export type SpriteGroup = 'ingredients' | 'dishes' | 'ui' | 'emotes' | 'stages' | 'pieces';
+export type SpriteGroup = 'ingredients' | 'dishes' | 'ui' | 'emotes' | 'stages' | 'pieces' | 'furniture';
 
 export function spriteUrl(group: SpriteGroup, name: string): string {
   return URLS[`${group}/${name}`] ?? '';

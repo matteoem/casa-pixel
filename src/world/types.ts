@@ -1,4 +1,4 @@
-import type { FurnitureKey } from '../art/furniture';
+import type { PieceSprite } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Dir } from '../input/input';
 
@@ -42,7 +42,7 @@ export interface Door {
 }
 
 export interface Placement {
-  readonly sprite: FurnitureKey;
+  readonly sprite: PieceSprite;
   /** Footprint top-left, in tiles. */
   readonly x: number;
   readonly y: number;

@@ -18,3 +18,9 @@ export const FURNITURE = {
 } satisfies Record<string, Grid>;
 
 export type FurnitureKey = keyof typeof FURNITURE;
+
+/**
+ * Any piece of furniture: drawn in code (a FurnitureKey) or generated and cut from a sheet
+ * ('gen:<name>', the PNG in src/assets/sprites/furniture/).
+ */
+export type PieceSprite = FurnitureKey | `gen:${string}`;

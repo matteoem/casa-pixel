@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { furnitureTexture } from '../art/textures';
-import { TINTABLE, TINTS, type TintId } from '../art/tints';
+import { tintOf, TINTS, type TintId } from '../art/tints';
 import { sfx } from '../audio/sfx';
 import { WALL_ROWS } from '../config';
 import { composeRoom, homeOf, placeItem, placementProblem, templateOf, toBackpack, type HomeItem, type PlacedItem, type PlacementProblem } from '../core/home';
@@ -169,7 +169,7 @@ export class ArrangeMode {
   /** Next fabric colour she owns for this piece (its own colour is always there). */
   private nextTint(): void {
     if (!this.held) return;
-    const base = TINTABLE[this.held.sprite];
+    const base = tintOf(this.held.sprite);
     if (!base) return;
     const options = [base, ...ownedTints(store.state, this.held.sprite).filter((t) => t !== base)];
     if (options.length < 2) {
@@ -299,7 +299,7 @@ export class ArrangeMode {
     this.bar.classList.toggle('top', this.cursor.y >= this.host.room().def.height / 2);
     this.buttons.take.textContent = this.held ? 'Posa' : 'Prendi';
     this.buttons.bag.hidden = !this.held;
-    this.buttons.tint.hidden = !this.held || !TINTABLE[this.held.sprite];
+    this.buttons.tint.hidden = !this.held || !tintOf(this.held.sprite);
     this.buttons.done.textContent = this.held ? 'Annulla' : 'Fine';
     if (!this.held) this.tip.textContent = 'Scegli un mobile e premi A (o toccalo due volte)';
     else if (!this.problem) this.tip.textContent = 'A per posarlo qui · B annulla';

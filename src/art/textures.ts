@@ -5,7 +5,8 @@ import { FURNITURE } from './furniture';
 import { gridSize, paint, type Grid } from './grid';
 import { TILES } from './tiles';
 import { isTint, TINTABLE, tintGrid } from './tints';
-import type { FurnitureKey } from './furniture';
+import type { FurnitureKey, PieceSprite } from './furniture';
+import { spriteKey, spriteUrl } from './sprites';
 
 /**
  * The player sprite sheet comes from the chosen reference (tools/extract_sheet.py):
@@ -35,15 +36,18 @@ function registerPlayerFrames(scene: Phaser.Scene): void {
 }
 
 /** Texture of a piece of furniture, in its fabric colour (made the first time it is needed). */
-export function furnitureTexture(scene: Phaser.Scene, sprite: FurnitureKey, tint?: string): string {
-  if (!tint || !isTint(tint) || !TINTABLE[sprite]) return `furn:${sprite}`;
+export function furnitureTexture(scene: Phaser.Scene, sprite: PieceSprite, tint?: string): string {
+  if (sprite.startsWith('gen:')) return spriteKey('furniture', sprite.slice(4));
+  if (!tint || !isTint(tint) || !TINTABLE[sprite as FurnitureKey]) return `furn:${sprite}`;
   const key = `furn:${sprite}@${tint}`;
-  if (!scene.textures.exists(key)) addGrid(scene, key, tintGrid(sprite, FURNITURE[sprite], tint));
+  if (!scene.textures.exists(key)) addGrid(scene, key, tintGrid(sprite as FurnitureKey, FURNITURE[sprite as FurnitureKey], tint));
   return key;
 }
 
 /** A piece of furniture as an image URL, for the DOM (unboxing, backpack, shop). */
-export function furnitureDataUrl(sprite: FurnitureKey, tint?: string): string {
+export function furnitureDataUrl(piece: PieceSprite, tint?: string): string {
+  if (piece.startsWith('gen:')) return spriteUrl('furniture', piece.slice(4));
+  const sprite = piece as FurnitureKey;
   const grid = tint && isTint(tint) ? tintGrid(sprite, FURNITURE[sprite], tint) : FURNITURE[sprite];
   const { width, height } = gridSize(grid);
   const canvas = document.createElement('canvas');

@@ -31,7 +31,7 @@ import { homeOf } from '../core/home';
 import { ROOMS } from '../world/rooms';
 import { furnitureDataUrl } from '../art/textures';
 import { TINTABLE, TINTS, type TintId } from '../art/tints';
-import type { FurnitureKey } from '../art/furniture';
+import type { FurnitureKey, PieceSprite } from '../art/furniture';
 import { arrange } from '../game/arrange';
 import { askPassphrase, choose, think, viewImage } from './overlays';
 
@@ -588,7 +588,7 @@ export class Phone implements Modal {
     }
   }
 
-  private async buyColour(sprite: FurnitureKey, tint: TintId, title: string): Promise<void> {
+  private async buyColour(sprite: PieceSprite, tint: TintId, title: string): Promise<void> {
     const pick = await choose(this.hud, this.modals, title, [`Compra per ● ${TINT_PRICE}`, 'Lascia stare']);
     if (pick !== 0) return;
     const r = buyTint(store.state, sprite, tint);

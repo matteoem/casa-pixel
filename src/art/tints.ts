@@ -31,6 +31,11 @@ export const TINTABLE: Partial<Record<FurnitureKey, TintId>> = {
   // the bed's quilt uses the 2-tone cream ramp: not tintable until it gets a 5-tone fabric
 };
 
+/** The fabric colour a piece is drawn in, if it can change colour. */
+export function tintOf(sprite: string): TintId | undefined {
+  return (TINTABLE as Record<string, TintId | undefined>)[sprite];
+}
+
 export function isTint(id: string): id is TintId {
   return id in TINTS;
 }

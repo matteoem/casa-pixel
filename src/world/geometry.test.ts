@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hasSprite } from '../art/sprites';
 import { FURNITURE } from '../art/furniture';
 import { TILES } from '../art/tiles';
 import { SCREEN_TILES_H, SCREEN_TILES_W } from '../config';
@@ -85,7 +86,8 @@ describe('house data is consistent', () => {
     for (const r of rooms) {
       for (const f of r.floor) expect(TILES[f], f).toBeDefined();
       for (const p of r.placements) {
-        expect(FURNITURE[p.sprite], p.sprite).toBeDefined();
+        if (p.sprite.startsWith('gen:')) expect(hasSprite('furniture', p.sprite.slice(4)), p.sprite).toBe(true);
+        else expect(FURNITURE[p.sprite as keyof typeof FURNITURE], p.sprite).toBeDefined();
         if (p.interact) expect(FLAVOR[p.interact], p.interact).toBeDefined();
       }
     }

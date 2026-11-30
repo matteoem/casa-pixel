@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FURNITURE } from '../art/furniture';
+import { hasSprite } from '../art/sprites';
 import { TINTABLE } from '../art/tints';
 import { ROOMS } from '../world/rooms';
 import { buyFurniture, buyTint, FURNITURE_SHOP, openParcel, ownedTints, TINT_PRICE } from './catalog';
@@ -12,7 +13,7 @@ describe('furniture shop', () => {
   it('every piece for sale exists, has a price and a name', () => {
     expect(FURNITURE_SHOP.length).toBeGreaterThan(5);
     for (const e of FURNITURE_SHOP) {
-      expect(e.sprite in FURNITURE, e.id).toBe(true);
+      expect(e.sprite.startsWith('gen:') ? hasSprite('furniture', e.sprite.slice(4)) : e.sprite in FURNITURE, e.id).toBe(true);
       expect(e.price).toBeGreaterThan(0);
       expect(e.name.length).toBeGreaterThan(2);
     }
