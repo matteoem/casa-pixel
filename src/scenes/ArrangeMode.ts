@@ -295,6 +295,8 @@ export class ArrangeMode {
     this.frame.clear().lineStyle(1, color, 1).strokeRect(ox + fx * T + 0.5, oy + fy * T + 0.5, w * T - 1, hgt * T - 1);
     this.frame.fillStyle(color, 0.12).fillRect(ox + fx * T, oy + fy * T, w * T, hgt * T);
     // what the buttons can do right now
+    // the bar moves out of the way: at the top when she works on the lower half of the room
+    this.bar.classList.toggle('top', this.cursor.y >= this.host.room().def.height / 2);
     this.buttons.take.textContent = this.held ? 'Posa' : 'Prendi';
     this.buttons.bag.hidden = !this.held;
     this.buttons.tint.hidden = !this.held || !TINTABLE[this.held.sprite];

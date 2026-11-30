@@ -2631,6 +2631,12 @@ body.arranging .tutorial-goal {
   z-index: 4;
 }
 
+.arrange-bar.top {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top) + var(--px) * 3);
+  flex-direction: column-reverse;
+}
+
 .arrange-tip {
   padding: calc(var(--px) * 1.5) calc(var(--px) * 4);
   border-radius: calc(var(--px) * 3);
