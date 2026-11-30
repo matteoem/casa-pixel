@@ -23,6 +23,8 @@ export interface RoomDef {
   readonly placements: readonly Placement[];
   /** outdoor rooms: a wall with a climbing hedge instead of plaster and baseboard */
   readonly wall?: 'plaster' | 'hedge';
+  /** a flight of stairs going down, walked along row y from x0 (top) to x1 (bottom): she sinks and darkens */
+  readonly descent?: { readonly x0: number; readonly x1: number; readonly y: number };
   /** what she examines when facing the walls (default: 'muro') */
   readonly wallInteract?: InteractionId;
 }

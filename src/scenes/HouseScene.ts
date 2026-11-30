@@ -403,6 +403,7 @@ export class HouseScene extends Phaser.Scene {
     sfx.step();
     this.player.setFrame(`${dir}-${this.steps % 2 ? 1 : 2}`);
     const to = this.worldOf(nx, ny);
+    this.shadeFor(nx, ny);
     this.player.setDepth(Math.max(this.player.y, to.y) + 0.1);
     this.time.delayedCall(STEP_MS / 2, () => this.player.setFrame(`${this.facing}-0`));
     this.tweens.add({
@@ -478,13 +479,33 @@ export class HouseScene extends Phaser.Scene {
     this.ty = y;
     const w = this.worldOf(x, y);
     this.player.setPosition(w.x, w.y).setDepth(w.y + 0.1);
+    this.shadeFor(x, y);
     this.facing = facing;
     this.player.setFrame(`${facing}-0`);
   }
 
   /** World position of the feet of a character standing on tile (x, y) of the current room. */
   private worldOf(x: number, y: number): { x: number; y: number } {
-    return { x: this.room.ox + x * T + T / 2, y: this.room.oy + (y + 1) * T };
+    // on a flight of stairs going down she sinks a little with every step
+    const sink = Math.round(this.descentAt(x, y) * 4);
+    return { x: this.room.ox + x * T + T / 2, y: this.room.oy + (y + 1) * T + sink };
+  }
+
+  /** 0 at the top of a flight going down, 1 at the bottom; 0 anywhere else. */
+  private descentAt(x: number, y: number): number {
+    const d = this.room.def.descent;
+    if (!d || y !== d.y || x < d.x0 || x > d.x1) return 0;
+    return (x - d.x0) / Math.max(1, d.x1 - d.x0);
+  }
+
+  /** Going down the stairs she walks into the shade. */
+  private shadeFor(x: number, y: number): void {
+    const k = this.descentAt(x, y);
+    if (k <= 0) this.player.clearTint();
+    else {
+      const c = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(0xffffff), Phaser.Display.Color.ValueToColor(0x8f8aa6), 100, Math.round(k * 100));
+      this.player.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
+    }
   }
 
   /**

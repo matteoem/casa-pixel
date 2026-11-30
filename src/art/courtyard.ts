@@ -22,18 +22,26 @@ const stairsUp = sketch(80, 32, R, (p) => {
   p.rect(1, 1, 78, 2, 'x').rect(1, 29, 78, 2, 'x').rect(1, 0, 78, 1, '#').rect(1, 31, 78, 1, '#');
 });
 
-/** The railing over the flight down to the flat, and the first steps going down. 6x2 tiles. */
-const stairsDown = sketch(96, 32, R, (p) => {
-  p.rect(0, 0, 96, 32, '#');
-  for (let x = 1; x < 95; x++) {
-    const step = Math.floor(x / 8);
-    const tone = ['c', 'x', 'x', 'z', 'z', 'Z', 'Z', 'Z', 'Z', 'Z', 'Z', 'Z'][step] ?? 'Z';
-    for (let y = 10; y < 31; y++) p.px(x, y, x % 8 === 0 ? 'Z' : x % 8 === 1 ? 'c' : tone);
+/** The railing between the courtyard and the flight down to the flat. 6x1 tiles. */
+const railing = sketch(96, 16, R, (p) => {
+  p.rect(0, 9, 96, 2, '7').rect(0, 8, 96, 1, '#').rect(0, 11, 96, 1, '6');
+  for (let x = 2; x < 96; x += 12) p.rect(x, 11, 2, 5, '7').px(x, 11, '8').px(x + 2, 12, '6');
+  p.rect(0, 15, 96, 1, '#');
+});
+
+/**
+ * The flight down to the flat, walked left to right: each step darker than the one before
+ * (it goes below the courtyard), then the little landing in front of the front door. 6x1 tiles.
+ */
+const stairsDown = sketch(96, 16, R, (p) => {
+  const tones = ['c', 'x', 'z', 'C', 'X', 'Z'];
+  for (let x = 0; x < 80; x++) {
+    const tone = tones[Math.min(tones.length - 1, Math.floor(x / 14))] ?? 'Z';
+    for (let y = 0; y < 16; y++) p.px(x, y, x % 14 === 13 ? '#' : x % 14 === 0 ? 'b' : tone);
   }
-  // the railing: posts and a handrail, painted dark red like the drawing
-  p.rect(0, 2, 96, 2, '7').rect(0, 1, 96, 1, '#').rect(0, 4, 96, 1, '6');
-  for (let x = 2; x < 96; x += 12) p.rect(x, 4, 2, 7, '7').px(x, 4, '8');
-  p.rect(0, 11, 96, 1, '6');
+  // the landing at the bottom, in the shade
+  p.rect(80, 0, 16, 16, 'Z').rect(80, 0, 1, 16, '#');
+  for (let x = 82; x < 95; x += 4) p.px(x, 6, 'X').px(x + 2, 11, 'X');
 });
 
 /** Built-in brick barbecue with a chimney and a black grill. 2x1 tiles, tall. */
@@ -64,4 +72,4 @@ const dryingRack = sketch(48, 30, R, (p) => {
   p.rect(34, 9, 8, 1, 'b').rect(34, 15, 8, 1, 'b');
 });
 
-export const COURTYARD = { stairsUp, stairsDown, barbecue, dryingRack } satisfies Record<string, Grid>;
+export const COURTYARD = { stairsUp, stairsDown, railing, barbecue, dryingRack } satisfies Record<string, Grid>;

@@ -61,7 +61,7 @@ const cucina: RoomDef = {
   doors: [
     { x: 8, y: 9, to: 'salone', arrive: { x: 13, y: 3, facing: 'down' } },
     // the front door: up the stairs to the shared courtyard
-    { x: 7, y: 2, to: 'cortile', arrive: { x: 8, y: 9, facing: 'up' } },
+    { x: 7, y: 2, to: 'cortile', arrive: { x: 15, y: 9, facing: 'left' } },
   ],
   placements: [
     // back wall: shelf over the counter, front door, coat hook
@@ -161,9 +161,11 @@ const cortile: RoomDef = {
   wall: 'hedge',
   wallInteract: 'aiuola',
   doors: [
-    { x: 8, y: 10, to: 'cucina', arrive: { x: 7, y: 3, facing: 'down' } },
+    // home is down the stairs on the right: the front door is at the bottom of the flight
+    { x: 15, y: 10, to: 'cucina', arrive: { x: 7, y: 3, facing: 'down' } },
     { x: 0, y: 6, to: 'esterno', arrive: { x: 1, y: 6, facing: 'right' } },
   ],
+  descent: { x0: 10, x1: 15, y: 9 },
   placements: [
     { sprite: 'barbecue', x: 1, y: 3, w: 2, interact: 'barbecue', fixed: true },
     { sprite: 'dryingRack', x: 4, y: 3, w: 3, interact: 'stendino' },
@@ -177,7 +179,8 @@ const cortile: RoomDef = {
     { sprite: 'chairBack', x: 11, y: 7, w: 2, dx: 8, interact: 'sediaGiardino' },
     // the stairs along the bottom: up to the first floor on the left, the railing over ours on the right
     { sprite: 'stairsUp', x: 1, y: 8, w: 5, h: 2, interact: 'scalaSu', fixed: true, shadow: false },
-    { sprite: 'stairsDown', x: 10, y: 8, w: 6, h: 2, interact: 'ringhiera', fixed: true, shadow: false },
+    { sprite: 'railing', x: 10, y: 8, w: 6, interact: 'ringhiera', fixed: true, shadow: false },
+    { sprite: 'stairsDown', x: 10, y: 9, w: 6, layer: 'floor', fixed: true },
   ],
 };
 
