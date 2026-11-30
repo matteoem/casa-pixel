@@ -20,6 +20,9 @@ import { DialogBox } from './ui/dialog';
 import { trackCanvas } from './ui/layout';
 import { ModalStack } from './ui/modal';
 import { askPassphrase } from './ui/overlays';
+import { captureInstallPrompt, installGuideIfNeeded } from './ui/install';
+
+captureInstallPrompt();
 import { Phone } from './ui/phone';
 
 const app = document.getElementById('app') as HTMLElement;
@@ -34,6 +37,8 @@ let toastTimer = 0;
 
 /** Personal content: try the remembered passphrase, otherwise ask once (or let her skip). */
 async function initContent(): Promise<void> {
+  // opened in a phone's browser instead of the installed app: explain how to install first
+  await installGuideIfNeeded(app);
   if (!(await fetchSealed())) return;
   const saved = savedPassphrase();
   if (saved && (await unlock(saved))) return;

@@ -24,6 +24,11 @@ for (const c of cases) {
   const page = await ctx.newPage();
   await page.goto(url);
   await page.waitForTimeout(800);
+  // phones opened in the browser first see the install guide: play here anyway
+  if (await page.locator('.panel.install').count()) {
+    await page.getByText('Gioca qui lo stesso').click();
+    await page.waitForTimeout(400);
+  }
   if (c.skip) {
     await page.locator('.pass-skip').click();
     await page.waitForTimeout(400);

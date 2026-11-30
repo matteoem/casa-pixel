@@ -155,12 +155,14 @@ export function askPassphrase(root: HTMLElement, tryIt: (p: string) => Promise<b
     input.setAttribute('autocapitalize', 'none');
     const msg = h('div', 'pass-msg', '');
     const go = h('button', 'picker-ok', 'Entra');
-    const skip = h('button', 'pass-skip', 'Entra senza');
+    const skip = h('button', 'pass-skip', 'Gioca senza foto e messaggi');
     const box = h('div', 'panel pass', undefined, [
-      h('div', 'panel-title', 'Ciao! Qual è la frase segreta?'),
+      h('div', 'panel-title', 'Ciao! Scrivi la frase segreta'),
+      h('div', 'pass-why', 'La trovi nel messaggio con il link del gioco. Maiuscole, virgole e spazi non contano.'),
       input,
       msg,
       h('div', 'panel-buttons', undefined, [skip, go]),
+      h('div', 'pass-safe', 'I tuoi progressi sono al sicuro anche se salti: senza la frase mancano solo foto, messaggi e musica. Puoi inserirla quando vuoi da Impostazioni.'),
     ]);
     const veil = h('div', 'veil veil-solid', undefined, [box]);
     root.append(veil);

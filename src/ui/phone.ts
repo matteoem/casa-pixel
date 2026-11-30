@@ -1,4 +1,4 @@
-import { content, line } from '../content/bundle';
+import { content, line, unlock } from '../content/bundle';
 import { PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
 import { messagesForDay, type ChatMessage } from '../core/messages';
 import { questStatus, schedeToday, type GameState } from '../core/state';
@@ -26,7 +26,7 @@ import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { runPracticeFlow } from '../game/quizFlows';
 import { loadBank } from '../quiz/bank';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
-import { choose, think, viewImage } from './overlays';
+import { askPassphrase, choose, think, viewImage } from './overlays';
 
 /**
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
@@ -241,7 +241,17 @@ export class Phone implements Modal {
       store.set({ ...store.state, tutorialDone: false, tipsSeen: [] });
       window.location.reload();
     };
+    // she skipped the secret phrase: she can enter it here, without restarting
+    const locked = !content().portraits && !content().messages;
+    const enterPhrase = h('button', 'picker-ok', 'Inserisci la frase segreta');
+    enterPhrase.onclick = () => {
+      this.close();
+      void askPassphrase(document.getElementById('app') as HTMLElement, unlock).then(() => {
+        if (content().portraits || content().messages) window.location.reload();
+      });
+    };
     const body = h('div', 'app-body settings', undefined, [
+      ...(locked ? [h('div', 'quest-title', 'Foto, messaggi e musica'), h('div', 'app-sub', 'Non hai ancora inserito la frase segreta.'), enterPhrase] : []),
       ...audioBlock,
       h('div', 'quest-title', 'Guida'),
       h('div', 'panel-buttons settings-buttons', undefined, [replayIntro, replayTutorial]),

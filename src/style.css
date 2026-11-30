@@ -2368,3 +2368,66 @@ canvas {
   color: var(--paper);
   font-size: calc(var(--px) * 5.5);
 }
+
+/* ---- install guide and secret phrase ----------------------------------------------------- */
+.panel.install {
+  max-width: 92%;
+  gap: 12px;
+}
+
+.install-why,
+.pass-why,
+.pass-safe {
+  font-size: 15px;
+  color: var(--wood-dark);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.pass-safe {
+  font-size: 13px;
+  color: var(--wood);
+}
+
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.install-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.install-num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--wood);
+  color: var(--paper-light);
+  font-size: 18px;
+}
+
+.install-step-title {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.install-step-sub {
+  font-size: 13px;
+  color: var(--wood);
+}
+
+.install-warn {
+  padding: 8px 10px;
+  background: #fde9b8;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--wood-dark);
+  text-align: center;
+}
