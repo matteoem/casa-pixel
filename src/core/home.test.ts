@@ -193,3 +193,14 @@ describe('the arrangement remembers its rooms', () => {
     expect(toBackpack(home, stand.uid).known).toEqual(['camera']);
   });
 });
+
+describe('pieces redrawn in a later version', () => {
+  it('a saved house picks up the new drawing of a default piece, keeping where it is and its colour', () => {
+    const old = defaultHome(rooms);
+    const stand = old.placed.find((p) => p.sprite === 'nightstand') as HomeState['placed'][number];
+    const saved = { ...old, placed: old.placed.map((p) => (p.uid === stand.uid ? { ...p, x: 4, y: 6, tint: 'blu' } : p)) };
+    const redrawn: RoomDef = { ...room, placements: room.placements.map((p) => (p.sprite === 'nightstand' ? { ...p, sprite: 'gen:sideTable' as const, turn: 1 } : p)) };
+    const now = homeOf(saved, { camera: redrawn }).placed.find((p) => p.uid === stand.uid);
+    expect(now).toMatchObject({ sprite: 'gen:sideTable', x: 4, y: 6, tint: 'blu' });
+  });
+});

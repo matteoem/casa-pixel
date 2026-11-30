@@ -86,8 +86,18 @@ export function appearance(item: HomeItem): { sprite: PieceSprite; flip: boolean
 }
 
 /** Her arrangement, or the default house if she never changed anything. */
-export function homeOf(saved: HomeState | null | undefined, rooms: Rooms): HomeState {
-  if (!saved) return defaultHome(rooms);
+/** A default piece whose drawing changed in a later version takes the new one (same spot and colour). */
+function redrawn<T extends HomeItem>(item: T, rooms: Rooms): T {
+  const m = /^(\w+)#(\d+)$/.exec(item.uid);
+  const now = m ? rooms[m[1] as RoomId]?.placements[Number(m[2])] : undefined;
+  if (!now || now.fixed || now.sprite === item.sprite) return item;
+  const { turn: _t, ...rest } = item;
+  return { ...rest, sprite: now.sprite, ...(now.turn ? { turn: now.turn } : {}) } as T;
+}
+
+export function homeOf(saved0: HomeState | null | undefined, rooms: Rooms): HomeState {
+  if (!saved0) return defaultHome(rooms);
+  const saved = { ...saved0, placed: saved0.placed.map((p) => redrawn(p, rooms)), backpack: saved0.backpack.map((b) => redrawn(b, rooms)) };
   const known = saved.known ?? [...new Set(saved.placed.map((p) => p.room))];
   const fresh = (Object.keys(rooms) as RoomId[]).filter((id) => !known.includes(id));
   if (!fresh.length && saved.known) return saved;
