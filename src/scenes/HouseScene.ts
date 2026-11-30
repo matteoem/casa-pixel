@@ -21,8 +21,10 @@ import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } fro
 import { composeRoom, homeOf } from '../core/home';
 import { setArrangeLauncher, setRoomGetter } from '../game/arrange';
 import { ArrangeMode } from './ArrangeMode';
-import { ROOMS, startPosition } from '../world/rooms';
-import type { Door, Placement, RoomDef } from '../world/types';
+import { HALL_ARRIVE, HALL_PEDESTALS, ROOMS, startPosition } from '../world/rooms';
+import { PORTAL, TROPHIES } from '../core/trophies';
+import type { PieceSprite } from '../art/furniture';
+import type { Door, Placement, RoomDef, RoomId } from '../world/types';
 
 const STEP_MS = 170;
 
@@ -316,6 +318,13 @@ export class HouseScene extends Phaser.Scene {
     for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS).filter((x) => x.room === def.id && isWalkable(def, x.x, x.y))) {
       extra.push({ sprite: d.kind === 'bag' ? 'gen:trashBag' : 'gen:dirtStain', x: d.x, y: d.y, solid: d.kind === 'bag', shadow: d.kind === 'bag', interact: `dirt:${d.id}` });
     }
+    // the Hall of Fame: each trophy she won stands on its pedestal
+    if (def.id === 'grotta') {
+      TROPHIES.forEach((t, i) => {
+        const spot = HALL_PEDESTALS[i];
+        if (spot && store.state.trophies.includes(t.id)) extra.push({ sprite: t.sprite, x: spot.x, y: spot.y, layer: 'surface', dy: -16, depthRow: spot.y + 1, shadow: false });
+      });
+    }
     if (def.id === PARCEL_ROOM && store.state.parcels.length) {
       const spot = parcelSpot(def);
       if (spot) extra.push({ sprite: 'gen:parcelClosed', x: spot.x, y: spot.y, interact: 'pacco' });
@@ -432,6 +441,15 @@ export class HouseScene extends Phaser.Scene {
     const { dx, dy } = DELTA[this.facing];
     const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
     if (!id) return;
+    if (id === 'portale') return this.teleport('grotta', HALL_ARRIVE.x, HALL_ARRIVE.y, 'down');
+    if (id === 'portaleRitorno') {
+      // back to the bedroom, in front of the portal (wherever she moved it)
+      const portal = homeOf(store.state.home, ROOMS).placed.find((p) => p.sprite === PORTAL && p.room === 'camera');
+      const camera = composeRoom(ROOMS.camera as RoomDef, homeOf(store.state.home, ROOMS), ROOMS);
+      const near = portal ? [[portal.x, portal.y + 1], [portal.x + 1, portal.y + 1], [portal.x - 1, portal.y], [portal.x + 2, portal.y]].find(([x, y]) => isWalkable(camera, x!, y!)) : undefined;
+      const at = near ?? [ROOMS.camera!.doors[0]!.x, ROOMS.camera!.doors[0]!.y - 1];
+      return this.teleport('camera', at[0]!, at[1]!, 'down');
+    }
     this.busy = true;
     void interact(id)
       .then(() => emit('interacted'))
@@ -472,6 +490,26 @@ export class HouseScene extends Phaser.Scene {
         this.sliding = false;
         services().toast(target.name);
       },
+    });
+  }
+
+  /** Through the magic portal: a flash, and she is in the other room. */
+  private teleport(to: RoomId, x: number, y: number, facing: Dir): void {
+    const target = ROOMS[to];
+    if (!target || this.sliding) return;
+    this.sliding = true;
+    sfx.sparkle();
+    const cam = this.cameras.main;
+    cam.fadeOut(350, 200, 170, 255);
+    cam.once('camerafadeoutcomplete', () => {
+      const old = this.room;
+      this.lighting = lightingAt(gameNow());
+      this.room = this.buildRoom(target, old.regionX, old.regionY);
+      for (const o of old.objects) o.destroy();
+      this.placePlayer(x, y, facing);
+      cam.fadeIn(350, 200, 170, 255);
+      this.sliding = false;
+      services().toast(target.name);
     });
   }
 
@@ -578,6 +616,12 @@ export class HouseScene extends Phaser.Scene {
       const dx = p.dx ?? 0;
       const dy = p.dy ?? 0;
       if (p.flip) img.setFlipX(true);
+      if (p.sprite === PORTAL) {
+        // the portal swirls: four frames
+        let f = 0;
+        const ev = this.time.addEvent({ delay: 160, loop: true, callback: () => img.setTexture(furnitureTexture(this, `gen:portal${(f = (f + 1) % 4)}` as PieceSprite)) });
+        img.once('destroy', () => ev.remove());
+      }
       if (layer === 'surface') {
         // on the top of a table / nightstand: in front of it in the draw order
         const bottom = oy + (p.y + 1) * T;
@@ -699,6 +743,7 @@ export class HouseScene extends Phaser.Scene {
         return night ? 'windowBottomNight' : 'windowBottomDay';
       }
       if (def.wall === 'hedge') return (['hedgeTop', 'hedgeMid', 'hedgeBottom'] as const)[y] ?? 'hedgeBottom';
+      if (def.wall === 'cave') return (['caveTop', 'caveMid', 'caveBottom'] as const)[y] ?? 'caveBottom';
       return (['wallTop', 'wallMid', 'wallBottom'] as const)[y] ?? 'wallBottom';
     }
     return this.floorFor(def, x, y);

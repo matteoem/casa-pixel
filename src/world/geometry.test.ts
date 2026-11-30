@@ -88,7 +88,8 @@ describe('house data is consistent', () => {
       for (const p of r.placements) {
         if (p.sprite.startsWith('gen:')) expect(hasSprite('furniture', p.sprite.slice(4)), p.sprite).toBe(true);
         else expect(FURNITURE[p.sprite as keyof typeof FURNITURE], p.sprite).toBeDefined();
-        if (p.interact) expect(FLAVOR[p.interact], p.interact).toBeDefined();
+        // 'kind:detail' ids (trophies, pedestals) are answered by the game itself
+        if (p.interact && !p.interact.includes(':')) expect(FLAVOR[p.interact], p.interact).toBeDefined();
       }
     }
   });

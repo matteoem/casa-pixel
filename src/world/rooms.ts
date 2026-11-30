@@ -196,13 +196,43 @@ const cortile: RoomDef = {
 };
 
 /** Rooms built so far. Doors to missing rooms show a "coming soon" line instead. */
-export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile };
+/** The crystal cave (Hall of Fame): reached only through the magic portal in the bedroom. Ten
+ *  pedestals, one per trophy (the trophies are drawn by the scene, from what she won). */
+export const HALL_PEDESTALS: readonly { x: number; y: number }[] = [
+  { x: 2, y: 5 }, { x: 4, y: 5 }, { x: 10, y: 5 }, { x: 12, y: 5 },
+  { x: 2, y: 7 }, { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 8, y: 7 }, { x: 10, y: 7 }, { x: 12, y: 7 },
+];
+export const HALL_ARRIVE = { x: 7, y: 4 } as const;
+const grotta: RoomDef = {
+  id: 'grotta',
+  name: 'Hall of Fame',
+  width: 15,
+  height: 9,
+  floor: ['floorCave0', 'floorCave1', 'floorCave2'],
+  wall: 'cave',
+  wallInteract: 'grotta',
+  doors: [],
+  placements: [
+    { sprite: 'gen:portal0', x: 7, y: 3, w: 2, interact: 'portaleRitorno', fixed: true, light: { r: 34, cx: 16, cy: 20 } },
+    { sprite: 'gen:banner', x: 3, y: 0, dy: 4, layer: 'wall', interact: 'stendardo', fixed: true },
+    { sprite: 'gen:banner', x: 11, y: 0, dy: 4, layer: 'wall', interact: 'stendardo', fixed: true },
+    { sprite: 'gen:crystalBig', x: 1, y: 3, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
+    { sprite: 'gen:crystalBig', x: 13, y: 3, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
+    { sprite: 'gen:brazier', x: 5, y: 3, interact: 'braciere', fixed: true, light: { r: 40, cx: 8, cy: 8 } },
+    { sprite: 'gen:brazier', x: 10, y: 3, interact: 'braciere', fixed: true, light: { r: 40, cx: 8, cy: 8 } },
+    ...HALL_PEDESTALS.map((p, i) => ({ sprite: 'gen:pedestal' as const, x: p.x, y: p.y, interact: `piedistallo:${i}`, fixed: true, surface: { dy: -16 } })),
+  ],
+};
+
+export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile, grotta };
 
 export const START = { room: 'cucina' as RoomId, x: 7, y: 3, facing: 'down' as const };
 
 /** Where to start: ?stanza=<id> (for previews) puts her just inside that room, else the kitchen. */
 export function startPosition(search: string): { room: RoomId; x: number; y: number; facing: 'up' | 'down' | 'left' | 'right' } {
   const wanted = new URLSearchParams(search).get('stanza') as RoomId | null;
+  // the cave has no doors: it starts in front of its portal
+  if (wanted === 'grotta') return { room: 'grotta', ...HALL_ARRIVE, facing: 'down' };
   if (wanted && ROOMS[wanted]) {
     for (const r of Object.values(ROOMS)) {
       const door = r?.doors.find((d) => d.to === wanted);

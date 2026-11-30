@@ -32,6 +32,18 @@ class Store {
       if (coins && /^\d+$/.test(coins)) this.current = { ...this.current, coins: Number(coins) };
       // ?sblocca: every recipe, app and ingredient, to test the cooking and the sounds directly
       if (new URLSearchParams(window.location.search).has('sblocca')) this.current = unlockEverything(this.current, RECIPE_BOOK, Object.keys(INGREDIENTS));
+      // ?trofei: everything a trophy asks for, and 30 days in a row (the portal and the parcels come by themselves)
+      if (new URLSearchParams(window.location.search).has('trofei')) {
+        const day = (i: number) => new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        this.current = {
+          ...this.current,
+          schede: [{ day: day(0), errors: 0, at: new Date().toISOString() }],
+          exams: [{ day: day(0), errors: 0, at: new Date().toISOString() }],
+          quizTotal: 600,
+          streakDays: Array.from({ length: 30 }, (_, i) => day(29 - i)),
+          cookBook: Object.fromEntries(RECIPE_BOOK.map((r) => [r.id, { best: 3, times: 2 }])),
+        };
+      }
     }
   }
 

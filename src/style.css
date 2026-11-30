@@ -3034,3 +3034,24 @@ body.arranging .tutorial-goal {
 .settings-advanced[hidden] {
   display: none;
 }
+
+/* ---------- Trofei app ---------- */
+.trophy-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+}
+.trophy-pic {
+  width: 24px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.trophy-row.locked .trophy-pic {
+  filter: brightness(0) opacity(0.35);
+}
+.trophy-row.locked {
+  color: var(--wood);
+}

@@ -9,6 +9,9 @@ import { music } from './audio/music';
 import { loadSamples } from './audio/samples';
 import { sfx, unlockAudioOnGesture } from './audio/sfx';
 import { checkUnlocks, UNLOCKS } from './core/unlocks';
+import { checkTrophies, TROPHIES } from './core/trophies';
+import { claimStreakRewards, STREAK_REWARDS } from './core/streak';
+import { RECIPE_BOOK } from './content/cookbook';
 import { now, store } from './game/store';
 import { bindKeyboard, input } from './input/input';
 import { BootScene } from './scenes/BootScene';
@@ -89,6 +92,30 @@ void services().ready.then(() => {
 });
 // progressive unlocks: whatever opens up is announced once ("nuova app sul telefono")
 store.subscribe(() => queueMicrotask(announceUnlocks));
+store.subscribe(() => queueMicrotask(announceTrophies));
+const RECIPE_IDS = RECIPE_BOOK.map((r) => r.id);
+/** Trophies and streak milestones: celebrated once; the first trophy opens the portal. */
+function announceTrophies(): void {
+  const first = store.state.trophies.length === 0;
+  const t = checkTrophies(store.state, now(), RECIPE_IDS);
+  const r = claimStreakRewards(t.state, now());
+  if (!t.newly.length && !r.newly.length) return;
+  store.set(r.state);
+  void (async () => {
+    for (const id of t.newly) {
+      const trophy = TROPHIES.find((x) => x.id === id);
+      if (trophy) await celebrate(`Trofeo: ${trophy.name}!`, 'Ti aspetta nella Hall of Fame');
+    }
+    if (first && t.newly.length) {
+      await services().dialog.show(['Hai sentito anche tu?', 'Ai piedi del letto è comparso qualcosa di strano… un portale!', 'Chissà dove porta.']);
+    }
+    for (const days of r.newly) {
+      const rew = STREAK_REWARDS.find((x) => x.days === days);
+      if (!rew) continue;
+      await celebrate(`${days} giorni di fila!`, rew.sprite ? `In regalo: ${rew.name} (un pacco in cortile)` : 'Una sorpresa speciale è in arrivo…');
+    }
+  })();
+}
 function announceUnlocks(): void {
   const r = checkUnlocks(store.state);
   if (!r.newly.length) return;

@@ -1,0 +1,67 @@
+import type { PieceSprite } from '../art/furniture';
+import { ROOMS } from '../world/rooms';
+import type { RoomDef } from '../world/types';
+import { registerPiece } from './catalog';
+import { PASS_MAX_ERRORS } from './economy';
+import { homeOf, placeItem, placementProblem } from './home';
+import type { GameState } from './state';
+import { streakOf } from './streak';
+import { dayKey } from './time';
+
+/**
+ * Trophies: the road to the licence, told by what she did. Mostly the quizzes (the heart of the
+ * game), a few for cooking. Each one shows up on its pedestal in the crystal cave (the Hall of
+ * Fame), reached through a portal that appears at the foot of the bed with the first trophy.
+ */
+export interface Trophy {
+  readonly id: string;
+  readonly name: string;
+  /** how to get it (shown on the empty pedestal and in the phone) */
+  readonly how: string;
+  readonly sprite: PieceSprite;
+  readonly when: (s: GameState, today: string, recipes: readonly string[]) => boolean;
+}
+
+export const TROPHIES: readonly Trophy[] = [
+  { id: 'prima-scheda', name: 'Prima scheda', how: 'Fai la tua prima scheda della patente.', sprite: 'gen:trophyBronze', when: (s) => s.schede.length > 0 },
+  { id: 'scheda-perfetta', name: 'Scheda perfetta', how: 'Una scheda della patente senza nessun errore.', sprite: 'gen:trophyGold', when: (s) => s.schede.some((x) => x.errors === 0) },
+  { id: 'esame-superato', name: 'Esame simulato superato', how: `Supera un esame simulato (al massimo ${PASS_MAX_ERRORS} errori).`, sprite: 'gen:keyTrophy', when: (s) => s.exams.some((x) => x.errors <= PASS_MAX_ERRORS) },
+  { id: 'cento-quiz', name: '100 quiz', how: 'Rispondi a 100 quiz in tutto.', sprite: 'gen:tCone', when: (s) => (s.quizTotal ?? 0) >= 100 },
+  { id: 'cinquecento-quiz', name: '500 quiz', how: 'Rispondi a 500 quiz in tutto.', sprite: 'gen:tWheel', when: (s) => (s.quizTotal ?? 0) >= 500 },
+  { id: 'sette-giorni', name: '7 giorni di fila', how: 'Fai i 10 quiz del giorno per 7 giorni di fila.', sprite: 'gen:rosette', when: (s, today) => streakOf(s.streakDays, today).best >= 7 },
+  { id: 'trenta-giorni', name: '30 giorni di fila', how: 'Fai i 10 quiz del giorno per 30 giorni di fila.', sprite: 'gen:tCar', when: (s, today) => streakOf(s.streakDays, today).best >= 30 },
+  { id: 'tre-stelle', name: 'Tre stelle in cucina', how: 'Cucina un piatto con 3 stelle.', sprite: 'gen:medal', when: (s) => Object.values(s.cookBook).some((r) => r.best >= 3) },
+  { id: 'dieci-piatti', name: 'Dieci piatti', how: 'Cucina 10 piatti.', sprite: 'gen:trophySilver', when: (s) => Object.values(s.cookBook).reduce((n, r) => n + r.times, 0) >= 10 },
+  { id: 'tutte-ricette', name: 'Chef di casa', how: 'Tutte le ricette con 3 stelle.', sprite: 'gen:tSignCup', when: (s, _t, recipes) => recipes.length > 0 && recipes.every((id) => (s.cookBook[id]?.best ?? 0) >= 3) },
+];
+
+for (const t of TROPHIES) registerPiece(t.sprite, t.name, { layer: 'surface', interact: `trofeo:${t.id}` });
+
+export const PORTAL: PieceSprite = 'gen:portal0';
+registerPiece(PORTAL, 'Portale magico', { w: 2, interact: 'portale', light: { r: 30, cx: 16, cy: 20 } });
+
+/** Where the portal appears: the free spot closest to the foot of the bed that keeps the room working. */
+function withPortal(state: GameState): GameState {
+  const home = homeOf(state.home, ROOMS);
+  if ([...home.placed, ...home.backpack, ...state.parcels].some((p) => p.sprite === PORTAL)) return state;
+  const def = ROOMS.camera as RoomDef;
+  const bed = home.placed.find((p) => p.room === 'camera' && p.uid === 'camera:bed');
+  const foot = { x: (bed?.x ?? 1) + 1, y: (bed?.y ?? 3) + 3 };
+  const item = { uid: `${PORTAL}#1`, sprite: PORTAL };
+  const spots: { x: number; y: number }[] = [];
+  for (let y = 0; y < def.height; y++) for (let x = 0; x < def.width; x++) spots.push({ x, y });
+  spots.sort((a, b) => Math.abs(a.x - foot.x) + Math.abs(a.y - foot.y) - (Math.abs(b.x - foot.x) + Math.abs(b.y - foot.y)));
+  const spot = spots.find((p) => placementProblem(def, home, item, p.x, p.y, ROOMS) === null);
+  // no room at all in the bedroom: it waits in the backpack
+  const next = spot ? placeItem(home, item, 'camera', spot.x, spot.y) : { ...home, backpack: [...home.backpack, item] };
+  return { ...state, home: next };
+}
+
+/** Adds the trophies won; `newly` lists them (to celebrate once). The first one opens the portal. */
+export function checkTrophies(state: GameState, now: Date, recipes: readonly string[]): { state: GameState; newly: string[] } {
+  const today = dayKey(now);
+  const newly = TROPHIES.filter((t) => !state.trophies.includes(t.id) && t.when(state, today, recipes)).map((t) => t.id);
+  if (!newly.length) return { state, newly };
+  const s = { ...state, trophies: [...state.trophies, ...newly] };
+  return { state: withPortal(s), newly };
+}

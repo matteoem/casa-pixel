@@ -1,3 +1,5 @@
+import { TROPHIES } from '../core/trophies';
+import { STREAK_REWARDS, streakOf } from '../core/streak';
 import { content, line, unlock } from '../content/bundle';
 import { PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
 import { messagesForDay, type ChatMessage } from '../core/messages';
@@ -41,7 +43,7 @@ import { askPassphrase, choose, think, viewImage } from './overlays';
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
+type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
 
 type ShopTab = 'poster' | 'musica' | 'mobili' | 'tinte' | 'miei';
 const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'miei'];
@@ -55,6 +57,7 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
   { id: 'arreda', label: 'Arreda', icon: '🛋️', color: '#7a5a8c' },
   { id: 'avvento', label: 'Avvento', icon: '🎄', color: '#b4473f' },
+  { id: 'trofei', label: 'Trofei', icon: '🏆', color: '#6a4fa3' },
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'statistiche', label: 'Statistiche', icon: '📊', color: '#3f7f8c' },
   { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
@@ -193,6 +196,7 @@ export class Phone implements Modal {
     else if (view === 'chiama') void this.renderChiama();
     else if (view === 'arreda') this.renderArreda();
     else if (view === 'avvento') this.renderAvvento();
+    else if (view === 'trofei') this.renderTrofei();
     else if (view === 'impostazioni') this.renderImpostazioni();
     else this.renderFoto();
   }
@@ -676,6 +680,32 @@ export class Phone implements Modal {
     body.append(grid);
     this.screen.append(this.header('Avvento'), body);
     this.sel = Math.min(Math.max(0, (today.day ?? 1) - 1), this.items.length - 1);
+    this.highlight();
+  }
+
+  /** Trophies and the streak: what she won, what is still to win, and how. */
+  private renderTrofei(): void {
+    const st = streakOf(store.state.streakDays, dayKey(now()));
+    const body = h('div', 'app-body');
+    const jokers = st.jokers ? ` · jolly: ${'🛡️'.repeat(st.jokers)}` : '';
+    body.append(
+      h('div', 'quest-title', `Serie: ${st.current} ${st.current === 1 ? 'giorno' : 'giorni'} di fila${jokers}`),
+      h('div', 'app-sub', st.doneToday ? 'Oggi fatto! ✓' : `Fai i ${QUIZ_GOAL} quiz di oggi per allungarla.${st.best > st.current ? ` Record: ${st.best}.` : ''}`),
+    );
+    const next = STREAK_REWARDS.find((r) => r.days > st.best);
+    if (next) body.append(h('div', 'app-sub', `Prossimo premio a ${next.days} giorni: ${next.sprite ? next.name : 'una sorpresa'}.`));
+    body.append(h('div', 'quest-title', `Trofei (${store.state.trophies.length}/${TROPHIES.length})`));
+    for (const t of TROPHIES) {
+      const won = store.state.trophies.includes(t.id);
+      const row = h('button', `stat trophy-row${won ? '' : ' locked'}`, undefined, [
+        Object.assign(h('img', 'trophy-pic'), { src: furnitureDataUrl(t.sprite), alt: '' }),
+        h('span', '', won ? t.name : '???'),
+      ]);
+      row.onclick = () => void think(this.hud, this.modals, won ? [t.name, 'Lo trovi nella Hall of Fame, oltre il portale.'] : [t.how]);
+      this.items.push(row);
+      body.append(row);
+    }
+    this.screen.append(this.header('Trofei'), body);
     this.highlight();
   }
 

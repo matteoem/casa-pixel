@@ -1,3 +1,4 @@
+import { TROPHIES } from '../core/trophies';
 import { content, line } from '../content/bundle';
 import { cleanDirt, pendingDirt } from '../core/dirt';
 import { DIRT_SPOTS } from '../world/dirt';
@@ -83,6 +84,14 @@ export async function interact(id: string): Promise<void> {
     return;
   }
   if (id.startsWith('dirt:')) return cleanSpot(id.slice(5));
+  if (id.startsWith('piedistallo:')) {
+    // the Hall of Fame: what stands here, or how to win it
+    const t = TROPHIES[Number(id.slice(12))];
+    if (!t) return;
+    if (store.state.trophies.includes(t.id)) await say([`${t.name}.`, ...variantLines(`trofeo.${t.id}`, ['Vinto!'])]);
+    else await say(['Un piedistallo vuoto.', t.how]);
+    return;
+  }
   if (id === 'fornelli') return cookAtStove();
   if (id === 'frigo') return openFridge();
   if (id === 'pacco') return openParcels();

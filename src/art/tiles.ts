@@ -267,12 +267,40 @@ const hedgeBottom = g((x, y) => {
   return noise(x, y, 31) < 0.3 ? 'q' : 'w';
 });
 
+// ---- the crystal cave (Hall of Fame): violet stone, a few glowing crystals in the rock ----------
+const CAVE = { k: '#120c22', x: '#241a3d', c: '#33275a', v: '#423373', b: '#5a4a92', p: '#6fe3ff', m: '#c79bff' };
+const cg = (fn: (x: number, y: number) => string): Grid => ({ rows: build(fn), map: CAVE });
+function caveFloor(seed: number): Grid {
+  return cg((x, y) => {
+    if (x === 15 || y === 15) return 'k';
+    if (x === 0 || y === 0) return 'b';
+    const n = noise(x, y, seed);
+    if (n < 0.04) return 'x';
+    if (n < 0.012 + 0.04 && noise(x, y, seed + 9) < 0.2) return 'p';
+    return noise(x >> 2, y >> 2, seed + 5) < 0.35 ? 'c' : 'v';
+  });
+}
+function rock(x: number, y: number, seed: number): string {
+  const n = noise(x >> 1, y >> 1, seed);
+  if (noise(x, y, seed + 3) < 0.025) return noise(x, y, seed + 4) < 0.5 ? 'p' : 'm';
+  return n < 0.25 ? 'x' : n < 0.7 ? 'c' : 'v';
+}
+const caveTop = cg((x, y) => (y < 2 ? 'k' : rock(x, y, 41)));
+const caveMid = cg((x, y) => rock(x, y + 16, 41));
+const caveBottom = cg((x, y) => (y > 12 ? (y === 13 ? 'b' : 'k') : rock(x, y + 32, 41)));
+
 const stoneForDoor = stone(3);
 
 export const TILES = {
   floorStone0: stoneForDoor,
   floorStone1: stone(8),
   floorStone2: stone(13, true),
+  caveTop,
+  caveMid,
+  caveBottom,
+  floorCave0: caveFloor(51),
+  floorCave1: caveFloor(52),
+  floorCave2: caveFloor(53),
   hedgeTop,
   hedgeMid,
   hedgeBottom,

@@ -75,6 +75,14 @@ export interface GameState {
   /** chat quiz id -> question id (drawn once) */
   readonly chatQuizPick: Readonly<Record<string, string>>;
   readonly chatChoices: Readonly<Record<string, number>>;
+  /** real days on which she did the day's 10 quizzes (kept for ever: the streak is computed from it) */
+  readonly streakDays: readonly string[];
+  /** every quiz answered, in any mode */
+  readonly quizTotal: number;
+  /** streak milestones (days) whose reward already went out */
+  readonly streakRewards: readonly number[];
+  /** trophies won, in order */
+  readonly trophies: readonly string[];
 }
 
 /** Marks a first-time tip as shown; `first` says whether it is the first time. */
@@ -84,7 +92,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {} };
+  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], trophies: [] };
 }
 
 export const MAX_ERRORS = 30;
