@@ -64,11 +64,10 @@ function canvasWidth(sprite: string): number {
 setSpriteWidth((s) => (s.startsWith('gen:') ? canvasWidth(s) : 0));
 
 /** No front: turning them changes nothing, the mirror is enough. */
-const NO_FRONT = new Set(['plantBushySmall', 'snakePlant', 'plantBushy', 'monstera', 'cactus', 'fiddleFig', 'paperLamp', 'floorLamp', 'sideTable', 'beanbag', 'floorCushion', 'potGeranium', 'potLemon', 'potLavender', 'wateringCan', 'gardenLantern', 'birdBath', 'kitchenTable', 'diningTable']);
+const NO_FRONT = new Set(['plantBushySmall', 'snakePlant', 'plantBushy', 'monstera', 'cactus', 'fiddleFig', 'paperLamp', 'floorLamp', 'sideTable', 'beanbag', 'floorCushion', 'potGeranium', 'potLemon', 'potLavender', 'wateringCan', 'gardenLantern', 'birdBath']);
 
 /**
  * Known gaps, waiting for new drawings. This list may only get SHORTER.
- * - kitchenTable/diningTable: only mirrored until their vertical views are redrawn (perspective)
  * - cozyArmchair: 24px wide on one tile, by design (it overflows 4px each side)
  * - sofa: seen from the side it is 21px deep on two tiles, the room in front is for her legs
  * - plants, lamps and the like: older drawings with margins, no front

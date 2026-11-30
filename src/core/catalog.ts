@@ -118,10 +118,13 @@ registerViews('gen:recordPlayer', { back: 'gen:recordPlayer@back', side: 'gen:re
 registerViews('gen:bookcase', { back: 'gen:bookcase@back', side: 'gen:bookcase@side', shape: { front: { w: 2, h: 1 }, back: { w: 2, h: 1 }, side: { w: 1, h: 2, againstWall: false } } });
 registerViews('gen:planterBox', { back: 'gen:planterBox@back', side: 'gen:planterBox@side', shape: { front: { w: 2 }, back: { w: 2 }, side: { w: 1, againstWall: false } } });
 registerViews('gen:dryingRack', { back: 'gen:dryingRack@back', side: 'gen:dryingRack@side', shape: { front: { w: 3 }, back: { w: 3 }, side: { w: 1 } } });
-// beds and the oval table: the same from the back, turned on the side (headboard on the left)
+// beds: turned on the side the headboard is on the left; the oval table is the same from behind
 const bed = { front: { w: 3, h: 3 }, back: { w: 3, h: 3 }, side: { w: 4, h: 2 } };
-registerViews('gen:bed', { side: 'gen:bed@side', shape: bed });
-registerViews('gen:bedCream', { side: 'gen:bedCream@side', shape: bed });
+registerViews('gen:bed', { back: 'gen:bed@back', side: 'gen:bed@side', shape: bed });
+registerViews('gen:bedCream', { back: 'gen:bedCream@back', side: 'gen:bedCream@side', shape: bed });
+// tables: the same from behind; turned, they go away from the viewer
+registerViews('gen:kitchenTable', { side: 'gen:kitchenTable@side', shape: { front: { w: 3, h: 1 }, back: { w: 3, h: 1 }, side: { w: 1, h: 3 } } });
+registerViews('gen:diningTable', { side: 'gen:diningTable@side', shape: { front: { w: 3, h: 2 }, back: { w: 3, h: 2 }, side: { w: 2, h: 3 } } });
 registerViews('gen:ovalTable', { side: 'gen:ovalTable@side', shape: { front: { w: 4, h: 2 }, back: { w: 4, h: 2 }, side: { w: 2, h: 4 } } });
 registerViews('gen:gardenBench', { back: 'gen:gardenBench@back', side: 'gen:gardenBench@side', shape: { front: { w: 2 }, back: { w: 2 }, side: { w: 1 } } });
 registerViews('gen:deckChair', { back: 'gen:deckChair@back', side: 'gen:deckChair@side', shape: { front: { dx: -2 }, back: { dx: -2 }, side: { dx: -3 } } });
