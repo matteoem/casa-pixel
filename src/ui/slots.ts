@@ -1,3 +1,4 @@
+import { GAME_TITLE } from './title';
 import { backupStatus, remoteGames } from '../game/cloudSync';
 import { switchSlot } from '../game/store';
 import { browserStore, copiesOf, deleteSlot, restoreCopy, saveSlot, setActiveSlot, slotSummaries, SLOTS, type Slot, type SlotSummary } from '../core/saves';
@@ -66,7 +67,7 @@ export function chooseSlot(root: HTMLElement, current: Slot): Promise<void> {
     };
 
     const home = () => {
-      page('Casa Pixel', () => [h('div', 'slots-list', undefined, slotSummaries(kv).map((s) => card(s))), status(), button('slot-action', ['↺ Recupera una partita'], () => void recover())], null);
+      page(GAME_TITLE, () => [h('div', 'slots-list', undefined, slotSummaries(kv).map((s) => card(s))), status(), button('slot-action', ['↺ Recupera una partita'], () => void recover())], null);
     };
 
     const card = (s: SlotSummary): HTMLElement => {

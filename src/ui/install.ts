@@ -51,17 +51,17 @@ export function installGuideIfNeeded(root: HTMLElement): Promise<void> {
       ? [
           ['1', 'Tocca il tasto Condividi', 'il quadrato con la freccia in su, nella barra di Safari'],
           ['2', 'Scegli “Aggiungi alla schermata Home”', 'scorri un po\' in giù se non lo vedi'],
-          ['3', 'Apri il gioco dall\'icona “Casa”', 'da lì in poi, sempre da lì'],
+          ['3', 'Apri il gioco dall\'icona “Anaseyoo~”', 'da lì in poi, sempre da lì'],
         ]
       : [
           ['1', 'Apri il menu del browser', 'i tre puntini in alto a destra'],
           ['2', 'Scegli “Installa app” o “Aggiungi a schermata Home”', ''],
-          ['3', 'Apri il gioco dall\'icona “Casa”', 'da lì in poi, sempre da lì'],
+          ['3', 'Apri il gioco dall\'icona “Anaseyoo~”', 'da lì in poi, sempre da lì'],
         ];
     const play = h('button', 'pass-skip', 'Gioca qui lo stesso');
     const install = deferred ? h('button', 'picker-ok', 'Installa') : null;
     const box = h('div', 'panel install', undefined, [
-      h('div', 'panel-title', 'Installa Casa sul telefono'),
+      h('div', 'panel-title', 'Installa Anaseyoo~ sul telefono'),
       h('div', 'install-why', 'Così si apre a tutto schermo, funziona anche senza internet e i tuoi progressi restano al sicuro.'),
       h(
         'div',
@@ -89,7 +89,7 @@ export function installGuideIfNeeded(root: HTMLElement): Promise<void> {
       install.onclick = async () => {
         await ev.prompt();
         const choice = await ev.userChoice;
-        if (choice.outcome === 'accepted') box.replaceChildren(h('div', 'panel-title', 'Fatto! Ora apri il gioco dall\'icona “Casa”.'));
+        if (choice.outcome === 'accepted') box.replaceChildren(h('div', 'panel-title', 'Fatto! Ora apri il gioco dall\'icona “Anaseyoo~”.'));
         else done();
       };
     }

@@ -1,7 +1,8 @@
 import '@fontsource/jersey-15/400.css';
 import * as Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config';
-import { fetchSealed, passphraseSkipped, savedPassphrase, skipPassphrase, unlock } from './content/bundle';
+import { content, fetchSealed, passphraseSkipped, savedPassphrase, skipPassphrase, unlock } from './content/bundle';
+import { showTitle } from './ui/title';
 import { chooseSlot } from './ui/slots';
 import { startCloudSync } from './game/cloudSync';
 import { pendingQuestObjects } from './game/interactions';
@@ -48,19 +49,23 @@ let toastTimer = 0;
 // audio starts (and the recorded sounds load) on the very first tap or key, passphrase included
 unlockAudioOnGesture(() => void loadSamples());
 
-/** Personal content: try the remembered passphrase, otherwise ask once (or let her skip). */
+/**
+ * The start: the remembered phrase opens the personal content quietly; then the title screen
+ * (with her subtitle when unlocked); the first time, how to install and the phrase (asked once,
+ * or skipped); then which game to play.
+ */
 async function initContent(): Promise<void> {
+  const sealed = await fetchSealed();
+  const saved = savedPassphrase();
+  const unlocked = sealed && saved ? await unlock(saved) : false;
+  await showTitle(app, content().title?.subtitle);
   // opened in a phone's browser instead of the installed app: explain how to install first
   await installGuideIfNeeded(app);
-  if (await fetchSealed()) {
-    // the phrase is asked once: remembered when right, and "play without" is remembered too
-    const saved = savedPassphrase();
-    if (saved && (await unlock(saved))) {
-      // unlocked
-    } else if (saved) await askPassphrase(app, unlock, { changed: true, onSkip: skipPassphrase });
+  if (sealed && !unlocked) {
+    if (saved) await askPassphrase(app, unlock, { changed: true, onSkip: skipPassphrase });
     else if (!passphraseSkipped()) await askPassphrase(app, unlock, { onSkip: skipPassphrase });
   }
-  // the start screen: which game to play (choosing another one restarts on it)
+  // which game to play (choosing another one restarts on it)
   await chooseSlot(app, store.slot);
   startCloudSync();
 }

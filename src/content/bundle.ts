@@ -39,6 +39,8 @@ export interface ContentBundle {
   readonly music?: readonly { readonly id: string; readonly title: string; readonly price: number; readonly file: string }[];
   /** the online backup's token (fine-grained, only the saves repo): sealed, never in the public code */
   readonly backup?: { readonly token: string };
+  /** the personal subtitle of the title screen (the public one is in the code) */
+  readonly title?: { readonly subtitle?: string };
 }
 
 const PASS_KEY = 'casa:pass';
