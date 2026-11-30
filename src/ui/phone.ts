@@ -8,7 +8,8 @@ import { backupNow, backupStatus, device, hasManualToken, renameDevice, setCloud
 import { gameNow, now, store } from '../game/store';
 import { sfx } from '../audio/sfx';
 import { emit } from '../game/signals';
-import { buy, movePoster, POSTER_SLOTS, posterSlotOf } from '../core/shop';
+import { buy, posterWhere } from '../core/shop';
+import { toBackpack } from '../core/home';
 import { music } from '../audio/music';
 import { audioSettings, saveAudioSettings } from '../audio/settings';
 import { statsView } from '../core/stats';
@@ -744,7 +745,7 @@ export class Phone implements Modal {
   private renderArreda(): void {
     const home = homeOf(store.state.home, ROOMS);
     const body = h('div', 'app-body');
-    const fix = h('button', 'shop-item arrange-start', undefined, [h('div', 'shop-info', undefined, [h('div', 'shop-title', '🛋️ Sistema questa stanza'), h('div', 'shop-price', 'Sposta i mobili dove sei adesso')])]);
+    const fix = h('button', 'shop-item arrange-start', undefined, [h('div', 'shop-info', undefined, [h('div', 'shop-title', '🛋️ Sistema questa stanza'), h('div', 'shop-price', 'Sposta mobili, quadri e poster dove sei adesso')])]);
     fix.onclick = () => {
       this.close();
       void arrange();
@@ -760,7 +761,7 @@ export class Phone implements Modal {
     if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco in cortile); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));
     for (const it of home.backpack) {
       body.append(
-        this.row(furnitureDataUrl(it.sprite, it.tint), itemName(it.sprite), 'Posalo in questa stanza', '', () => {
+        this.row(...this.pieceLook(it), 'Posalo in questa stanza', '', () => {
           this.close();
           void arrange(it);
         }),
@@ -769,6 +770,12 @@ export class Phone implements Modal {
     this.screen.append(this.header('Arreda'), body);
     this.sel = Math.min(this.sel, Math.max(0, this.items.length - 1));
     this.highlight();
+  }
+
+  /** Picture and name of a piece: a poster shows itself, not its empty frame. */
+  private pieceLook(it: { uid: string; sprite: PieceSprite; tint?: string }): [string, string] {
+    const poster = it.uid.startsWith('poster:') ? content().shop?.find((x) => `poster:${x.id}` === it.uid) : undefined;
+    return poster ? [poster.big, `Poster: ${poster.title}`] : [furnitureDataUrl(it.sprite, it.tint), itemName(it.sprite)];
   }
 
   private row(img: string | null, title: string, sub: string, cls: string, onClick: () => void): HTMLElement {
@@ -808,8 +815,9 @@ export class Phone implements Modal {
     const mine = (content().shop ?? []).filter((it) => s.owned.includes(it.id));
     if (mine.length === 0) body.append(h('div', 'empty', 'Non hai ancora poster: li trovi nella scheda Poster.'));
     for (const it of mine) {
-      const slot = POSTER_SLOTS.find((x) => x.id === posterSlotOf(s, it.id));
-      body.append(this.row(it.big, it.title, slot ? slot.label : 'Non appeso', '', () => void this.managePoster(it.id)));
+      const at = posterWhere(s, it.id);
+      const where = at === 'zaino' ? 'Nello zaino' : at ? `Appeso: ${ROOMS[at.room]?.name ?? at.room}` : 'Non appeso';
+      body.append(this.row(it.big, it.title, where, '', () => void this.managePoster(it.id)));
     }
   }
 
@@ -832,29 +840,27 @@ export class Phone implements Modal {
     }
     store.set(r.state);
     sfx.purchase();
-    const where = POSTER_SLOTS.find((x) => x.id === r.slot);
-    await think(this.hud, this.modals, [`${it.title}: comprato!`, where ? `L'ho appeso qui: ${where.label}. Puoi spostarlo da "I miei poster".` : 'I muri sono pieni, ma è tuo lo stesso.'], it.big);
+    await think(this.hud, this.modals, [`${it.title}: comprato!`, r.where ? `L'ho appeso qui: ${r.where}. Lo sposti dove vuoi con Arreda, come un quadro.` : 'È nello zaino: appendilo dove vuoi con Arreda.'], it.big);
     this.go('negozio');
   }
 
+  /** A poster of hers: look at it, hang it here (from the backpack) or take it down. Moving it is Arreda's job. */
   private async managePoster(id: string): Promise<void> {
     const it = content().shop?.find((x) => x.id === id);
     if (!it) return;
-    const hung = posterSlotOf(store.state, id) !== null;
-    const pick = await choose(this.hud, this.modals, it.title, ['Guarda', hung ? 'Sposta' : 'Appendi', ...(hung ? ['Togli dal muro'] : []), 'Lascia stare']);
-    if (pick === 0) await viewImage(this.hud, this.modals, it.big, it.title);
-    else if (pick === 1) {
-      const s = store.state;
-      const labels = POSTER_SLOTS.map((slot) => {
-        const there = s.placed[slot.id];
-        const title = there ? content().shop?.find((x) => x.id === there)?.title : null;
-        return there === id ? `${slot.label} (è qui)` : title ? `${slot.label} (c'è: ${title})` : slot.label;
-      });
-      const where = await choose(this.hud, this.modals, 'Dove lo appendo?', labels);
-      if (where === null) return;
-      const slot = POSTER_SLOTS[where];
-      if (slot) store.set(movePoster(store.state, id, slot.id));
-    } else if (hung && pick === 2) store.set(movePoster(store.state, id, null));
+    const at = posterWhere(store.state, id);
+    const options = ['Guarda', ...(at === 'zaino' ? ['Appendilo in questa stanza'] : at ? ['Mettilo nello zaino'] : []), 'Lascia stare'];
+    const pick = await choose(this.hud, this.modals, it.title, options);
+    const chosen = pick === null ? null : options[pick];
+    if (chosen === 'Guarda') await viewImage(this.hud, this.modals, it.big, it.title);
+    else if (chosen === 'Appendilo in questa stanza') {
+      this.close();
+      void arrange({ uid: `poster:${id}`, sprite: 'gen:posterFrame' });
+      return;
+    } else if (chosen === 'Mettilo nello zaino') {
+      store.set({ ...store.state, home: toBackpack(homeOf(store.state.home, ROOMS), `poster:${id}`) });
+      await think(this.hud, this.modals, ['Messo nello zaino.', 'Per spostarlo su un altro muro usa Arreda: si prende e si posa come un quadro.']);
+    }
     this.go('negozio');
   }
 

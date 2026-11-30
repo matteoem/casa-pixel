@@ -211,6 +211,8 @@ export function placementOf(item: HomeItem, x: number, y: number, rooms: Rooms, 
     y,
     ...(look.flip ? { flip: true } : {}),
     ...(item.tint ? { tint: item.tint } : {}),
+    // a poster: its frame opens (and shows) that poster
+    ...(item.uid.startsWith('poster:') ? { interact: item.uid } : {}),
   };
   const W = look.flip ? widthOf(look.sprite) : 0;
   if (!W) return p;

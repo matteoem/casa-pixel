@@ -6,7 +6,7 @@ import { FLAVOR } from '../content/flavor';
 import { lightingAt, type Lighting } from '../core/lighting';
 import { sfx } from '../audio/sfx';
 import { content } from '../content/bundle';
-import { POSTER_SLOTS, receiveGifts } from '../core/shop';
+import { receiveGifts } from '../core/shop';
 import { pendingDirt } from '../core/dirt';
 import { DIRT_SPOTS } from '../world/dirt';
 import { greet, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
@@ -299,20 +299,10 @@ export class HouseScene extends Phaser.Scene {
     ).then(() => this.refreshRoom());
   }
 
-  /** The room as defined, plus the posters she has hung on its walls and today's dirt. */
+  /** The room as arranged, plus today's dirt, the parcels and the trophies. */
   private withPosters(def: RoomDef): RoomDef {
-    const placed = store.state.placed;
-    // a poster spot now covered by a piece she hung there stays empty
-    const wallTaken = (x: number) => def.placements.some((p) => (p.layer ?? 'object') === 'wall' && x >= p.x && x < p.x + (p.w ?? 1));
-    const extra: Placement[] = POSTER_SLOTS.filter((s) => s.room === def.id && placed[s.id] && !wallTaken(s.x)).map((s) => ({
-      sprite: 'gen:posterFrame',
-      x: s.x,
-      y: 0,
-      dx: -2,
-      dy: 12,
-      layer: 'wall',
-      interact: `poster:${placed[s.id]}`,
-    }));
+    // posters are pieces of the house now (hung with Arreda): composeRoom already has them
+    const extra: Placement[] = [];
     // cleaning day: stains (walk over them) and rubbish bags (solid, in spots that block no path)
     // (a spot where she has put a piece of furniture is skipped)
     for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS).filter((x) => x.room === def.id && isWalkable(def, x.x, x.y))) {

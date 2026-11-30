@@ -1,11 +1,14 @@
-import type { RoomId } from '../world/types';
+import { ROOMS } from '../world/rooms';
+import type { RoomDef, RoomId } from '../world/types';
+import { homeOf, placeItem, placementProblem, registerTemplate, type HomeItem, type HomeState } from './home';
 import type { GameState } from './state';
 
 /**
- * The shop sells posters (made from their stickers) and music. A bought poster is hung in the
- * first free wall spot; she can then move it anywhere (from the phone) or take it down.
- * Spots are on free stretches of back wall (checked by the tests); the first ones are spots she
- * can walk up to, so a new poster can also be looked at up close.
+ * The shop sells posters (made from their stickers) and music. A bought poster is a picture
+ * like any other piece of the house: it is hung in the first free wall spot below (or goes in
+ * the backpack if they are all taken), and she moves it with Arreda, wherever she likes.
+ * The spots are on free stretches of back wall (checked by the tests); the first ones are spots
+ * she can walk up to, so a new poster can also be looked at up close.
  */
 export interface PosterSlot {
   readonly id: string;
@@ -34,50 +37,47 @@ export const POSTER_SLOTS: readonly PosterSlot[] = [
 export const isMusic = (id: string): boolean => id.startsWith('music:');
 
 export type BuyResult =
-  | { readonly ok: true; readonly state: GameState; /** '' when not hung (music, or walls full) */ readonly slot: string }
+  | { readonly ok: true; readonly state: GameState; /** where it was hung ('' music, or in the backpack) */ readonly where: string }
   | { readonly ok: false; readonly reason: 'monetine' | 'già tuo' };
+
+/** The frame every poster hangs in; the picture inside is the poster's own. */
+registerTemplate('gen:posterFrame', { layer: 'wall', dx: -2, dy: 12 });
+
+export function posterItem(id: string): HomeItem {
+  return { uid: `poster:${id}`, sprite: 'gen:posterFrame' };
+}
+
+/** Hangs a poster in the first free spot (the backpack if none): the house with it, and where. */
+function hang(home: HomeState, id: string): { home: HomeState; where: string } {
+  const item = posterItem(id);
+  for (const slot of POSTER_SLOTS) {
+    const def = ROOMS[slot.room] as RoomDef | undefined;
+    if (def && placementProblem(def, home, item, slot.x, 0, ROOMS) === null) return { home: placeItem(home, item, slot.room, slot.x, 0), where: slot.label };
+  }
+  return { home: { ...home, backpack: [...home.backpack, item] }, where: '' };
+}
+
+/** Where a poster is: on a wall, in the backpack, or nowhere (not hers, or music). */
+export function posterWhere(state: GameState, id: string): { room: RoomId; x: number } | 'zaino' | null {
+  const home = homeOf(state.home, ROOMS);
+  const uid = posterItem(id).uid;
+  const on = home.placed.find((p) => p.uid === uid);
+  if (on) return { room: on.room, x: on.x };
+  return home.backpack.some((b) => b.uid === uid) ? 'zaino' : null;
+}
 
 export function buy(state: GameState, item: { readonly id: string; readonly price: number }): BuyResult {
   if (state.owned.includes(item.id)) return { ok: false, reason: 'già tuo' };
   if (state.coins < item.price) return { ok: false, reason: 'monetine' };
-  const free = isMusic(item.id) ? undefined : POSTER_SLOTS.find((s) => !state.placed[s.id]);
-  const slot = free?.id ?? '';
-  return {
-    ok: true,
-    slot,
-    state: {
-      ...state,
-      coins: state.coins - item.price,
-      owned: [...state.owned, item.id],
-      placed: slot ? { ...state.placed, [slot]: item.id } : state.placed,
-    },
-  };
-}
-
-export function posterSlotOf(state: GameState, posterId: string): string | null {
-  return Object.entries(state.placed).find(([, id]) => id === posterId)?.[0] ?? null;
-}
-
-/**
- * Hangs `posterId` in `slotId` (null = take it down). If the spot is taken, the two posters swap
- * (the other one goes where this one was, or comes down if this one was not hung).
- */
-export function movePoster(state: GameState, posterId: string, slotId: string | null): GameState {
-  if (!state.owned.includes(posterId) || isMusic(posterId)) return state;
-  const placed: Record<string, string> = { ...state.placed };
-  const from = posterSlotOf(state, posterId);
-  if (from) delete placed[from];
-  if (slotId) {
-    const other = placed[slotId];
-    if (other && from) placed[from] = other;
-    placed[slotId] = posterId;
-  }
-  return { ...state, placed };
+  const paid = { ...state, coins: state.coins - item.price, owned: [...state.owned, item.id] };
+  if (isMusic(item.id)) return { ok: true, where: '', state: paid };
+  const h = hang(homeOf(state.home, ROOMS), item.id);
+  return { ok: true, where: h.where, state: { ...paid, home: h.home } };
 }
 
 /**
  * Posters he gives her (`gift`): they arrive already hers, hung in the first free spot, once.
- * If she takes one down or moves it, it stays where she put it.
+ * Wherever she puts them afterwards, they stay.
  */
 export function receiveGifts(
   state: GameState,
@@ -85,10 +85,7 @@ export function receiveGifts(
 ): { state: GameState; newly: string[] } {
   const newly = items.filter((i) => i.gift && !state.owned.includes(i.id)).map((i) => i.id);
   if (!newly.length) return { state, newly };
-  let s: GameState = state;
-  for (const id of newly) {
-    const free = POSTER_SLOTS.find((slot) => !s.placed[slot.id]);
-    s = { ...s, owned: [...s.owned, id], placed: free ? { ...s.placed, [free.id]: id } : s.placed };
-  }
-  return { state: s, newly };
+  let home = homeOf(state.home, ROOMS);
+  for (const id of newly) home = hang(home, id).home;
+  return { state: { ...state, owned: [...state.owned, ...newly], home }, newly };
 }
