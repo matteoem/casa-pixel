@@ -1,7 +1,7 @@
 """Cut a generated sheet whose objects are NOT on a regular grid and whose background may be
 plain white or magenta (exports sometimes lose the magenta).
 
-    python tools/slice_islands.py <sheet> <out_dir> name:WxH name:WxH ...   ("-" skips an object)
+    python tools/slice_islands.py <sheet> <out_dir> name:WxH[:top] ...   ("-" skips an object; :top for things hung on a wall)
 
 The background is what is close to the corner colour AND connected to the border, so white
 inside an object (a snowman, a cushion) is kept. Every remaining "island" is one object
@@ -77,8 +77,11 @@ def shrink(rgb: np.ndarray, mask: np.ndarray, W: int, H: int) -> np.ndarray:
 
 def main() -> None:
     sheet, out_dir, specs = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
-    rgb = np.asarray(Image.open(sheet).convert('RGB'))
-    fg = ~background(rgb)
+    img = Image.open(sheet)
+    rgb = np.asarray(img.convert('RGB'))
+    alpha = np.asarray(img.convert('RGBA'))[..., 3]
+    # a transparent PNG: the objects are the (almost) opaque pixels; soft glows around them are dropped
+    fg = alpha >= 200 if (alpha == 0).mean() > 0.2 else ~background(rgb)
     found = islands(fg)
     if len(found) != len(specs):
         for ys, xs, _ in found:
@@ -89,13 +92,17 @@ def main() -> None:
     for (ys, xs, own), spec in zip(found, specs):
         if spec == '-':
             continue
-        name, size = spec.split(':')
+        name, size, *opts = spec.split(':')
         W, H = (int(v) for v in size.split('x'))
+        top = 'top' in opts  # things hung on a wall: aligned to the top of their box
         small = shrink(rgb[ys, xs], own, W, H)
         sh, sw = small.shape[:2]
         canvas = np.zeros((H, W, 4), dtype=np.uint8)
         x0 = (W - sw) // 2
-        canvas[H - sh:, x0:x0 + sw] = small
+        if top:
+            canvas[:sh, x0:x0 + sw] = small
+        else:
+            canvas[H - sh:, x0:x0 + sw] = small
         Image.fromarray(canvas).save(out_dir / f'{name}.png')
         made.append((name, canvas))
         print(f'{name:22} {xs.stop - xs.start}x{ys.stop - ys.start} -> {sw}x{sh} in {W}x{H}')

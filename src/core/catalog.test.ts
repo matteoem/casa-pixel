@@ -20,13 +20,13 @@ describe('furniture shop', () => {
   });
 
   it('buying: the coins go, a parcel comes (not straight into the house)', () => {
-    const lamp = FURNITURE_SHOP.find((e) => e.sprite === 'floorLamp');
+    const lamp = FURNITURE_SHOP.find((e) => e.sprite === 'gen:floorLamp');
     if (!lamp) throw new Error('no lamp for sale');
     const r = buyFurniture(rich(), lamp.id);
     if (!r.ok) throw new Error(r.reason);
     expect(r.state.coins).toBe(1000 - lamp.price);
     expect(r.state.parcels).toHaveLength(1);
-    expect(r.state.parcels[0]?.sprite).toBe('floorLamp');
+    expect(r.state.parcels[0]?.sprite).toBe('gen:floorLamp');
     expect(homeOf(r.state.home, ROOMS).backpack).toEqual([]);
   });
 
@@ -36,7 +36,7 @@ describe('furniture shop', () => {
   });
 
   it('opening the parcel puts the piece in the backpack, with its own behaviour', () => {
-    const plant = FURNITURE_SHOP.find((e) => e.sprite === 'snakePlant');
+    const plant = FURNITURE_SHOP.find((e) => e.sprite === 'gen:snakePlant');
     if (!plant) throw new Error('no plant for sale');
     let s = rich();
     for (let i = 0; i < 2; i++) {
@@ -45,7 +45,7 @@ describe('furniture shop', () => {
       s = r.state;
     }
     const first = openParcel(s);
-    expect(first?.item.sprite).toBe('snakePlant');
+    expect(first?.item.sprite).toBe('gen:snakePlant');
     const second = openParcel(first?.state ?? s);
     const bag = homeOf(second?.state.home ?? null, ROOMS).backpack;
     expect(bag).toHaveLength(2);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FURNITURE } from './furniture';
 import { hasSprite } from './sprites';
+import { PNG_FABRIC } from './pngTint';
 import { TINTABLE, TINTS, tintGrid } from './tints';
 
 describe('fabric colours', () => {
@@ -8,17 +9,11 @@ describe('fabric colours', () => {
     for (const t of Object.values(TINTS)) expect(t.ramp).toHaveLength(5);
   });
 
-  it('a blue rug: the wine wool becomes blue, gold and outline stay', () => {
-    const rug = FURNITURE.rug;
-    const blue = tintGrid('rug', rug, 'blu');
-    const chars = new Set(blue.rows.join(''));
-    for (const c of '67890') expect(chars.has(c)).toBe(false);
-    const gold = (g: typeof rug) => g.rows.join('').split('').filter((c) => 'hjkl'.includes(c)).length;
-    expect(gold(blue)).toBe(gold(rug));
+  it('every fabric that can change colour has its recolouring settings, starting from the same colour', () => {
+    for (const [k, from] of Object.entries(TINTABLE)) if (k.startsWith('gen:')) expect(PNG_FABRIC[k]?.from, k).toBe(from);
   });
 
   it('its own colour, or a piece that is not tintable, comes back unchanged', () => {
-    expect(tintGrid('rug', FURNITURE.rug, 'vino')).toBe(FURNITURE.rug);
     expect(tintGrid('fridge', FURNITURE.fridge, 'blu')).toBe(FURNITURE.fridge);
   });
 

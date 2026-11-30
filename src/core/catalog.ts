@@ -18,17 +18,17 @@ export interface CatalogEntry {
 }
 
 export const FURNITURE_SHOP: readonly CatalogEntry[] = [
-  { id: 'pianta-piccola', sprite: 'plantBushySmall', name: 'Piantina', price: 20, template: { interact: 'pianta' } },
-  { id: 'sansevieria', sprite: 'snakePlant', name: 'Sansevieria', price: 30, template: { interact: 'pianta' } },
-  { id: 'pianta-grande', sprite: 'plantBushy', name: 'Pianta grande', price: 40, template: { interact: 'pianta' } },
-  { id: 'lampada', sprite: 'floorLamp', name: 'Lampada da terra', price: 45, template: { interact: 'lampada', light: { r: 60, cx: 8, cy: 6 } } },
-  { id: 'applique', sprite: 'sconce', name: 'Applique', price: 35, template: { layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } } },
-  { id: 'orologio', sprite: 'wallClock', name: 'Orologio da parete', price: 30, template: { layer: 'wall', dy: 13, interact: 'orologio' } },
-  { id: 'quadretti', sprite: 'framedPictures', name: 'Quadretti', price: 35, template: { layer: 'wall', w: 2, dy: 1, interact: 'quadretti' } },
-  { id: 'comodino', sprite: 'nightstand', name: 'Comodino', price: 40, template: { interact: 'comodino', light: { r: 34, cx: 8, cy: 4 } } },
-  { id: 'mobiletto', sprite: 'credenzaPlant', name: 'Mobiletto con pianta', price: 50, template: { interact: 'credenze' } },
+  { id: 'pianta-piccola', sprite: 'gen:plantBushySmall', name: 'Piantina', price: 20, template: { interact: 'pianta' } },
+  { id: 'sansevieria', sprite: 'gen:snakePlant', name: 'Sansevieria', price: 30, template: { interact: 'pianta' } },
+  { id: 'pianta-grande', sprite: 'gen:plantBushy', name: 'Pianta grande', price: 40, template: { interact: 'pianta' } },
+  { id: 'lampada', sprite: 'gen:floorLamp', name: 'Lampada da terra', price: 45, template: { interact: 'lampada', light: { r: 60, cx: 8, cy: 6 } } },
+  { id: 'applique', sprite: 'gen:sconce', name: 'Applique', price: 35, template: { layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } } },
+  { id: 'orologio', sprite: 'gen:wallClock', name: 'Orologio da parete', price: 30, template: { layer: 'wall', dy: 13, interact: 'orologio' } },
+  { id: 'quadretti', sprite: 'gen:framedPictures', name: 'Quadretti', price: 35, template: { layer: 'wall', w: 2, dy: 1, interact: 'quadretti' } },
+  { id: 'comodino', sprite: 'gen:nightstand', name: 'Comodino', price: 40, template: { interact: 'comodino', light: { r: 34, cx: 8, cy: 4 } } },
+  { id: 'mobiletto', sprite: 'gen:credenzaPlant', name: 'Mobiletto con pianta', price: 50, template: { interact: 'credenze' } },
   { id: 'poltrona', sprite: 'gen:armchairRed', name: 'Poltrona', price: 80, template: { interact: 'poltroncina' } },
-  { id: 'tappetino', sprite: 'bedsideRug', name: 'Tappeto piccolo', price: 45, template: { w: 2, h: 2, layer: 'floor' } },
+  { id: 'tappetino', sprite: 'gen:bedsideRug', name: 'Tappeto piccolo', price: 45, template: { w: 2, h: 2, layer: 'floor' } },
   { id: 'sedia', sprite: 'gen:diningChair', name: 'Sedia', price: 25, template: { interact: 'sedia' } },
   // indoors
   { id: 'libreria', sprite: 'gen:bookcase', name: 'Libreria', price: 90, template: { w: 2, interact: 'libreria', againstWall: true } },
@@ -57,6 +57,37 @@ export const FURNITURE_SHOP: readonly CatalogEntry[] = [
   { id: 'annaffiatoio', sprite: 'gen:wateringCan', name: 'Annaffiatoio', price: 10, template: { interact: 'annaffiatoio', solid: false } },
   { id: 'panchina', sprite: 'gen:gardenBench', name: 'Panchina', price: 55, template: { w: 2, interact: 'panchina' } },
   { id: 'lanterna', sprite: 'gen:gardenLantern', name: 'Lanterna da giardino', price: 40, template: { interact: 'lanterna', light: { r: 40, cx: 8, cy: 8 } } },
+  // walls
+  { id: 'girasoli', sprite: 'gen:paintSunflowers', name: 'Quadro dei girasoli', price: 35, template: { layer: 'wall', dy: 14, interact: 'quadroNuovo' } },
+  { id: 'gatto', sprite: 'gen:paintCat', name: 'Quadro del gatto', price: 35, template: { layer: 'wall', dy: 14, interact: 'quadroNuovo' } },
+  { id: 'montagne', sprite: 'gen:paintMountains', name: 'Tramonto in montagna', price: 50, template: { layer: 'wall', w: 2, dy: 14, interact: 'quadroNuovo' } },
+  { id: 'astratto', sprite: 'gen:paintAbstract', name: 'Quadro astratto', price: 40, template: { layer: 'wall', dy: 12, interact: 'quadroNuovo' } },
+  { id: 'mappa', sprite: 'gen:paintMap', name: 'Mappa antica', price: 50, template: { layer: 'wall', w: 2, dy: 14, interact: 'mappa' } },
+  { id: 'specchio-sole', sprite: 'gen:sunMirror', name: 'Specchio a raggiera', price: 45, template: { layer: 'wall', dy: 12, dx: -2, interact: 'specchioSole' } },
+  { id: 'pothos', sprite: 'gen:hangingPothos', name: 'Pothos pendente', price: 35, template: { layer: 'wall', dy: 6, interact: 'pianta' } },
+  { id: 'cucu', sprite: 'gen:cuckooClock', name: 'Orologio a cucù', price: 55, template: { layer: 'wall', dy: 10, interact: 'cucu' } },
+  { id: 'succulente', sprite: 'gen:succulentShelf', name: 'Mensolina con succulente', price: 30, template: { layer: 'wall', w: 2, dy: 22, interact: 'pianta' } },
+  { id: 'portafoto', sprite: 'gen:photoFrameWall', name: 'Portafoto da parete', price: 25, template: { layer: 'wall', w: 2, dx: 4, dy: 14, interact: 'cornice' } },
+  // rugs
+  { id: 'tappeto-giallo', sprite: 'gen:rugRound', name: 'Tappeto tondo giallo', price: 55, template: { layer: 'floor', w: 3, h: 3 } },
+  { id: 'passatoia', sprite: 'gen:rugRunner', name: 'Passatoia', price: 40, template: { layer: 'floor', w: 1, h: 3 } },
+  { id: 'tappeto-righe', sprite: 'gen:rugStripes', name: 'Tappeto a righe', price: 50, template: { layer: 'floor', w: 3, h: 2 } },
+  { id: 'tappeto-peloso', sprite: 'gen:rugShaggy', name: 'Tappeto peloso', price: 60, template: { layer: 'floor', w: 3, h: 2 } },
+  { id: 'tappeto-berbero', sprite: 'gen:rugBerber', name: 'Tappeto berbero', price: 60, template: { layer: 'floor', w: 3, h: 2 } },
+  { id: 'tappeto-scacchi', sprite: 'gen:rugCheck', name: 'Tappeto a scacchi', price: 45, template: { layer: 'floor', w: 2, h: 2 } },
+  // small things for tops (tables, nightstand, cupboards)
+  { id: 'vaso-fiori', sprite: 'gen:vaseFlowers', name: 'Vaso di fiori', price: 20, template: { layer: 'surface', interact: 'fiori' } },
+  { id: 'libri', sprite: 'gen:bookStack', name: 'Pila di libri', price: 15, template: { layer: 'surface', interact: 'libri' } },
+  { id: 'lampadina', sprite: 'gen:tableLamp', name: 'Lampada da comodino', price: 30, template: { layer: 'surface', interact: 'lampada', light: { r: 26, cx: 6, cy: 4 } } },
+  { id: 'portafoto-tavolo', sprite: 'gen:photoFrameDesk', name: 'Portafoto da tavolo', price: 15, template: { layer: 'surface', interact: 'cornice' } },
+  { id: 'orchidea', sprite: 'gen:orchid', name: 'Orchidea', price: 30, template: { layer: 'surface', interact: 'pianta' } },
+  { id: 'bonsai', sprite: 'gen:bonsai', name: 'Bonsai', price: 40, template: { layer: 'surface', interact: 'pianta' } },
+  { id: 'candela', sprite: 'gen:candleJar', name: 'Candela profumata', price: 15, template: { layer: 'surface', interact: 'candela', light: { r: 18, cx: 4, cy: 2 } } },
+  { id: 'fruttiera', sprite: 'gen:fruitBowl', name: 'Fruttiera', price: 20, template: { layer: 'surface', interact: 'fruttiera' } },
+  { id: 'sveglia', sprite: 'gen:alarmClock', name: 'Sveglia', price: 15, template: { layer: 'surface', interact: 'sveglia' } },
+  { id: 'radiolina', sprite: 'gen:radio', name: 'Radiolina', price: 35, template: { layer: 'surface', interact: 'radio' } },
+  // a second bed
+  { id: 'letto-fiori', sprite: 'gen:bedCream', name: 'Letto con trapunta a fiori', price: 150, template: { w: 3, h: 4, interact: 'letto' } },
 ];
 
 for (const e of FURNITURE_SHOP) registerTemplate(e.sprite, e.template);
@@ -64,9 +95,8 @@ for (const e of FURNITURE_SHOP) registerTemplate(e.sprite, e.template);
 // pieces with a front, a back and a side (the other side is the mirror)
 registerViews('gen:sofa', {
   back: 'gen:sofa@back',
-  // from above, a sofa against a side wall looks long: the generated side view is a short
-  // profile, so the side is the one drawn in code (same green velvet, same red cushion)
-  side: 'sofa',
+  // from above, a sofa against a side wall looks long: its side view is drawn that way
+  side: 'gen:sofa@side',
   shape: { front: { w: 3, h: 1, dx: 0 }, back: { w: 3, h: 1, dx: 0 }, side: { w: 2, h: 3, dx: 0 } },
 });
 const wide = { front: { dx: -4 }, back: { dx: -4 }, side: { dx: -4 } };
@@ -80,7 +110,7 @@ export const TINT_PRICE = 30;
 
 /** Default names for the pieces of the house (what the backpack shows). */
 const HOUSE_NAMES: Partial<Record<PieceSprite, string>> = {
-  sofa: 'Divano', armchair: 'Poltrona', 'gen:sofa': 'Divano', 'gen:armchairRed': 'Poltrona', 'gen:diningChair': 'Sedia', diningTable: 'Tavolo', kitchenTable: 'Tavolino', bed: 'Letto', fridge: 'Frigo',
+  sofa: 'Divano', armchair: 'Poltrona', 'gen:sofa': 'Divano', 'gen:bed': 'Letto', 'gen:rug': 'Tappeto', 'gen:bathMat': 'Tappetino del bagno', 'gen:diningTable': 'Tavolo', 'gen:kitchenTable': 'Tavolino', 'gen:fridge': 'Frigo', 'gen:coffeeCabinet': 'Mobile del caffè', 'gen:painting': 'Quadro', 'gen:wallPlates': 'Piatti decorativi', 'gen:kitchenShelf': 'Mensola', 'gen:coatHook': 'Appendiabiti', 'gen:bathCabinet': 'Mobiletto', 'gen:credenzaTowels': 'Credenza', 'gen:credenzaPot': 'Credenza', 'gen:armchairRed': 'Poltrona', 'gen:diningChair': 'Sedia', diningTable: 'Tavolo', kitchenTable: 'Tavolino', bed: 'Letto', fridge: 'Frigo',
   rug: 'Tappeto', bedsideRug: 'Tappeto piccolo', bathMat: 'Tappetino del bagno', coffeeCabinet: 'Mobile del caffè',
   painting: 'Quadro', wallPlates: 'Piatti decorativi', kitchenShelf: 'Mensola', coatHook: 'Appendiabiti', bathCabinet: 'Mobiletto',
   chairLeft: 'Sedia', chairRight: 'Sedia', chairFront: 'Sedia', chairBack: 'Sedia', credenzaTowels: 'Credenza', credenzaPot: 'Credenza',

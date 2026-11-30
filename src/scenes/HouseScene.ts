@@ -302,7 +302,7 @@ export class HouseScene extends Phaser.Scene {
     // a poster spot now covered by a piece she hung there stays empty
     const wallTaken = (x: number) => def.placements.some((p) => (p.layer ?? 'object') === 'wall' && x >= p.x && x < p.x + (p.w ?? 1));
     const extra: Placement[] = POSTER_SLOTS.filter((s) => s.room === def.id && placed[s.id] && !wallTaken(s.x)).map((s) => ({
-      sprite: 'posterFrame',
+      sprite: 'gen:posterFrame',
       x: s.x,
       y: 0,
       dx: -2,
@@ -313,7 +313,7 @@ export class HouseScene extends Phaser.Scene {
     // cleaning day: stains (walk over them) and rubbish bags (solid, in spots that block no path)
     // (a spot where she has put a piece of furniture is skipped)
     for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS).filter((x) => x.room === def.id && isWalkable(def, x.x, x.y))) {
-      extra.push({ sprite: d.kind === 'bag' ? 'trashBag' : 'dirtStain', x: d.x, y: d.y, solid: d.kind === 'bag', shadow: d.kind === 'bag', interact: `dirt:${d.id}` });
+      extra.push({ sprite: d.kind === 'bag' ? 'gen:trashBag' : 'gen:dirtStain', x: d.x, y: d.y, solid: d.kind === 'bag', shadow: d.kind === 'bag', interact: `dirt:${d.id}` });
     }
     if (def.id === PARCEL_ROOM && store.state.parcels.length) {
       const spot = parcelSpot(def);
@@ -571,6 +571,7 @@ export class HouseScene extends Phaser.Scene {
     }
 
     for (const p of def.placements) {
+      if (p.hidden) continue;
       const layer = p.layer ?? 'object';
       const img = add(this.add.image(0, 0, furnitureTexture(this, p.sprite, p.tint)));
       const dx = p.dx ?? 0;
@@ -586,7 +587,7 @@ export class HouseScene extends Phaser.Scene {
         img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_FLOOR_DECOR);
       } else {
         const bottom = oy + (p.y + (p.h ?? 1)) * T;
-        img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, bottom + dy).setDepth(bottom);
+        img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, bottom + dy).setDepth(p.depthRow !== undefined ? oy + p.depthRow * T : bottom);
         if (p.shadow ?? true) this.addShadow(p, img, add);
       }
       if (p.light && this.lighting.lampsOn) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);

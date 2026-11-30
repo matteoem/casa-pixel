@@ -24,12 +24,10 @@ export const TINTABLE: Partial<Record<FurnitureKey | `gen:${string}`, TintId>> =
   'gen:sofa': 'verde',
   'gen:armchairRed': 'vino',
   'gen:diningChair': 'vino',
-  // drawn in code (ramp swap)
-  sofa: 'verde',
-  rug: 'vino',
-  bedsideRug: 'vino',
-  bathMat: 'blu',
-  // the bed's quilt uses the 2-tone cream ramp: not tintable until it gets a 5-tone fabric
+  'gen:bed': 'blu',
+  'gen:rug': 'vino',
+  'gen:bedsideRug': 'vino',
+  'gen:bathMat': 'blu',
 };
 
 /** The fabric colour a piece is drawn in, if it can change colour. */

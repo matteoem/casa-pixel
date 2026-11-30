@@ -63,6 +63,8 @@ export interface Placement {
   readonly light?: { readonly r: number; readonly cx: number; readonly cy: number };
   /** Which way a piece with views faces at first (see core/home.ts turnsOf). */
   readonly turn?: number;
+  /** Not drawn: only blocks and can be examined (the parts of a piece drawn as one picture). */
+  readonly hidden?: boolean;
   /** Drawn mirrored (a piece turned the other way). */
   readonly flip?: boolean;
   /** Only with its back to the back wall (bookcase, record player…: they have no side view). */

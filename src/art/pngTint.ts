@@ -7,7 +7,11 @@ import { TINTS, type TintId } from './tints';
  * by brightness onto the 5 tones of the chosen ramp. Wood, doilies and outlines are untouched.
  */
 export const PNG_FABRIC: Readonly<Record<string, { readonly from: TintId; readonly hue: readonly [number, number] }>> = {
-  'gen:sofa': { from: 'verde', hue: [55, 105] },
+  'gen:sofa': { from: 'verde', hue: [60, 115] },
+  'gen:bed': { from: 'blu', hue: [192, 232] },
+  'gen:rug': { from: 'vino', hue: [333, 368] },
+  'gen:bedsideRug': { from: 'vino', hue: [333, 368] },
+  'gen:bathMat': { from: 'blu', hue: [188, 228] },
   'gen:armchairRed': { from: 'vino', hue: [322, 358] },
   'gen:diningChair': { from: 'vino', hue: [336, 365] },
 };

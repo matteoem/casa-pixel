@@ -21,33 +21,33 @@ const salone: RoomDef = {
   ],
   placements: [
     // on the back wall
-    { sprite: 'sconce', x: 2, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
-    { sprite: 'wallClock', x: 4, y: 0, dy: 13, layer: 'wall', interact: 'orologio' },
-    { sprite: 'painting', x: 7, y: 0, w: 2, dy: 12, layer: 'wall', interact: 'quadro' },
-    { sprite: 'sconce', x: 9, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
-    { sprite: 'slidingGlass', x: 10, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
-    { sprite: 'slidingGlass', x: 11, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
-    { sprite: 'slidingGlass', x: 12, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
-    { sprite: 'wallPlates', x: 14, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'piatti' },
+    { sprite: 'gen:sconce', x: 2, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
+    { sprite: 'gen:wallClock', x: 4, y: 0, dy: 13, layer: 'wall', interact: 'orologio' },
+    { sprite: 'gen:painting', x: 7, y: 0, w: 2, dy: 12, layer: 'wall', interact: 'quadro' },
+    { sprite: 'gen:sconce', x: 9, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
+    { sprite: 'gen:slidingGlass', x: 10, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
+    { sprite: 'gen:slidingGlass', x: 11, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
+    { sprite: 'gen:slidingGlass', x: 12, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
+    { sprite: 'gen:wallPlates', x: 14, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'piatti' },
     // on the floor
-    { sprite: 'rug', x: 6, y: 4, w: 6, h: 5, layer: 'floor' },
-    { sprite: 'floorLamp', x: 1, y: 3, interact: 'lampada', light: { r: 60, cx: 8, cy: 6 } },
-    { sprite: 'plantBushySmall', x: 4, y: 3, interact: 'pianta' },
-    { sprite: 'snakePlant', x: 14, y: 3, interact: 'pianta' },
-    { sprite: 'coffeeCabinet', x: 15, y: 3, interact: 'caffe' },
+    { sprite: 'gen:rug', x: 6, y: 4, w: 6, h: 5, layer: 'floor' },
+    { sprite: 'gen:floorLamp', x: 1, y: 3, interact: 'lampada', light: { r: 60, cx: 8, cy: 6 } },
+    { sprite: 'gen:plantBushySmall', x: 4, y: 3, interact: 'pianta' },
+    { sprite: 'gen:snakePlant', x: 14, y: 3, interact: 'pianta' },
+    { sprite: 'gen:coffeeCabinet', x: 15, y: 3, interact: 'caffe' },
     // the armchair comes right after the corridor door, then the sofa
     { sprite: 'gen:armchairRed', x: 1, y: 6, turn: 1, interact: 'poltrona' },
     { sprite: 'gen:sofa', x: 1, y: 7, w: 2, h: 3, turn: 1, interact: 'divano' },
     // table: two chairs per long side, one at each head
     { sprite: 'gen:diningChair', x: 8, y: 4, w: 2, dx: 8, interact: 'sedia' },
-    { sprite: 'diningTable', x: 8, y: 5, w: 2, h: 3, interact: 'tavolo', surface: { dy: -10 } },
+    { sprite: 'gen:diningTable', x: 8, y: 5, w: 2, h: 3, interact: 'tavolo', surface: { dy: -10 } },
     { sprite: 'gen:diningChair', x: 7, y: 5, dy: 6, turn: 1, interact: 'sedia' },
     { sprite: 'gen:diningChair', x: 7, y: 7, dy: -2, turn: 1, interact: 'sedia' },
     { sprite: 'gen:diningChair', x: 10, y: 5, dy: 6, turn: 3, interact: 'sedia' },
     { sprite: 'gen:diningChair', x: 10, y: 7, dy: -2, turn: 3, interact: 'sedia' },
     { sprite: 'gen:diningChair', x: 8, y: 8, w: 2, dx: 8, turn: 2, interact: 'sedia' },
-    { sprite: 'fireplace', x: 15, y: 7, w: 1, h: 2, interact: 'camino', light: { r: 18, cx: 10, cy: 6 }, fixed: true },
-    { sprite: 'plantBushy', x: 15, y: 9, interact: 'pianta' },
+    { sprite: 'gen:fireplace', x: 15, y: 7, w: 1, h: 2, interact: 'camino', light: { r: 18, cx: 10, cy: 6 }, fixed: true },
+    { sprite: 'gen:plantBushy', x: 15, y: 9, interact: 'pianta' },
   ],
 };
 
@@ -65,23 +65,25 @@ const cucina: RoomDef = {
   ],
   placements: [
     // back wall: shelf over the counter, front door, coat hook
-    { sprite: 'kitchenShelf', x: 2, y: 1, w: 2, dy: -2, layer: 'wall', interact: 'mensola' },
-    { sprite: 'frontDoorDetailed', x: 7, y: 0, dy: 8, layer: 'wall', interact: 'portaIngresso', fixed: true },
-    { sprite: 'coatHook', x: 9, y: 1, dy: -4, layer: 'wall', interact: 'appendiabiti' },
-    // L-shaped counter: shelf-counter along the back wall, stove and sink along the left wall
-    { sprite: 'counterCorner', x: 1, y: 3, interact: 'ripiano', shadow: false, fixed: true },
-    { sprite: 'counterJars', x: 2, y: 3, interact: 'ripiano', shadow: false, fixed: true },
-    { sprite: 'counterBread', x: 3, y: 3, interact: 'ripiano', shadow: false, fixed: true },
-    { sprite: 'counterFruit', x: 4, y: 3, interact: 'ripiano', shadow: false, fixed: true },
-    { sprite: 'sideStove', x: 1, y: 4, interact: 'fornelli', shadow: false, fixed: true },
-    { sprite: 'sideSink', x: 1, y: 5, interact: 'lavandino', shadow: false, fixed: true },
-    { sprite: 'sideEnd', x: 1, y: 6, dy: 12, interact: 'ripiano', fixed: true },
+    { sprite: 'gen:kitchenShelf', x: 2, y: 1, w: 2, dy: -2, layer: 'wall', interact: 'mensola' },
+    { sprite: 'gen:frontDoor', x: 7, y: 0, dy: 8, layer: 'wall', interact: 'portaIngresso', fixed: true },
+    { sprite: 'gen:coatHook', x: 9, y: 1, dy: -4, layer: 'wall', interact: 'appendiabiti' },
+    // L-shaped counter: one generated picture (drawn in front of the back wall, behind the room);
+    // the old pieces below stay as invisible blockers with their interactions
+    { sprite: 'gen:kitchenCounter', x: 1, y: 3, w: 4, h: 4, solid: false, shadow: false, fixed: true, depthRow: 4 },
+    { sprite: 'counterCorner', x: 1, y: 3, interact: 'ripiano', shadow: false, fixed: true, hidden: true },
+    { sprite: 'counterJars', x: 2, y: 3, interact: 'ripiano', shadow: false, fixed: true, hidden: true },
+    { sprite: 'counterBread', x: 3, y: 3, interact: 'ripiano', shadow: false, fixed: true, hidden: true },
+    { sprite: 'counterFruit', x: 4, y: 3, interact: 'ripiano', shadow: false, fixed: true, hidden: true },
+    { sprite: 'sideStove', x: 1, y: 4, interact: 'fornelli', shadow: false, fixed: true, hidden: true },
+    { sprite: 'sideSink', x: 1, y: 5, interact: 'lavandino', shadow: false, fixed: true, hidden: true },
+    { sprite: 'sideEnd', x: 1, y: 6, dy: 12, interact: 'ripiano', fixed: true, hidden: true },
     // long narrow table against the right wall, chair at the short end and on the long side
-    { sprite: 'kitchenTable', x: 8, y: 4, w: 2, h: 3, dx: 8, interact: 'tavolino', surface: { dy: -10 } },
+    { sprite: 'gen:kitchenTable', x: 8, y: 4, w: 2, h: 3, dx: 8, interact: 'tavolino', surface: { dy: -10 } },
     { sprite: 'gen:diningChair', x: 7, y: 6, dx: 6, turn: 1, interact: 'sedia' },
     { sprite: 'gen:diningChair', x: 9, y: 7, dx: -4, turn: 2, interact: 'sedia' },
     // ant bait in the corner, just in case
-    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
+    { sprite: 'gen:antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
   ],
 };
 /** Small, cramped bedroom: double bed on the left, wardrobe on the right standing off the wall
@@ -95,12 +97,12 @@ const camera: RoomDef = {
   windows: [5],
   doors: [{ x: 5, y: 8, to: 'salone', arrive: { x: 3, y: 3, facing: 'down' } }],
   placements: [
-    { sprite: 'framedPictures', x: 1, y: 1, w: 2, dy: 1, layer: 'wall', interact: 'quadretti' },
-    { sprite: 'bed', x: 1, y: 3, w: 3, h: 4, interact: 'letto' },
-    { sprite: 'nightstand', x: 4, y: 3, interact: 'comodino', light: { r: 34, cx: 8, cy: 4 }, surface: { dy: -24 } },
+    { sprite: 'gen:framedPictures', x: 1, y: 1, w: 2, dy: 1, layer: 'wall', interact: 'quadretti' },
+    { sprite: 'gen:bed', x: 1, y: 3, w: 3, h: 4, interact: 'letto' },
+    { sprite: 'gen:nightstand', x: 4, y: 3, interact: 'comodino', light: { r: 34, cx: 8, cy: 4 }, surface: { dy: -24 } },
     { sprite: 'nook', x: 6, y: 3, w: 2, interact: 'ripostiglio', shadow: false, fixed: true },
-    { sprite: 'wardrobe', x: 6, y: 4, w: 2, interact: 'armadio', fixed: true },
-    { sprite: 'bedsideRug', x: 4, y: 5, w: 2, h: 2, layer: 'floor' },
+    { sprite: 'gen:wardrobe', x: 6, y: 4, w: 2, interact: 'armadio', fixed: true },
+    { sprite: 'gen:bedsideRug', x: 4, y: 5, w: 2, h: 2, layer: 'floor' },
   ],
 };
 
@@ -116,12 +118,12 @@ const corridoio: RoomDef = {
     { x: 8, y: 6, to: 'bagno', arrive: { x: 6, y: 3, facing: 'down' } },
   ],
   placements: [
-    { sprite: 'fridge', x: 1, y: 3, interact: 'frigo' },
-    { sprite: 'credenzaTowels', x: 3, y: 3, interact: 'credenze', surface: { dy: -22 } },
-    { sprite: 'credenzaPot', x: 4, y: 3, interact: 'credenze', surface: { dy: -22 } },
-    { sprite: 'credenzaTowels', x: 5, y: 3, interact: 'credenze', surface: { dy: -22 } },
-    { sprite: 'credenzaPlant', x: 6, y: 3, interact: 'credenze' },
-    { sprite: 'painting', x: 7, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'quadro' },
+    { sprite: 'gen:fridge', x: 1, y: 3, interact: 'frigo' },
+    { sprite: 'gen:credenzaTowels', x: 3, y: 3, interact: 'credenze', surface: { dy: -22 } },
+    { sprite: 'gen:credenzaPot', x: 4, y: 3, interact: 'credenze', surface: { dy: -22 } },
+    { sprite: 'gen:credenzaTowels', x: 5, y: 3, interact: 'credenze', surface: { dy: -22 } },
+    { sprite: 'gen:credenzaPlant', x: 6, y: 3, interact: 'credenze' },
+    { sprite: 'gen:painting', x: 7, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'quadro' },
   ],
 };
 
@@ -135,15 +137,15 @@ const bagno: RoomDef = {
   floor: ['floorBathRamp'],
   doors: [{ x: 6, y: 2, to: 'corridoio', arrive: { x: 8, y: 5, facing: 'up' } }],
   placements: [
-    { sprite: 'mirror', x: 2, y: 0, dy: 10, layer: 'wall', interact: 'specchio', fixed: true },
-    { sprite: 'towelRack', x: 5, y: 1, dy: -2, layer: 'wall', interact: 'portasciugamani', fixed: true },
-    { sprite: 'bathSink', x: 2, y: 3, interact: 'lavandinoBagno', fixed: true },
-    { sprite: 'bidet', x: 1, y: 4, interact: 'bidet', fixed: true },
-    { sprite: 'toilet', x: 1, y: 6, interact: 'water', fixed: true },
-    { sprite: 'bathCabinet', x: 3, y: 7, interact: 'mobiletto', surface: { dy: -20 } },
-    { sprite: 'bathMat', x: 3, y: 4, w: 2, layer: 'floor' },
-    { sprite: 'shower', x: 5, y: 5, w: 3, h: 3, interact: 'doccia', fixed: true },
-    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
+    { sprite: 'gen:mirror', x: 2, y: 0, dy: 10, layer: 'wall', interact: 'specchio', fixed: true },
+    { sprite: 'gen:towelRack', x: 5, y: 1, dy: -2, layer: 'wall', interact: 'portasciugamani', fixed: true },
+    { sprite: 'gen:bathSink', x: 2, y: 3, interact: 'lavandinoBagno', fixed: true },
+    { sprite: 'gen:bidet', x: 1, y: 4, interact: 'bidet', fixed: true },
+    { sprite: 'gen:toilet', x: 1, y: 6, interact: 'water', fixed: true },
+    { sprite: 'gen:bathCabinet', x: 3, y: 7, interact: 'mobiletto', surface: { dy: -20 } },
+    { sprite: 'gen:bathMat', x: 3, y: 4, w: 2, layer: 'floor' },
+    { sprite: 'gen:shower', x: 5, y: 5, w: 3, h: 3, interact: 'doccia', fixed: true },
+    { sprite: 'gen:antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
   ],
 };
 /**
