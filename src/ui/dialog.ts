@@ -25,12 +25,22 @@ export class DialogBox {
     hud.append(this.box);
   }
 
+  private readonly queue: { pages: readonly string[]; onDone?: () => void }[] = [];
+
   get isOpen(): boolean {
     return !this.box.hidden;
   }
 
+  /**
+   * Shows pages; if a dialog is already open, this one waits its turn. (Replacing it would drop
+   * the first one's onDone, and whoever waits for it, an interaction, would wait for ever.)
+   */
   show(pages: readonly string[], onDone?: () => void): void {
     if (pages.length === 0) return;
+    if (this.isOpen) {
+      this.queue.push({ pages, onDone });
+      return;
+    }
     this.pages = pages;
     this.page = 0;
     this.onDone = onDone ?? null;
@@ -60,6 +70,9 @@ export class DialogBox {
     const done = this.onDone;
     this.onDone = null;
     done?.();
+    // the next one waiting, unless the one that just ended opened another (it goes first)
+    const next = this.box.hidden ? this.queue.shift() : undefined;
+    if (next) this.show(next.pages, next.onDone);
   }
 
   private startPage(): void {

@@ -5,7 +5,7 @@ import { content, fetchSealed, passphraseSkipped, savedPassphrase, skipPassphras
 import { showTitle } from './ui/title';
 import { chooseSlot } from './ui/slots';
 import { startCloudSync } from './game/cloudSync';
-import { pendingQuestObjects } from './game/interactions';
+import { interact, pendingQuestObjects } from './game/interactions';
 import { music } from './audio/music';
 import { loadSamples } from './audio/samples';
 import { sfx, unlockAudioOnGesture } from './audio/sfx';
@@ -112,7 +112,7 @@ function announceTrophies(): void {
       if (trophy) await celebrate(`Trofeo: ${trophy.name}!`, 'Ti aspetta nella Hall of Fame');
     }
     if (first && t.newly.length) {
-      await services().dialog.show(['Hai sentito anche tu?', 'Nel corridoio, sotto il quadro, è comparso qualcosa di strano… un portale!', 'Chissà dove porta.']);
+      await new Promise<void>((resolve) => services().dialog.show(['Hai sentito anche tu?', 'Nel corridoio, sotto il quadro, è comparso qualcosa di strano… un portale!', 'Chissà dove porta.'], resolve));
     }
     for (const days of r.newly) {
       const rew = STREAK_REWARDS.find((x) => x.days === days);
@@ -154,7 +154,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 // dev only: lets the headless checks inspect the audio
-if (import.meta.env.DEV) (window as unknown as { __casa: unknown }).__casa = { music, game, store, pending: () => [...pendingQuestObjects()], phone: () => services().phone };
+if (import.meta.env.DEV) (window as unknown as { __casa: unknown }).__casa = { music, game, store, pending: () => [...pendingQuestObjects()], phone: () => services().phone, interact };
 
 /** Every reward, wherever it comes from, is seen and heard: "+N" by the badge, a party on level up. */
 function watchRewards(): void {
