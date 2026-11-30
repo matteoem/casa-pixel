@@ -239,7 +239,7 @@ async function cookAtStove(): Promise<void> {
 
   await tipOnce('cucina', TIPS.cucina);
   // a dish she already makes well: no need to pick the ingredients off the shelf again
-  const played = await cook({ ...recipe, steps: stepsToPlay(recipe, store.state.cookBook[recipe.id]) });
+  const played = await cook({ ...recipe, steps: stepsToPlay(recipe, store.state.cookBook[recipe.id], store.state.pantry) });
   if (!played) return;
   const xpBefore = store.state.xp;
   const openBefore = new Set(openRecipes().map((r) => r.id));

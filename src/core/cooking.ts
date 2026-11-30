@@ -8,7 +8,15 @@ import type { GameState } from './state';
  * cut, stir, pour, heat). Each step earns 1-3 stars, never less: the dish always comes out.
  * Stars feed a separate cooking level that unlocks new recipes in the recipe book.
  */
-export type Step =
+/**
+ * Every step can also say what the dish looks like once it is done (`stage`): the first stage is
+ * the moment it lands on the plate, later ones change the picture (pizza with sauce, baked…).
+ * 'dish' = the finished dish sprite, 'ui:<name>' = a ui sprite, anything else = stages/<name>.
+ * `optional`: played only if its ingredient is in the fridge (and not on the shopping list).
+ */
+export type Step = StepBody & { readonly stage?: string; readonly optional?: boolean };
+
+type StepBody =
   | { readonly kind: 'pick' }
   | { readonly kind: 'cut'; readonly ingredient: string; readonly cuts: number }
   | { readonly kind: 'stir'; readonly turns: number }
@@ -27,13 +35,15 @@ export type Step =
   /** stendi: drag from the centre to the edge until the disc is covered */
   | { readonly kind: 'roll' }
   /** guarnisci: drop the toppings evenly on the four quarters */
-  | { readonly kind: 'garnish'; readonly ingredient: string; readonly pieces: number }
+  | { readonly kind: 'garnish'; readonly ingredients: readonly string[]; readonly pieces: number }
   /** scola: hold to tilt, let go when the water is out (before the pasta falls) */
-  | { readonly kind: 'drain' }
+  | { readonly kind: 'drain'; readonly ingredient?: string }
   /** forma: tap to the beat to shape meatballs / burgers */
   | { readonly kind: 'shape'; readonly count: number; readonly label: string }
   /** condisci: the right number of shakes */
-  | { readonly kind: 'season'; readonly ingredient: string; readonly taps: number };
+  | { readonly kind: 'season'; readonly ingredient: string; readonly taps: number }
+  /** unisci e mescola: what is waiting on the counter goes into the pan, stir until it is one */
+  | { readonly kind: 'combine'; readonly label: string; readonly turns: number };
 
 export type StepKind = Step['kind'];
 
@@ -144,8 +154,23 @@ export function cookLevelFor(xp: number): number {
  * The steps actually played: once a recipe has come out well (2+ stars), she knows what goes in
  * it, so picking the ingredients off the shelf is skipped.
  */
-export function stepsToPlay(recipe: Recipe, record: { readonly best: number; readonly times?: number } | undefined): readonly Step[] {
-  return record && record.best >= 2 ? recipe.steps.filter((s) => s.kind !== 'pick') : recipe.steps;
+export function stepsToPlay(
+  recipe: Recipe,
+  record: { readonly best: number; readonly times?: number } | undefined,
+  pantry: Readonly<Record<string, number>> = {},
+): readonly Step[] {
+  return recipe.steps.filter((s) => {
+    if (s.kind === 'pick') return !(record && record.best >= 2);
+    if (s.optional && 'ingredient' in s && s.ingredient) return (pantry[s.ingredient] ?? 0) > 0;
+    return true;
+  });
+}
+
+/** The sprite (group, name) of a plating stage: see `Step.stage`. */
+export function stageSprite(recipeId: string, stage: string): ['dishes' | 'ui' | 'stages', string] {
+  if (stage === 'dish') return ['dishes', recipeId];
+  if (stage.startsWith('ui:')) return ['ui', stage.slice(3)];
+  return ['stages', stage];
 }
 
 export function unlockedRecipes(book: readonly Recipe[], level: number, bonus: readonly string[] = []): Recipe[] {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { missingFor } from './pantry';
 import { hasSprite } from '../art/sprites';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import {
@@ -10,6 +11,7 @@ import {
   garnishAccuracy,
   medalFor,
   rollAccuracy,
+  stageSprite,
   stepsToPlay,
   seasonAccuracy,
   timingAccuracy,
@@ -81,7 +83,11 @@ describe('recipe book data', () => {
       expect(r.steps[0]?.kind, r.id).toBe('pick');
       expect(r.ingredients.length, r.id).toBeGreaterThanOrEqual(2);
       for (const i of r.ingredients) expect(INGREDIENTS[i], `${r.id}: ${i}`).toBeDefined();
-      for (const s of r.steps) if ('ingredient' in s) expect(r.ingredients, `${r.id}: ${s.ingredient}`).toContain(s.ingredient);
+      for (const s of r.steps) {
+        if (s.optional) continue; // an optional extra (parmesan on pasta) is not part of the shopping
+        if ('ingredient' in s && s.ingredient) expect(r.ingredients, `${r.id}: ${s.ingredient}`).toContain(s.ingredient);
+        if ('ingredients' in s) for (const i of s.ingredients) expect(r.ingredients, `${r.id}: ${i}`).toContain(i);
+      }
       expect(r.unlock, r.id).toBeGreaterThanOrEqual(1);
     }
   });
@@ -234,5 +240,37 @@ describe('variety: no recipe is a monotonous chore', () => {
     expect(stepsToPlay(carbonara, undefined)[0]?.kind).toBe('pick');
     expect(stepsToPlay(carbonara, { best: 1, times: 3 })[0]?.kind).toBe('pick');
     expect(stepsToPlay(carbonara, { best: 2, times: 1 })).toEqual(carbonara.steps.slice(1));
+  });
+});
+
+describe('the dish builds up, step by step', () => {
+  it('every recipe ends on a plate, and every stage has its picture', () => {
+    for (const r of RECIPE_BOOK) {
+      const stages = r.steps.filter((s) => s.stage);
+      expect(stages.length, r.id).toBeGreaterThanOrEqual(1);
+      for (const s of stages) {
+        const [group, name] = stageSprite(r.id, s.stage as string);
+        expect(hasSprite(group, name), `${r.id}: ${s.stage}`).toBe(true);
+      }
+    }
+  });
+
+  it('toppings are real little pieces, not whole ingredients', () => {
+    for (const r of RECIPE_BOOK)
+      for (const s of r.steps) if (s.kind === 'garnish') for (const i of s.ingredients) expect(hasSprite('pieces', i), `${r.id}: ${i}`).toBe(true);
+  });
+
+  it('pasta in bianco: parmesan on top only if there is some, and it stays cookable with an empty fridge', () => {
+    const pasta = RECIPE_BOOK.find((r) => r.id === 'pasta-bianco') as (typeof RECIPE_BOOK)[number];
+    expect(missingFor(pasta, {})).toEqual([]);
+    expect(stepsToPlay(pasta, undefined, {}).some((s) => s.kind === 'grate')).toBe(false);
+    expect(stepsToPlay(pasta, undefined, { parmesan: 1 }).at(-1)?.kind).toBe('grate');
+  });
+
+  it('the couscous with chickpeas, cherry tomatoes and pesto is in the book from the start', () => {
+    const r = RECIPE_BOOK.find((x) => x.id === 'couscous-pesto');
+    expect(r?.unlock).toBe(1);
+    expect(r?.ingredients).toEqual(expect.arrayContaining(['couscous', 'chickpeas', 'tomato', 'pesto']));
+    expect(r?.steps.map((s) => s.kind)).toContain('combine');
   });
 });

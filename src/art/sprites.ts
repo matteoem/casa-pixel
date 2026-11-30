@@ -4,6 +4,8 @@
  *   dishes/<recipe id>.png 40 px, finished dishes
  *   ui/<name>.png          32 px, kitchen tools, delivery, stars, phone app icons (app-<app>)
  *   emotes/<name>.png      20 px, balloons over her head
+ *   stages/<name>.png      40 px, dishes halfway through (plated, before the toppings)
+ *   pieces/<ingredient>.png 12 px, toppings to drop on a plate
  * Generic art (no personal content): it ships in the public build.
  */
 const files = import.meta.glob('../assets/sprites/*/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -14,7 +16,7 @@ for (const [path, url] of Object.entries(files)) {
   if (m && !m[2]?.startsWith('_')) URLS[`${m[1]}/${m[2]}`] = url;
 }
 
-export type SpriteGroup = 'ingredients' | 'dishes' | 'ui' | 'emotes';
+export type SpriteGroup = 'ingredients' | 'dishes' | 'ui' | 'emotes' | 'stages' | 'pieces';
 
 export function spriteUrl(group: SpriteGroup, name: string): string {
   return URLS[`${group}/${name}`] ?? '';

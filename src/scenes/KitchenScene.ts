@@ -8,6 +8,7 @@ import {
   dishStars,
   garnishAccuracy,
   medalFor,
+  stageSprite,
   rollAccuracy,
   seasonAccuracy,
   timingAccuracy,
@@ -21,7 +22,7 @@ import {
   type Step,
 } from '../core/cooking';
 import { shuffle } from '../core/exam';
-import { spriteKey } from '../art/sprites';
+import { spriteKey, type SpriteGroup } from '../art/sprites';
 import { input, type Dir } from '../input/input';
 import { h } from '../ui/modal';
 import { sparkleBurst } from '../ui/juice';
@@ -48,7 +49,6 @@ const FOOD_RAW = 0xd9c7a0;
 
 type Runner = { update(dt: number): void; destroy(): void };
 
-/** At the start of a step, presses are ignored for this long. */
 /** a phone or tablet (finger), not a mouse and keyboard */
 const TOUCH = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 /** What each poured ingredient looks like in the pot and in the stream (water is the default). */
@@ -63,7 +63,23 @@ const LIQUID: Readonly<Record<string, number>> = {
 };
 /** draining pasta: cloudy, starchy water, not the clear water from the jug */
 const PASTA_WATER = 0xd9e3e0;
+/** At the start of a step, presses are ignored for this long. */
 const GRACE_MS = 300;
+
+/** The plate being built: big in the middle when she works on it, small aside otherwise. */
+const PLATE_AT = { x: W / 2, y: 104, scale: 2.4 };
+const PLATE_ASIDE = { x: 34, y: 70, scale: 1 };
+/** Where the food is, inside a 40 px plate sprite (local px): toppings land in this ellipse. */
+const FOOD = { x: 0, y: -1, rx: 14, ry: 9 };
+/** Gestures that happen on the plate once there is one (the rest happen at the stove/board). */
+const ON_PLATE = new Set<Step['kind']>(['garnish', 'season', 'grate', 'pour']);
+/** Seasonings that fall as little pieces (leaves) rather than grains. */
+const LEAFY = new Set(['basil', 'parsley', 'springOnion']);
+/** a times b, per channel (for colouring a batter like a tint would) */
+function multiply(a: number, b: number): number {
+  const ch = (sh: number) => Math.round((((a >> sh) & 255) * ((b >> sh) & 255)) / 255) << sh;
+  return ch(16) | ch(8) | ch(0);
+}
 
 export class KitchenScene extends Phaser.Scene {
   private recipe!: Recipe;
@@ -75,6 +91,11 @@ export class KitchenScene extends Phaser.Scene {
   private ui!: { root: HTMLElement; title: HTMLElement; dots: HTMLElement; tip: HTMLElement; feedback: HTMLElement };
   private exitArmedUntil = 0;
   private finished = false;
+  /** the dish being built, from the moment it is plated: stays across steps */
+  private plate: Phaser.GameObjects.Container | null = null;
+  private plateImg: Phaser.GameObjects.Image | null = null;
+  /** the counter: what is ready and waiting (cut, drained, grated), in little bowls */
+  private bench: { id: string; slot: Phaser.GameObjects.Image; item: Phaser.GameObjects.Image }[] = [];
 
   constructor() {
     super('Kitchen');
@@ -89,6 +110,9 @@ export class KitchenScene extends Phaser.Scene {
     this.runner = null;
     this.layer = [];
     this.listeners = [];
+    this.plate = null;
+    this.plateImg = null;
+    this.bench = [];
   }
 
   create(): void {
@@ -118,6 +142,11 @@ export class KitchenScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.runner?.destroy();
       this.clearLayer();
+      this.plate?.destroy();
+      for (const b of this.bench) {
+        b.slot.destroy();
+        b.item.destroy();
+      }
       root.remove();
       document.getElementById('app')?.classList.remove('cooking');
     });
@@ -163,6 +192,7 @@ export class KitchenScene extends Phaser.Scene {
     this.renderDots();
     if (!step) return this.serve();
     this.clearLayer();
+    if (this.plate) this.focusPlate(this.onPlate(step));
     this.stepStartedAt = performance.now();
     this.ui.tip.dataset.kind = step.kind;
     this.runner = this.makeRunner(step, (accuracy) => this.stepDone(accuracy));
@@ -179,21 +209,27 @@ export class KitchenScene extends Phaser.Scene {
       sparkleBurst(this.ui.feedback, 12);
     } else sfx.confirm();
     this.flash(`${s === 3 ? 'Perfetto!' : s === 2 ? 'Bene!' : 'Ok!'} ${'★'.repeat(s)}${'☆'.repeat(3 - s)}`, s === 3 ? 'great' : 'ok');
+    const step = this.recipe.steps[this.stepIndex];
+    const extra = step ? this.afterStep(step) : 0;
     this.stepIndex++;
     this.renderDots();
-    this.time.delayedCall(1000, () => this.startStep());
+    this.time.delayedCall(1000 + extra, () => this.startStep());
   }
 
   private serve(): void {
     this.finished = true;
     this.clearLayer();
     const dish = dishStars(this.stars);
-    // the finished dish (generated sprite, 40 px shown at 2x) on a soft shadow
     const shadow = this.keep(this.add.graphics());
     shadow.fillStyle(0x000000, 0.14).fillEllipse(W / 2 + 2, 124, 84, 22);
-    const key = spriteKey('dishes', this.recipe.id);
-    const plated = this.keep(this.add.image(W / 2, 100, this.textures.exists(key) ? key : 'cook:plate').setScale(2));
-    this.tweens.add({ targets: plated, scale: { from: 1.6, to: 2 }, duration: 260, ease: 'Back.easeOut' });
+    if (this.plate) {
+      // her dish, as she built it: toppings where she put them
+      this.tweens.add({ targets: this.plate, x: W / 2, y: 92, scale: { from: 1.7, to: 2 }, duration: 300, ease: 'Back.easeOut' });
+    } else {
+      const key = spriteKey('dishes', this.recipe.id);
+      const plated = this.keep(this.add.image(W / 2, 100, this.textures.exists(key) ? key : 'cook:plate').setScale(2));
+      this.tweens.add({ targets: plated, scale: { from: 1.6, to: 2 }, duration: 260, ease: 'Back.easeOut' });
+    }
     for (let i = 0; i < 3; i++) {
       const st = this.keep(this.add.image(W / 2 - 22 + i * 22, 146, i < dish ? 'cook:starOn' : 'cook:starOff').setScale(2).setAlpha(0));
       this.tweens.add({ targets: st, alpha: 1, scale: { from: 3.2, to: 2 }, delay: 300 + i * 250, duration: 220, onStart: () => i < dish && sfx.coin() });
@@ -210,6 +246,135 @@ export class KitchenScene extends Phaser.Scene {
       destroy: () => undefined,
     };
     this.listen('pointerdown', () => this.time.delayedCall(10, () => this.leave(this.stars)));
+  }
+
+  // ---- the dish that builds up ------------------------------------------------------------
+
+  private stageKey(stage: string): string {
+    const [group, name] = stageSprite(this.recipe.id, stage);
+    return spriteKey(group as SpriteGroup, name);
+  }
+
+  /** A topping: the little piece if there is one, else the whole ingredient, smaller. */
+  private pieceKey(id: string): string {
+    const k = spriteKey('pieces', id);
+    return this.textures.exists(k) ? k : `cook:ing:${id}`;
+  }
+
+  private pieceScale(id: string): number {
+    return this.textures.exists(spriteKey('pieces', id)) ? 0.85 : 0.32;
+  }
+
+  private onPlate(step: Step): boolean {
+    return this.plate !== null && (ON_PLATE.has(step.kind) || (step.kind === 'brown' && step.bake === true));
+  }
+
+  private focusPlate(on: boolean): void {
+    if (!this.plate) return;
+    const t = on ? PLATE_AT : PLATE_ASIDE;
+    this.tweens.add({ targets: this.plate, x: t.x, y: t.y, scale: t.scale, duration: 280, ease: 'Quad.easeInOut' });
+  }
+
+  /** world point -> plate-local point */
+  private toPlate(x: number, y: number): { x: number; y: number } {
+    const p = this.plate as Phaser.GameObjects.Container;
+    return { x: (x - p.x) / p.scale, y: (y - p.y) / p.scale };
+  }
+
+  private inFood(l: { x: number; y: number }): boolean {
+    return ((l.x - FOOD.x) / FOOD.rx) ** 2 + ((l.y - FOOD.y) / FOOD.ry) ** 2 <= 1;
+  }
+
+  private randomFoodPoint(): { x: number; y: number } {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * 0.9;
+    return { x: FOOD.x + Math.cos(a) * r * FOOD.rx, y: FOOD.y + Math.sin(a) * r * FOOD.ry };
+  }
+
+  private addTopping(id: string, l: { x: number; y: number }): Phaser.GameObjects.Image {
+    const sc = this.pieceScale(id);
+    const img = this.add.image(Math.round(l.x), Math.round(l.y), this.pieceKey(id)).setScale(sc).setAngle(Math.random() < 0.5 ? 0 : 90);
+    (this.plate as Phaser.GameObjects.Container).add(img);
+    this.tweens.add({ targets: img, scale: { from: sc * 1.7, to: sc }, duration: 170, ease: 'Quad.easeOut' });
+    return img;
+  }
+
+  /** Ingredients that a later step will put on top: they wait on the counter until then. */
+  private laterToppings(): Set<string> {
+    const out = new Set<string>();
+    for (const st of this.recipe.steps.slice(this.stepIndex + 1)) if (st.kind === 'garnish') for (const i of st.ingredients) out.add(i);
+    return out;
+  }
+
+  private benchAdd(id: string): void {
+    if (this.bench.length >= 5) return;
+    const { x, y } = this.benchSlot(this.bench.length);
+    const slot = this.add.image(x, y + 3, 'ui:ramekin').setScale(0.3);
+    const itemScale = this.textures.exists(spriteKey('pieces', id)) ? 1 : 0.4;
+    const item = this.add.image(x, y - 1, this.pieceKey(id)).setScale(0.1);
+    this.tweens.add({ targets: slot, scale: 1.3, duration: 220, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: item, scale: itemScale, duration: 220, delay: 60, ease: 'Back.easeOut' });
+    this.bench.push({ id, slot, item });
+  }
+
+  private benchSlot(i: number): { x: number; y: number } {
+    return { x: W - 16, y: 60 + i * 22 };
+  }
+
+  /** What is on the counter goes into the pan / onto the plate (and leaves the counter). */
+  private benchTake(which: (id: string) => boolean, to: { x: number; y: number }): void {
+    const stay: typeof this.bench = [];
+    for (const b of this.bench) {
+      if (!which(b.id)) {
+        stay.push(b);
+        continue;
+      }
+      this.tweens.add({ targets: b.item, x: to.x, y: to.y, scale: 0.3, alpha: 0, duration: 420, ease: 'Quad.easeIn', onComplete: () => b.item.destroy() });
+      this.tweens.add({ targets: b.slot, alpha: 0, duration: 300, onComplete: () => b.slot.destroy() });
+    }
+    this.bench = stay;
+    stay.forEach((b, i) => {
+      const { y } = this.benchSlot(i);
+      this.tweens.add({ targets: b.slot, y: y + 3, duration: 250 });
+      this.tweens.add({ targets: b.item, y: y - 1, duration: 250 });
+    });
+  }
+
+  /** After a step: what it leaves on the counter, and the plate if the dish changes. Extra pause (ms). */
+  private afterStep(step: Step): number {
+    if (!this.onPlate(step)) {
+      const out = step.kind === 'cut' ? step.ingredient : step.kind === 'drain' ? (step.ingredient ?? 'pasta') : step.kind === 'grate' ? step.ingredient : null;
+      if (out) this.benchAdd(out);
+    }
+    if (!step.stage) return 0;
+    const key = this.stageKey(step.stage);
+    if (!this.plate) {
+      this.platingMoment(key);
+      return 500;
+    }
+    // the same dish, a step further (sauce on the pizza, out of the oven, cream on the cake)
+    (this.plateImg as Phaser.GameObjects.Image).clearTint().setTexture(key);
+    if (step.kind === 'brown' && step.bake) {
+      // what was on top melts a little in the oven
+      for (const o of this.plate.list) if (o !== this.plateImg && o instanceof Phaser.GameObjects.Image) o.setTint(0xfff1cf).setScale(o.scaleX * 1.1);
+    }
+    this.tweens.add({ targets: this.plate, scale: { from: this.plate.scale * 1.1, to: this.plate.scale }, duration: 220, ease: 'Back.easeOut' });
+    sfx.sparkle();
+    return 200;
+  }
+
+  /** The moment it lands on the plate: pot and pan go away, the dish drops in. */
+  private platingMoment(key: string): void {
+    this.clearLayer();
+    const img = this.add.image(0, 0, key);
+    const c = this.add.container(PLATE_AT.x, PLATE_AT.y - 34, [img]).setScale(PLATE_AT.scale).setAlpha(0);
+    this.plate = c;
+    this.plateImg = img;
+    this.tweens.add({ targets: c, y: PLATE_AT.y, alpha: 1, duration: 340, ease: 'Back.easeOut' });
+    sfx.whoosh();
+    const later = this.laterToppings();
+    this.benchTake((id) => !later.has(id), { x: PLATE_AT.x, y: PLATE_AT.y });
+    this.flash('Impiattato!', 'great');
   }
 
   private leave(result: number[] | null): void {
@@ -290,7 +455,7 @@ export class KitchenScene extends Phaser.Scene {
       case 'stir':
         return this.stir(step.turns, done);
       case 'pour':
-        return this.pour(step.ingredient, step.target, done);
+        return this.pour(step.ingredient, step.target, done, this.plate !== null && !step.stage);
       case 'heat':
         return this.heat(step.seconds, done);
       case 'whisk':
@@ -312,13 +477,22 @@ export class KitchenScene extends Phaser.Scene {
       case 'roll':
         return this.roll(done);
       case 'garnish':
-        return this.garnish(step.ingredient, step.pieces, done);
+        return this.garnish(step.ingredients, step.pieces, done);
       case 'drain':
-        return this.drain(done);
+        return this.drain(done, step.ingredient);
       case 'shape':
         return this.shape(step.count, step.label, done);
       case 'season':
         return this.season(step.ingredient, step.taps, done);
+      case 'combine': {
+        // what waits on the counter goes into the pan (except the toppings for later)
+        const later = this.laterToppings();
+        this.benchTake((id) => !later.has(id), { x: W / 2 + 10, y: 104 });
+        return this.stir(step.turns, done, {
+          tip: TOUCH ? `${step.label}: cerchi col dito` : `${step.label}: ▲ ▶ ▼ ◀ in ordine`,
+          pan: true,
+        });
+      }
     }
   }
 
@@ -483,13 +657,14 @@ export class KitchenScene extends Phaser.Scene {
   private stir(
     turns: number,
     done: (a: number) => void,
-    opts: { tip?: string; bowl?: boolean; msPerTurn?: number; from?: number; to?: string } = {},
+    opts: { tip?: string; bowl?: boolean; pan?: boolean; msPerTurn?: number; from?: number; to?: string } = {},
   ): Runner {
     if (opts.tip) this.ui.tip.textContent = opts.tip;
     else this.say('Mescola: fai dei cerchi col dito', 'Mescola: ▲ ▶ ▼ ◀ in ordine');
     const cx = W / 2;
     const cy = 104;
-    if (opts.bowl) this.keep(this.add.image(cx, cy + 4, 'ui:bowl').setScale(2.6));
+    if (opts.pan) this.keep(this.add.image(cx + 10, cy + 2, 'ui:pan').setScale(2.6));
+    else if (opts.bowl) this.keep(this.add.image(cx, cy + 4, 'ui:bowl').setScale(2.6));
     else this.keep(this.add.image(cx, cy + 6, 'cook:pot').setScale(1.6));
     const food = this.keep(this.add.graphics());
     const spoon = this.keep(this.add.image(cx, cy, 'cook:spoon').setOrigin(0.5, 0.85));
@@ -559,14 +734,16 @@ export class KitchenScene extends Phaser.Scene {
 
   // ---- pour: hold, let go at the mark -------------------------------------------------------
 
-  private pour(ingredient: string, target: number, done: (a: number) => void): Runner {
+  private pour(ingredient: string, target: number, done: (a: number) => void, drizzle = false): Runner {
     const what = (INGREDIENTS[ingredient]?.name ?? '').toLowerCase();
     this.say(`Versa ${what}: tieni premuto, lascia sul segno`, `Versa ${what}: tieni A, lascia sul segno`);
-    const cx = W / 2 - 16;
-    const cy = 118;
-    this.keep(this.add.image(cx, cy, 'cook:pot').setScale(1.4));
+    // on the plate (oil on pasta, sauce on the pizza, cream on the cake) or into the pot
+    const plated = this.plate !== null;
+    const cx = plated ? PLATE_AT.x - 12 : W / 2 - 16;
+    const cy = plated ? PLATE_AT.y + 4 : 118;
+    if (!plated) this.keep(this.add.image(cx, cy, 'cook:pot').setScale(1.4));
     const content = this.keep(this.add.graphics());
-    const bottle = this.keep(this.add.image(cx + 30, 62, `cook:ing:${ingredient}`).setScale(1.5).setOrigin(0.5, 0.7));
+    const bottle = this.keep(this.add.image(cx + 30, plated ? 50 : 62, `cook:ing:${ingredient}`).setScale(1.5).setOrigin(0.5, 0.7));
     const stream = this.keep(this.add.graphics());
     const gauge = this.keep(this.add.graphics());
     const gx = W - 52;
@@ -588,9 +765,9 @@ export class KitchenScene extends Phaser.Scene {
       gauge.fillStyle(0x78ab80, 0.7).fillRect(gx, ty - 5, 14, 10);
       gauge.fillStyle(liquid).fillRect(gx + 2, gy + gh * (1 - level), 10, gh * level);
       gauge.fillStyle(0x2a1719).fillRect(gx - 4, ty, 22, 1);
-      content.clear().fillStyle(liquid, 0.25 + level * 0.6).fillEllipse(cx, cy - 6, 30 + level * 40, 12 + level * 18);
+      if (!plated) content.clear().fillStyle(liquid, 0.25 + level * 0.6).fillEllipse(cx, cy - 6, 30 + level * 40, 12 + level * 18);
       stream.clear();
-      if (pouring) stream.fillStyle(liquid).fillRect(cx + 12, 72, 3, cy - 78);
+      if (pouring) stream.fillStyle(liquid).fillRect(cx + 12, plated ? 60 : 72, 3, cy - (plated ? 66 : 78));
     };
     const finish = () => {
       if (ended) return;
@@ -598,6 +775,14 @@ export class KitchenScene extends Phaser.Scene {
       pouring = false;
       flow.level(0);
       draw();
+      if (drizzle && this.plate) {
+        // oil (or sauce) on the dish: a glossy zigzag that stays
+        const d = this.add.graphics();
+        d.lineStyle(0.8, liquid, 0.8);
+        const n = 3 + Math.round(level * 4);
+        for (let i = 0; i < n; i++) d.lineBetween(-10 + (i * 20) / n, -6 + (i % 2) * 8, -10 + ((i + 1) * 20) / n, -6 + ((i + 1) % 2) * 8);
+        this.plate.add(d);
+      }
       this.tweens.add({ targets: bottle, angle: 0, duration: 200 });
       this.time.delayedCall(300, () => done(pourAccuracy(level, target)));
     };
@@ -741,13 +926,23 @@ export class KitchenScene extends Phaser.Scene {
     this.say(`${label}: tocca per iniziare`, `${label}: A per iniziare`);
     const cx = W / 2;
     const cy = 104;
-    // in the oven: the dish itself browns on its tray; on the stove: the ingredient in the pan
-    if (bake) this.keep(this.add.image(cx, cy + 6, 'ui:pizzaTray').setScale(2.6));
-    else this.keep(this.add.image(cx + 10, cy + 2, 'ui:pan').setScale(2.6));
+    // in the oven: the dish being built (on the plate) or a plain batter in its tin;
+    // on the stove: the ingredient in the pan. Never the finished dish before it is finished.
+    const onPlate = bake && this.plate !== null;
+    if (!bake) this.keep(this.add.image(cx + 10, cy + 2, 'ui:pan').setScale(2.6));
+    else if (!onPlate) this.keep(this.add.image(cx, cy + 2, 'ui:cakeTin').setScale(2.4));
     const flames = [-14, 0, 14].map((dx) => this.keep(this.add.image(cx + dx, cy + 40, 'cook:flame0').setScale(0.8)));
-    const food = bake
-      ? this.keep(this.add.image(cx, cy, spriteKey('dishes', this.recipe.id)).setScale(1.6))
-      : this.keep(this.add.image(cx - 2, cy - 4, `cook:ing:${ingredient}`).setScale(1.3));
+    const batter = bake && !onPlate ? this.keep(this.add.graphics()) : null;
+    const piece = bake ? null : this.keep(this.add.image(cx - 2, cy - 4, `cook:ing:${ingredient}`).setScale(1.3));
+    const BATTER = 0xf2d48a;
+    const food = {
+      setTint: (c: number) => {
+        if (onPlate) this.plateImg?.setTint(c);
+        else if (batter) batter.clear().fillStyle(multiply(BATTER, c)).fillEllipse(cx, cy - 2, 58, 30);
+        else piece?.setTint(c);
+      },
+    };
+    food.setTint(0xffffff);
     const sizzle = this.keep(this.add.graphics());
     const gauge = this.keep(this.add.graphics());
     const lo = 0.55;
@@ -859,11 +1054,15 @@ export class KitchenScene extends Phaser.Scene {
   private grate(ingredient: string, strokes: number, done: (a: number) => void): Runner {
     this.say('Grattugia: avanti e indietro col dito', 'Grattugia: ◀ ▶ alternati');
     const cx = W / 2;
+    // on a plated dish the grater hangs above it and the cheese lands on the food
+    const plated = this.plate !== null;
+    const top = plated ? 26 : 60;
+    const tall = plated ? 36 : 52;
     const g = this.keep(this.add.graphics());
-    g.fillStyle(0x2a1719).fillRect(cx - 31, 60, 62, 52).fillStyle(0xbcc3d6).fillRect(cx - 30, 61, 60, 50);
+    g.fillStyle(0x2a1719).fillRect(cx - 31, top, 62, tall).fillStyle(0xbcc3d6).fillRect(cx - 30, top + 1, 60, tall - 2);
     g.fillStyle(0x596179);
-    for (let y = 66; y < 108; y += 6) for (let x = cx - 26; x < cx + 26; x += 6) g.fillRect(x, y, 3, 2);
-    const cheese = this.keep(this.add.image(cx, 82, `cook:ing:${ingredient}`).setScale(1.2));
+    for (let y = top + 6; y < top + tall - 4; y += 6) for (let x = cx - 26; x < cx + 26; x += 6) g.fillRect(x, y, 3, 2);
+    const cheese = this.keep(this.add.image(cx, top + tall / 2, `cook:ing:${ingredient}`).setScale(plated ? 0.9 : 1.2));
     const pile = this.keep(this.add.graphics());
     let count = 0;
     let started = 0;
@@ -876,8 +1075,9 @@ export class KitchenScene extends Phaser.Scene {
       count++;
       sfx.grate();
       cheese.x = cx + dir * 16;
+      if (plated) this.addTopping('parmesan', this.randomFoodPoint());
       const k = Math.min(1, count / strokes);
-      pile.clear().fillStyle(0xfde9a0).fillTriangle(cx - 8 - 18 * k, 150, cx + 8 + 18 * k, 150, cx, 146 - 22 * k);
+      if (!plated) pile.clear().fillStyle(0xfde9a0).fillTriangle(cx - 8 - 18 * k, 150, cx + 8 + 18 * k, 150, cx, 146 - 22 * k);
       pile.fillStyle(0xf6d36a).fillTriangle(cx - 4 - 10 * k, 150, cx + 4 + 10 * k, 150, cx, 148 - 14 * k);
       if (count >= strokes) {
         ended = true;
@@ -1032,29 +1232,35 @@ export class KitchenScene extends Phaser.Scene {
 
   // ---- guarnisci --------------------------------------------------------------------------
 
-  private garnish(ingredient: string, pieces: number, done: (a: number) => void): Runner {
-    const name = INGREDIENTS[ingredient]?.name ?? '';
-    this.say(`Guarnisci: ${pieces} pezzi di ${name.toLowerCase()}, sparsi bene`, `Guarnisci: ${pieces} pezzi di ${name.toLowerCase()} (croce e A)`);
-    const cx = W / 2;
-    const cy = 106;
-    const R = 46;
-    const base = this.keep(this.add.graphics());
-    base.fillStyle(0xe2c088).fillCircle(cx, cy, R + 3).fillStyle(Phaser.Display.Color.HexStringToColor(this.recipe.color).color).fillCircle(cx, cy, R);
-    base.lineStyle(1, 0xffffff, 0.25).lineBetween(cx - R, cy, cx + R, cy).lineBetween(cx, cy - R, cx, cy + R);
+  private garnish(ingredients: readonly string[], pieces: number, done: (a: number) => void): Runner {
+    const names = ingredients.map((i) => (INGREDIENTS[i]?.name ?? i).toLowerCase());
+    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
+    this.say(`Guarnisci con ${list}: ${pieces} pezzi, sparsi bene`, `Guarnisci con ${list}: ${pieces} pezzi (croce e A)`);
+    // never on thin air: if somehow nothing is plated yet, the finished dish is the base
+    if (!this.plate) this.platingMoment(spriteKey('dishes', this.recipe.id));
+    this.benchTake((id) => ingredients.includes(id), { x: PLATE_AT.x, y: PLATE_AT.y - 30 });
     const counts = [0, 0, 0, 0];
-    const cursor = this.keep(this.add.rectangle(cx, cy, 10, 10).setStrokeStyle(1, 0xfffaf0));
     let placed = 0;
-    let cur = { x: cx, y: cy };
+    const next = () => ingredients[placed % ingredients.length] as string;
+    // the next piece, see-through, follows the cross (and shows what comes next)
+    const ghost = this.keep(this.add.image(PLATE_AT.x, PLATE_AT.y, this.pieceKey(next())).setAlpha(0.55));
+    const fit = () => ghost.setTexture(this.pieceKey(next())).setScale(this.pieceScale(next()) * PLATE_AT.scale);
+    fit();
+    let cur = { x: PLATE_AT.x, y: PLATE_AT.y };
     const drop = (x: number, y: number) => {
-      if (placed >= pieces) return;
-      if ((x - cx) ** 2 + (y - cy) ** 2 > R * R) return;
+      if (placed >= pieces || !this.plate) return;
+      const l = this.toPlate(x, y);
+      if (!this.inFood(l)) return;
+      const id = next();
       placed++;
-      const q = (x >= cx ? 1 : 0) + (y >= cy ? 2 : 0);
+      const q = (l.x >= FOOD.x ? 1 : 0) + (l.y >= FOOD.y ? 2 : 0);
       counts[q] = (counts[q] ?? 0) + 1;
-      const piece = this.keep(this.add.image(x, y, `cook:ing:${ingredient}`).setScale(0.45));
-      this.tweens.add({ targets: piece, scale: { from: 0.8, to: 0.45 }, duration: 160 });
+      this.addTopping(id, l);
       sfx.blip();
-      if (placed >= pieces) this.time.delayedCall(300, () => done(garnishAccuracy(counts)));
+      if (placed >= pieces) {
+        ghost.setVisible(false);
+        this.time.delayedCall(300, () => done(garnishAccuracy(counts)));
+      } else fit();
     };
     this.listen('pointerdown', (p) => drop(p.x, p.y));
     return {
@@ -1063,7 +1269,7 @@ export class KitchenScene extends Phaser.Scene {
         if (d) {
           const sp = (dt / 1000) * 70;
           cur = { x: cur.x + (d === 'left' ? -sp : d === 'right' ? sp : 0), y: cur.y + (d === 'up' ? -sp : d === 'down' ? sp : 0) };
-          cursor.setPosition(cur.x, cur.y);
+          ghost.setPosition(cur.x, cur.y);
         }
         input.consumeDirPress();
         if (input.consumeA()) drop(cur.x, cur.y);
@@ -1074,8 +1280,9 @@ export class KitchenScene extends Phaser.Scene {
 
   // ---- scola ------------------------------------------------------------------------------
 
-  private drain(done: (a: number) => void): Runner {
-    this.say('Scola: tieni premuto, lascia prima che cada la pasta', 'Scola: tieni A, lascia prima che cada la pasta');
+  private drain(done: (a: number) => void, ingredient = 'pasta'): Runner {
+    const what = (INGREDIENTS[ingredient]?.name ?? 'la pasta').toLowerCase();
+    this.say(`Scola ${what}: tieni premuto, lascia prima che cadano`, `Scola ${what}: tieni A, lascia prima che cadano`);
     const cx = W / 2 - 20;
     const cy = 96;
     // above the stream: the water shows coming out from under the lip
@@ -1182,9 +1389,20 @@ export class KitchenScene extends Phaser.Scene {
     const amount = `${taps} ${taps === 1 ? 'pizzico' : 'pizzichi'} di ${name.toLowerCase()}`;
     this.say(`Condisci: ${amount}, né più né meno`, `Condisci: ${amount} (A)`);
     const cx = W / 2;
-    this.keep(this.add.image(cx, 128, spriteKey('dishes', this.recipe.id)).setScale(1.4).setAlpha(0.9));
-    const shaker = this.keep(this.add.image(cx, 70, `cook:ing:${ingredient}`).setScale(1.5).setAngle(160));
+    const plate = this.plate;
+    if (!plate) {
+      // still at the stove: into the sauce in the pan
+      this.keep(this.add.image(cx + 10, 116, 'ui:pan').setScale(2.4));
+      this.keep(this.add.graphics()).fillStyle(Phaser.Display.Color.HexStringToColor(this.recipe.color).color).fillEllipse(cx, 112, 52, 20);
+    }
+    // a shaker is tipped over; leaves (basil, parsley) are just held above the dish
+    const leafy = LEAFY.has(ingredient);
+    const shaker = this.keep(this.add.image(cx, plate ? 46 : 70, `cook:ing:${ingredient}`).setScale(leafy ? 1.1 : 1.5).setAngle(leafy ? -15 : 160));
     const grains = this.keep(this.add.graphics());
+    // on the plate the grains stay on the dish (they move with it)
+    const plateGrains = plate ? this.add.graphics() : null;
+    if (plate && plateGrains) plate.add(plateGrains);
+    const grainColor = ingredient === 'chili' ? 0xb4473f : ingredient === 'salt' ? 0xfffaf0 : 0x2a1719;
     let count = 0;
     let idle = 0;
     let ended = false;
@@ -1193,9 +1411,19 @@ export class KitchenScene extends Phaser.Scene {
       count++;
       idle = 0;
       sfx.salt();
-      this.tweens.add({ targets: shaker, y: 76, yoyo: true, duration: 70 });
-      grains.fillStyle(ingredient === 'basil' ? 0x44833c : ingredient === 'chili' ? 0xb4473f : ingredient === 'salt' ? 0xfffaf0 : 0x2a1719);
-      for (let i = 0; i < 6; i++) grains.fillRect(cx - 10 + Math.random() * 20, 112 + Math.random() * 22, 1, 1);
+      this.tweens.add({ targets: shaker, y: shaker.y + 6, yoyo: true, duration: 70 });
+      if (plate && LEAFY.has(ingredient) && this.textures.exists(spriteKey('pieces', ingredient))) {
+        this.addTopping(ingredient, this.randomFoodPoint());
+      } else if (plateGrains) {
+        plateGrains.fillStyle(grainColor);
+        for (let i = 0; i < 6; i++) {
+          const pt = this.randomFoodPoint();
+          plateGrains.fillRect(pt.x, pt.y, 0.45, 0.45);
+        }
+      } else {
+        grains.fillStyle(grainColor);
+        for (let i = 0; i < 6; i++) grains.fillRect(cx - 10 + Math.random() * 20, 106 + Math.random() * 12, 1, 1);
+      }
     };
     this.listen('pointerdown', shake);
     return {
