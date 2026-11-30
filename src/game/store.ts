@@ -1,6 +1,8 @@
 import { gameNowOf } from '../core/calendar';
 import { browserStore, loadState, saveState } from '../core/save';
 import type { GameState } from '../core/state';
+import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
+import { unlockEverything } from '../core/debug';
 
 /**
  * The single source of truth at runtime: current state, saved on every change, observable by
@@ -19,6 +21,8 @@ class Store {
     if (import.meta.env.DEV) {
       const coins = new URLSearchParams(window.location.search).get('monetine');
       if (coins && /^\d+$/.test(coins)) this.current = { ...this.current, coins: Number(coins) };
+      // ?sblocca: every recipe, app and ingredient, to test the cooking and the sounds directly
+      if (new URLSearchParams(window.location.search).has('sblocca')) this.current = unlockEverything(this.current, RECIPE_BOOK, Object.keys(INGREDIENTS));
     }
   }
 

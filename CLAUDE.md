@@ -17,7 +17,7 @@ Se quel file non c'è, chiedi all'utente di clonare il repo privato in `referenc
 - `node tools/play.mjs <url> <outDir> "<script>"`: pilota il gioco in Edge headless e fa screenshot (token: U D L R A B P, w<ms>, s<nome>).
 - `node tools/check-rotate.mjs <url>`: regressione dell'avviso "Gira il telefono".
 - `/lab.html` (solo dev): laboratorio sprite, avatar ingrandito con tutte le pose e la camminata animata.
-- Parametri del gioco per le prove: `?ora=HH` (ora reale finta: messaggi e quiz in chat; la luce della casa segue invece la fase del giorno di gioco, core/calendar.ts), `?stanza=camera|corridoio|bagno|salone|cucina` (parti da lì), `?monetine=N` (solo in sviluppo).
+- Parametri del gioco per le prove: `?ora=HH` (ora reale finta: messaggi e quiz in chat; la luce della casa segue invece la fase del giorno di gioco, core/calendar.ts), `?stanza=camera|corridoio|bagno|salone|cucina` (parti da lì), `?monetine=N` e `?sblocca` (solo in sviluppo; `?sblocca` apre tutte le app e le ricette, riempie il frigo, salta il tutorial e porta a 500 monetine; resta nel salvataggio di sviluppo alla prima azione).
 - `node tools/check-offline.mjs [url]`: con `npx vite preview` attivo, verifica che la build riparta senza rete.
 - `node tools/import-quiz.mjs`: scarica la banca dati dei quiz patente (listato ministeriale, dati pubblici) in `public/quiz/` (JSON ridotto + immagini). Si rilancia solo se esce un listato nuovo.
 - `npm run nuovi`: importa le immagini messe in `reference/nuovi/poster/` (poster del Negozio; `nome__60.jpg` = prezzo, `regalo-nome.jpg` = gia' suo e appeso) e `reference/nuovi/galleria/` (`nome__14.jpg` = livello), le aggiunge al bundle, crea `reference/nuovi/anteprima.png` e sigilla. Le gia' importate vengono saltate.
