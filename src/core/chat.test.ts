@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { quizToday } from './calendar';
-import { addChatEntry, answerChatQuiz, CHAT_QUIZ_REWARD, chatQuizzesDue, pickChoice, pickQuestionIndex } from './chat';
+import { addChatEntry, answerChatQuiz, assignChatQuestion, CHAT_QUIZ_REWARD, chatQuizzesDue, pickChoice } from './chat';
 import { newState } from './state';
 
 const at = (h: number, m = 0, d = 1) => new Date(2026, 11, d, h, m);
@@ -24,10 +24,11 @@ describe('chat: quiz questions from him', () => {
     expect(chatQuizzesDue(at(22))[0]?.id).not.toBe(chatQuizzesDue(at(22, 0, 2))[0]?.id);
   });
 
-  it('the question is the same every time she opens the chat that day', () => {
+  it('the question is drawn at random the first time, then it stays (no re-rolling for an easy one)', () => {
     const id = chatQuizzesDue(at(22))[0]?.id ?? '';
-    expect(pickQuestionIndex(id, 7000)).toBe(pickQuestionIndex(id, 7000));
-    expect(pickQuestionIndex(id, 7000)).toBeLessThan(7000);
+    const s = assignChatQuestion(newState(), id, 'q123');
+    expect(s.chatQuizPick[id]).toBe('q123');
+    expect(assignChatQuestion(s, id, 'q999').chatQuizPick[id]).toBe('q123');
   });
 
   it('answered once: right pays more, wrong still counts as a quiz done', () => {

@@ -2323,3 +2323,48 @@ img.delivery-logo {
 .receipt-bonus {
   color: #3d7a52;
 }
+
+/* iOS: no double-tap zoom anywhere (lists can still scroll) */
+*,
+*::before,
+*::after {
+  touch-action: manipulation;
+}
+
+body,
+#game,
+canvas {
+  touch-action: none;
+}
+
+.veil-viewer {
+  background: rgba(24, 20, 37, 0.85) !important;
+  z-index: 7;
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+
+.viewer-img {
+  height: calc(var(--px) * 120);
+  max-height: 70vh;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  border: calc(var(--px) * 1.2) solid var(--wood);
+  outline: calc(var(--px) * 0.8) solid var(--wood-dark);
+  background: var(--paper-light);
+}
+
+.viewer-title {
+  color: #ffe9ad;
+  font-size: calc(var(--px) * 8);
+}
+
+.viewer-caption {
+  color: var(--paper);
+  font-size: calc(var(--px) * 5.5);
+}

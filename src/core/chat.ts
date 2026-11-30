@@ -38,11 +38,13 @@ export function chatQuizzesDue(now: Date): { id: string; time: string }[] {
   return CHAT_QUIZ_SLOTS.filter((s) => minutesOf(s.time) <= nowMin).map((s) => ({ id: `${day}:${s.slot}`, time: s.time }));
 }
 
-/** Which question of the bank goes with a chat quiz: fixed for that id. */
-export function pickQuestionIndex(id: string, bankSize: number): number {
-  let h = 2166136261;
-  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return (h >>> 0) % Math.max(1, bankSize);
+/**
+ * The question of a chat quiz is drawn at random the first time it is shown, then kept: reopening
+ * the chat never swaps it for an easier one.
+ */
+export function assignChatQuestion(state: GameState, id: string, questionId: string): GameState {
+  if (state.chatQuizPick[id]) return state;
+  return { ...state, chatQuizPick: { ...state.chatQuizPick, [id]: questionId } };
 }
 
 export const CHAT_QUIZ_REWARD = { right: { xp: 4, coins: 3 }, wrong: { xp: 2, coins: 1 } } as const;

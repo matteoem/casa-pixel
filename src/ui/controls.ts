@@ -57,6 +57,12 @@ export function mountControls(root: HTMLElement, target: Input): void {
 
   // iOS: block double-tap zoom and long-press menus anywhere in the app.
   root.addEventListener('dblclick', (e) => e.preventDefault());
+  // iOS Safari ignores user-scalable=no: block pinch zoom (its own gesture events) and zooming
+  // with two fingers anywhere on the page
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend'] as const) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 

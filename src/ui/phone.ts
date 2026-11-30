@@ -10,7 +10,7 @@ import { buy, movePoster, POSTER_SLOTS, posterSlotOf } from '../core/shop';
 import { music } from '../audio/music';
 import { audioSettings, saveAudioSettings } from '../audio/settings';
 import { statsView } from '../core/stats';
-import { answerChatQuiz, chatQuizzesDue, pickChoice, pickQuestionIndex } from '../core/chat';
+import { answerChatQuiz, assignChatQuestion, chatQuizzesDue, pickChoice } from '../core/chat';
 import { callHim } from '../core/calendar';
 import { nextLockedRecipe } from '../core/pantry';
 import { unlockedRecipes } from '../core/cooking';
@@ -26,7 +26,7 @@ import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { runPracticeFlow } from '../game/quizFlows';
 import { loadBank } from '../quiz/bank';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
-import { choose, think } from './overlays';
+import { choose, think, viewImage } from './overlays';
 
 /**
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
@@ -561,7 +561,13 @@ export class Phone implements Modal {
     const it = content().shop?.find((x) => x.id === id);
     if (!it) return;
     if (store.state.owned.includes(id)) return this.managePoster(id);
-    const pick = await choose(this.hud, this.modals, `${it.title}`, [`Compra per ● ${it.price}`, 'Lascia stare']);
+    // she can look at it big before deciding
+    let pick: number | null;
+    for (;;) {
+      pick = await choose(this.hud, this.modals, `${it.title}`, [`Compra per ● ${it.price}`, 'Guardalo in grande', 'Lascia stare']);
+      if (pick !== 1) break;
+      await viewImage(this.hud, this.modals, it.big, it.title, `● ${it.price} monetine`);
+    }
     if (pick !== 0) return;
     const r = buy(store.state, it);
     if (!r.ok) {
@@ -579,7 +585,7 @@ export class Phone implements Modal {
     if (!it) return;
     const hung = posterSlotOf(store.state, id) !== null;
     const pick = await choose(this.hud, this.modals, it.title, ['Guarda', hung ? 'Sposta' : 'Appendi', ...(hung ? ['Togli dal muro'] : []), 'Lascia stare']);
-    if (pick === 0) await think(this.hud, this.modals, [it.title], it.big);
+    if (pick === 0) await viewImage(this.hud, this.modals, it.big, it.title);
     else if (pick === 1) {
       const s = store.state;
       const labels = POSTER_SLOTS.map((slot) => {
@@ -724,7 +730,15 @@ export class Phone implements Modal {
       if (this.view !== 'messaggi') return;
       if (bank) {
         for (const q of due) {
-          const question = bank.questions[pickQuestionIndex(q.id, bank.questions.length)];
+          // drawn at random once (half the time from the chapters she should review), then kept
+          let qid = store.state.chatQuizPick[q.id];
+          if (!qid) {
+            const review = statsView(store.state, t, bank.chapters).review.map((x) => x.chapter);
+            const pool = review.length && Math.random() < 0.5 ? bank.questions.filter((x) => review.includes(x.chapter)) : bank.questions;
+            qid = pool[Math.floor(Math.random() * pool.length)]?.id ?? '';
+            store.set(assignChatQuestion(store.state, q.id, qid));
+          }
+          const question = bank.questions.find((x) => x.id === qid);
           if (!question) continue;
           const img = question.image ? [Object.assign(h('img', 'chat-quiz-img'), { src: imageSrc(question.image), alt: '' })] : [];
           const nodes = [his(line('chat.quiz', ['Domanda per te, amore: vero o falso?'])[0] ?? '', q.time, [h('div', 'chat-quiz-text', question.text), ...img])];

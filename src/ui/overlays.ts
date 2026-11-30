@@ -187,3 +187,22 @@ export function askPassphrase(root: HTMLElement, tryIt: (p: string) => Promise<b
     window.setTimeout(() => input.focus(), 50);
   });
 }
+
+// ---- picture viewer: a poster or a photo, big, centred ----------------------------------------
+
+export function viewImage(hud: HTMLElement, modals: ModalStack, src: string, title: string, caption = ''): Promise<void> {
+  return new Promise((resolve) => {
+    const img = Object.assign(h('img', 'viewer-img'), { src, alt: '' });
+    const box = h('div', 'viewer', undefined, [img, h('div', 'viewer-title', title), ...(caption ? [h('div', 'viewer-caption', caption)] : []), h('div', 'panel-hint', 'tocca o A per chiudere')]);
+    const veil = h('div', 'veil veil-viewer', undefined, [box]);
+    hud.append(veil);
+    const close = () => {
+      modals.remove(modal);
+      veil.remove();
+      resolve();
+    };
+    const modal: Modal = { onKey: (k) => (k === 'a' || k === 'b' || k === 'start' ? close() : undefined) };
+    veil.onclick = close;
+    modals.push(modal);
+  });
+}
