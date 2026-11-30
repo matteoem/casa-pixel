@@ -21,7 +21,7 @@ export const POSTER_SLOTS: readonly PosterSlot[] = [
   { id: 'corridoio-9', room: 'corridoio', x: 9, label: 'Corridoio, verso il salone' },
   { id: 'bagno-3', room: 'bagno', x: 3, label: 'Bagno, accanto allo specchio' },
   { id: 'corridoio-2', room: 'corridoio', x: 2, label: 'Corridoio, accanto al frigo' },
-  { id: 'cucina-7', room: 'cucina', x: 7, label: 'Cucina, accanto alla porta' },
+  { id: 'cucina-7', room: 'cucina', x: 8, label: 'Cucina, accanto alla porta' },
   { id: 'bagno-4', room: 'bagno', x: 4, label: 'Bagno, vicino al portasciugamani' },
   { id: 'camera-3', room: 'camera', x: 3, label: 'Camera, sopra il letto' },
   { id: 'salone-1', room: 'salone', x: 1, label: 'Salone, sopra la lampada' },

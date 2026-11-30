@@ -62,7 +62,7 @@ const cucina: RoomDef = {
   placements: [
     // back wall: shelf over the counter, front door, coat hook
     { sprite: 'kitchenShelf', x: 2, y: 1, w: 2, dy: -2, layer: 'wall', interact: 'mensola' },
-    { sprite: 'frontDoorDetailed', x: 8, y: 0, dy: 8, layer: 'wall', interact: 'portaIngresso' },
+    { sprite: 'frontDoorDetailed', x: 7, y: 0, dy: 8, layer: 'wall', interact: 'portaIngresso' },
     { sprite: 'coatHook', x: 9, y: 1, dy: -4, layer: 'wall', interact: 'appendiabiti' },
     // L-shaped counter: shelf-counter along the back wall, stove and sink along the left wall
     { sprite: 'counterCorner', x: 1, y: 3, interact: 'ripiano', shadow: false },
@@ -145,7 +145,7 @@ const bagno: RoomDef = {
 /** Rooms built so far. Doors to missing rooms show a "coming soon" line instead. */
 export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno };
 
-export const START = { room: 'cucina' as RoomId, x: 8, y: 3, facing: 'down' as const };
+export const START = { room: 'cucina' as RoomId, x: 7, y: 3, facing: 'down' as const };
 
 /** Where to start: ?stanza=<id> (for previews) puts her just inside that room, else the kitchen. */
 export function startPosition(search: string): { room: RoomId; x: number; y: number; facing: 'up' | 'down' | 'left' | 'right' } {
