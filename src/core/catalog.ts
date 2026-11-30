@@ -72,10 +72,22 @@ const HOUSE_NAMES: Partial<Record<PieceSprite, string>> = {
 };
 
 export function itemName(sprite: PieceSprite): string {
-  return FURNITURE_SHOP.find((e) => e.sprite === sprite)?.name ?? HOUSE_NAMES[sprite] ?? 'Mobile';
+  return FURNITURE_SHOP.find((e) => e.sprite === sprite)?.name ?? EXTRA_NAMES.get(sprite) ?? HOUSE_NAMES[sprite] ?? 'Mobile';
 }
 
 export type BuyResult = { ok: true; state: GameState } | { ok: false; reason: 'monetine' | 'già tuo' | 'non si colora' | 'non esiste' };
+
+/** Pieces that are not for sale (advent, streak rewards): their name and how they behave. */
+const EXTRA_NAMES = new Map<string, string>();
+export function registerPiece(sprite: PieceSprite, name: string, template: Template): void {
+  EXTRA_NAMES.set(sprite, name);
+  registerTemplate(sprite, template);
+}
+
+/** A fresh id for one more piece of this kind. */
+export function newUid(state: GameState, sprite: PieceSprite): string {
+  return nextUid(state, sprite);
+}
 
 function nextUid(state: GameState, sprite: PieceSprite): string {
   const home = homeOf(state.home, ROOMS);

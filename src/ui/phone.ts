@@ -33,13 +33,15 @@ import { furnitureDataUrl } from '../art/textures';
 import { TINTABLE, TINTS, type TintId } from '../art/tints';
 import type { FurnitureKey, PieceSprite } from '../art/furniture';
 import { arrange } from '../game/arrange';
+import { ADVENT, adventToday, adventView, openAdvent, quizzesOn } from '../core/advent';
+import { QUIZ_GOAL } from '../core/state';
 import { askPassphrase, choose, think, viewImage } from './overlays';
 
 /**
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
+type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
 
 type ShopTab = 'poster' | 'musica' | 'mobili' | 'tinte' | 'miei';
 const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'miei'];
@@ -52,6 +54,7 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'galleria', label: 'Galleria', icon: '🖼️', color: '#5b83bf' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
   { id: 'arreda', label: 'Arreda', icon: '🛋️', color: '#7a5a8c' },
+  { id: 'avvento', label: 'Avvento', icon: '🎄', color: '#b4473f' },
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'statistiche', label: 'Statistiche', icon: '📊', color: '#3f7f8c' },
   { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
@@ -80,7 +83,13 @@ function appIcon(app: { id: AppId; icon: string }): HTMLElement {
   if (!url) return h('span', 'app-icon', app.icon);
   return h('span', 'app-icon sprite', undefined, [Object.assign(h('img', ''), { src: url, alt: '' })]);
 }
-const visibleApps = () => APPS.filter((a) => !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string));
+/** The advent calendar is on the phone in December and until Epiphany. */
+function christmasTime(): boolean {
+  const d = now();
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+}
+const visibleApps = () =>
+  APPS.filter((a) => (a.id === 'avvento' ? christmasTime() : !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string)));
 
 export class Phone implements Modal {
   private veil: HTMLElement | null = null;
@@ -183,6 +192,7 @@ export class Phone implements Modal {
     else if (view === 'delivery') this.renderDelivery();
     else if (view === 'chiama') void this.renderChiama();
     else if (view === 'arreda') this.renderArreda();
+    else if (view === 'avvento') this.renderAvvento();
     else if (view === 'impostazioni') this.renderImpostazioni();
     else this.renderFoto();
   }
@@ -602,6 +612,64 @@ export class Phone implements Modal {
     this.go('negozio');
   }
 
+  // ---- the advent calendar ---------------------------------------------------------------
+
+  private renderAvvento(): void {
+    const t = now();
+    const today = adventToday(store.state, t);
+    const view = adventView(store.state, t);
+    const body = h('div', 'app-body');
+    const after = today.day === null && t.getMonth() !== 11 ? true : today.day === null;
+    const done = quizzesOn(store.state, t);
+    body.append(
+      h(
+        'div',
+        'app-sub',
+        after
+          ? 'Buone feste! Ecco quello che hai trovato.'
+          : today.status === 'ready'
+            ? 'La casella di oggi è pronta: aprila!'
+            : today.status === 'opened'
+              ? 'Casella di oggi aperta. A domani!'
+              : `Fai i ${QUIZ_GOAL} quiz di oggi per aprire la casella (${Math.min(done, QUIZ_GOAL)}/${QUIZ_GOAL}).`,
+      ),
+    );
+    const grid = h('div', 'advent-grid');
+    view.forEach((st, i) => {
+      const item = ADVENT[i];
+      const cell = h('button', `advent-cell ${st}${st === 'today' && today.status === 'ready' ? ' ready' : ''}`);
+      if (st === 'opened' && item) cell.append(Object.assign(h('img', 'advent-pic'), { src: furnitureDataUrl(item.sprite), alt: '' }));
+      else cell.append(h('span', 'advent-num', String(i + 1)));
+      cell.onclick = () => void this.openBox(i + 1, st);
+      this.items.push(cell);
+      grid.append(cell);
+    });
+    body.append(grid);
+    this.screen.append(this.header('Avvento'), body);
+    this.sel = Math.min(Math.max(0, (today.day ?? 1) - 1), this.items.length - 1);
+    this.highlight();
+  }
+
+  private async openBox(day: number, st: string): Promise<void> {
+    const item = ADVENT[day - 1];
+    if (st === 'opened' && item) {
+      await think(this.hud, this.modals, [`${day} dicembre: ${item.name}.`]);
+      return;
+    }
+    if (st === 'missed') return void think(this.hud, this.modals, ['Questa casella è rimasta chiusa.']);
+    if (st === 'future') return void think(this.hud, this.modals, ['Ancora un po\' di pazienza!']);
+    const r = openAdvent(store.state, now());
+    if (!r) {
+      sfx.cancel();
+      await think(this.hud, this.modals, [`Prima i ${QUIZ_GOAL} quiz di oggi: poi la casella si apre.`]);
+      return;
+    }
+    store.set(r.state);
+    sfx.levelUp();
+    await think(this.hud, this.modals, [`Casella ${day}: c'è un regalo per te!`, 'Il pacco ti aspetta in cortile, vicino al cancello.']);
+    this.go('avvento');
+  }
+
   // ---- Arreda: the backpack, and the way into the arrange mode --------------------------
 
   private renderArreda(): void {
@@ -757,7 +825,8 @@ export class Phone implements Modal {
     const apps = visibleApps();
     if (this.sel >= apps.length) this.sel = 0;
     apps.forEach((app, i) => {
-      const badge = app.id === 'messaggi' && unread ? unread : app.id === 'promemoria' && todo ? todo : 0;
+      const advent = app.id === 'avvento' && adventToday(store.state, now()).status === 'ready' ? 1 : 0;
+      const badge = app.id === 'messaggi' && unread ? unread : app.id === 'promemoria' && todo ? todo : advent;
       const tile = h('button', 'app-tile', undefined, [
         appIcon(app),
         h('span', 'app-label', app.label),

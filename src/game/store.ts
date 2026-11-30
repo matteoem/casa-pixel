@@ -50,6 +50,12 @@ export function now(): Date {
   const d = new Date();
   const forced = new URLSearchParams(window.location.search).get('ora');
   if (forced !== null && /^\d{1,2}$/.test(forced)) d.setHours(Number(forced), 0, 0, 0);
+  // dev only: ?data=2026-12-03 to try the advent calendar (and anything else tied to a date)
+  const date = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('data') : null;
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const [y, m, dd] = date.split('-').map(Number) as [number, number, number];
+    d.setFullYear(y, m - 1, dd);
+  }
   return d;
 }
 

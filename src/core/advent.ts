@@ -1,0 +1,86 @@
+import type { PieceSprite } from '../art/furniture';
+import { newUid, registerPiece } from './catalog';
+import type { Template } from './home';
+import { QUIZ_GOAL, type GameState } from './state';
+import { dayKey } from './time';
+
+/**
+ * The advent calendar (1-24 December): every day she does the day's 10 quizzes, she can open
+ * that day's box and a Christmas decoration arrives as a parcel. A missed day stays closed.
+ * The 24th is the big tree. The decorations stay hers after the holidays.
+ */
+export interface AdventItem {
+  readonly sprite: PieceSprite;
+  readonly name: string;
+  readonly template: Template;
+}
+
+export const ADVENT: readonly AdventItem[] = [
+  { sprite: 'gen:xmasTreeSmall', name: 'Alberello di Natale', template: { interact: 'natale' } },
+  { sprite: 'gen:xmasLights', name: 'Lucine colorate', template: { layer: 'wall', w: 2, dy: 22, interact: 'natale', light: { r: 30, cx: 16, cy: 6 } } },
+  { sprite: 'gen:xmasWreath', name: 'Ghirlanda', template: { layer: 'wall', dy: 16, interact: 'natale' } },
+  { sprite: 'gen:xmasStocking', name: 'Calza della Befana', template: { layer: 'wall', dy: 18, dx: 2, interact: 'natale' } },
+  { sprite: 'gen:snowman', name: 'Pupazzo di neve', template: { interact: 'natale' } },
+  { sprite: 'gen:nativity', name: 'Presepe', template: { w: 2, interact: 'presepe' } },
+  { sprite: 'gen:poinsettia', name: 'Stella di Natale', template: { interact: 'pianta' } },
+  { sprite: 'gen:nutcracker', name: 'Schiaccianoci', template: { interact: 'natale' } },
+  { sprite: 'gen:gingerbreadHouse', name: 'Casetta di pan di zenzero', template: { interact: 'natale' } },
+  { sprite: 'gen:xmasCookies', name: 'Biscotti e latte', template: { interact: 'natale', solid: false } },
+  { sprite: 'gen:xmasStar', name: 'Stella dorata', template: { layer: 'wall', dy: 14, interact: 'natale' } },
+  { sprite: 'gen:xmasCandles', name: 'Candele', template: { interact: 'natale', light: { r: 26, cx: 8, cy: 3 } } },
+  { sprite: 'gen:xmasGifts', name: 'Pila di regali', template: { interact: 'regali' } },
+  { sprite: 'gen:reindeer', name: 'Renna di legno', template: { interact: 'natale' } },
+  { sprite: 'gen:mistletoe', name: 'Vischio', template: { layer: 'wall', dy: 4, dx: 2, interact: 'vischio' } },
+  { sprite: 'gen:xmasGarland', name: 'Festone di pino', template: { layer: 'wall', w: 3, dy: 22, interact: 'natale' } },
+  { sprite: 'gen:snowGlobe', name: 'Palla di neve', template: { interact: 'natale', solid: false } },
+  { sprite: 'gen:sled', name: 'Slittino', template: { w: 2, interact: 'natale' } },
+  { sprite: 'gen:plaidBlanket', name: 'Plaid scozzese', template: { interact: 'natale', solid: false } },
+  { sprite: 'gen:hotChocolate', name: 'Cioccolata calda', template: { interact: 'natale', solid: false } },
+  { sprite: 'gen:xmasLantern', name: 'Lanterna natalizia', template: { interact: 'natale', light: { r: 26, cx: 6, cy: 12 } } },
+  { sprite: 'gen:angel', name: 'Angioletto', template: { interact: 'natale', solid: false } },
+  { sprite: 'gen:adventCalendar', name: 'Calendario dell\'avvento', template: { layer: 'wall', w: 2, dy: 8, interact: 'natale' } },
+  { sprite: 'gen:xmasTreeBig', name: 'Il grande albero di Natale', template: { w: 2, interact: 'albero', light: { r: 50, cx: 16, cy: 24 } } },
+];
+
+for (const a of ADVENT) registerPiece(a.sprite, a.name, a.template);
+
+/** The day of the advent calendar (1-24), or null outside 1-24 December. */
+function adventDay(now: Date): number | null {
+  const [, mm, dd] = dayKey(now).split('-').map(Number);
+  return mm === 12 && dd !== undefined && dd >= 1 && dd <= 24 ? dd : null;
+}
+
+/** Quizzes answered on this real day (any mode: practice, delivery, exam). */
+export function quizzesOn(state: GameState, now: Date): number {
+  return Object.values(state.quizDays[dayKey(now)] ?? {}).reduce((a, [answered]) => a + answered, 0);
+}
+
+export type AdventStatus = 'none' | 'locked' | 'ready' | 'opened';
+
+export function adventToday(state: GameState, now: Date): { day: number | null; status: AdventStatus } {
+  const day = adventDay(now);
+  if (day === null) return { day, status: 'none' };
+  if (state.advent.includes(dayKey(now))) return { day, status: 'opened' };
+  return { day, status: quizzesOn(state, now) >= QUIZ_GOAL ? 'ready' : 'locked' };
+}
+
+/** Opens today's box: the decoration goes out as a parcel. Null if it can't be opened. */
+export function openAdvent(state: GameState, now: Date): { state: GameState; item: AdventItem } | null {
+  const { day, status } = adventToday(state, now);
+  if (day === null || status !== 'ready') return null;
+  const item = ADVENT[day - 1] as AdventItem;
+  const parcel = { uid: newUid(state, item.sprite), sprite: item.sprite };
+  return { item, state: { ...state, advent: [...state.advent, dayKey(now)], parcels: [...state.parcels, parcel] } };
+}
+
+/** The 24 boxes as she sees them on this day. */
+export function adventView(state: GameState, now: Date): ('opened' | 'today' | 'missed' | 'future')[] {
+  const today = adventDay(now) ?? (dayKey(now).slice(5) >= '12-25' ? 25 : 0);
+  const year = dayKey(now).slice(0, 4);
+  return ADVENT.map((_, i) => {
+    const d = i + 1;
+    if (state.advent.includes(`${year}-12-${String(d).padStart(2, '0')}`)) return 'opened';
+    if (d === today) return 'today';
+    return d < today ? 'missed' : 'future';
+  });
+}

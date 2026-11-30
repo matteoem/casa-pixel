@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { hasSprite } from '../art/sprites';
+import { ADVENT, adventToday, adventView, openAdvent } from './advent';
+import { newState, type GameState } from './state';
+import { dayKey } from './time';
+
+const dec = (d: number, h = 18) => new Date(2026, 11, d, h);
+/** a state where `n` quizzes were answered on that real day */
+const quizzed = (s: GameState, at: Date, n: number): GameState => ({ ...s, quizDays: { ...s.quizDays, [dayKey(at)]: { segnali: [n, 0] } } });
+
+describe('advent calendar', () => {
+  it('24 decorations, one per day, the big tree on the 24th, all with their picture', () => {
+    expect(ADVENT).toHaveLength(24);
+    expect(ADVENT[23]?.sprite).toBe('gen:xmasTreeBig');
+    for (const a of ADVENT) expect(hasSprite('furniture', a.sprite.slice(4)), a.sprite).toBe(true);
+  });
+
+  it('only from the 1st to the 24th of December', () => {
+    expect(adventToday(newState(), new Date(2026, 10, 30, 18)).day).toBeNull();
+    expect(adventToday(newState(), dec(1)).day).toBe(1);
+    expect(adventToday(newState(), dec(24)).day).toBe(24);
+    expect(adventToday(newState(), dec(25)).day).toBeNull();
+  });
+
+  it("today's box opens once the 10 quizzes of today are done", () => {
+    const t = dec(3);
+    expect(adventToday(quizzed(newState(), t, 9), t).status).toBe('locked');
+    expect(adventToday(quizzed(newState(), t, 10), t).status).toBe('ready');
+    expect(openAdvent(quizzed(newState(), t, 9), t)).toBeNull();
+  });
+
+  it('opening it: the decoration comes as a parcel, and the box stays open', () => {
+    const t = dec(3);
+    const r = openAdvent(quizzed(newState(), t, 12), t);
+    if (!r) throw new Error('should open');
+    expect(r.item.sprite).toBe(ADVENT[2]?.sprite);
+    expect(r.state.parcels.map((p) => p.sprite)).toEqual([ADVENT[2]?.sprite]);
+    expect(adventToday(r.state, t).status).toBe('opened');
+    expect(openAdvent(r.state, t)).toBeNull();
+  });
+
+  it('a missed day stays closed; the calendar shows what she found', () => {
+    let s = quizzed(newState(), dec(1), 10);
+    s = (openAdvent(s, dec(1)) as { state: GameState }).state;
+    const view = adventView(s, dec(3));
+    expect(view[0]).toBe('opened');
+    expect(view[1]).toBe('missed');
+    expect(view[2]).toBe('today');
+    expect(view[3]).toBe('future');
+  });
+});

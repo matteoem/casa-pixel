@@ -2817,3 +2817,57 @@ body.arranging .tutorial-goal {
     opacity: 1;
   }
 }
+
+/* ---- advent calendar --------------------------------------------------------------------- */
+
+.advent-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: calc(var(--px) * 1.5);
+  margin-top: calc(var(--px) * 2);
+}
+
+.advent-cell {
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: calc(var(--px) * 0.8) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+  background: #8d2e35;
+  color: #fde07a;
+  font: inherit;
+  font-size: calc(var(--px) * 7);
+  touch-action: manipulation;
+}
+
+.advent-cell.opened {
+  background: #f4eddf;
+}
+
+.advent-cell.missed {
+  background: #64202c;
+  color: #b4473f;
+  opacity: 0.6;
+}
+
+.advent-cell.future {
+  background: #2b4f43;
+  color: #78ab80;
+}
+
+.advent-cell.today {
+  background: #b4473f;
+  box-shadow: 0 0 0 calc(var(--px) * 0.8) #fde07a;
+}
+
+.advent-cell.ready {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.advent-pic {
+  max-width: 80%;
+  max-height: 80%;
+  image-rendering: pixelated;
+}
