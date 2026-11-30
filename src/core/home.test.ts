@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { RoomDef } from '../world/types';
+import { addToBackpack, composeRoom, defaultHome, homeOf, placeItem, placementProblem, stillWorks, toBackpack, type HomeState } from './home';
+
+// a 7x8 room: back wall rows 0-2, floor rows 3-6 between the side trims, door at the bottom
+const room: RoomDef = {
+  id: 'camera',
+  name: 'Prova',
+  width: 7,
+  height: 8,
+  floor: ['floorWood'],
+  windows: [2],
+  doors: [{ x: 3, y: 7, to: 'salone', arrive: { x: 3, y: 3, facing: 'down' } }],
+  placements: [
+    { sprite: 'framedPictures', x: 4, y: 1, layer: 'wall', interact: 'quadretti' },
+    { sprite: 'bed', x: 1, y: 3, w: 2, h: 2, interact: 'letto' },
+    { sprite: 'nightstand', x: 5, y: 3, interact: 'comodino' },
+    { sprite: 'bedsideRug', x: 3, y: 4, w: 2, layer: 'floor' },
+    { sprite: 'shower', x: 5, y: 5, fixed: true, interact: 'doccia' },
+  ],
+};
+const rooms = { camera: room };
+
+describe('the house as she arranged it', () => {
+  it('at first everything is where the real floor plan puts it; fixed pieces are not items', () => {
+    const home = defaultHome(rooms);
+    expect(home.backpack).toEqual([]);
+    expect(home.placed.map((p) => p.sprite)).toEqual(['framedPictures', 'bed', 'nightstand', 'bedsideRug']);
+    expect(home.placed.every((p) => p.room === 'camera')).toBe(true);
+    // the composed room is the original one
+    expect(composeRoom(room, home, rooms).placements.map((p) => [p.sprite, p.x, p.y])).toEqual(
+      expect.arrayContaining(room.placements.map((p) => [p.sprite, p.x, p.y])),
+    );
+    expect(composeRoom(room, home, rooms).placements).toHaveLength(room.placements.length);
+  });
+
+  it('moving a piece keeps how it looks and what it does', () => {
+    const home = defaultHome(rooms);
+    const stand = home.placed.find((p) => p.sprite === 'nightstand');
+    if (!stand) throw new Error('no nightstand');
+    const moved = placeItem(home, stand, 'camera', 5, 4, rooms);
+    const p = composeRoom(room, moved, rooms).placements.find((x) => x.sprite === 'nightstand');
+    expect([p?.x, p?.y, p?.interact]).toEqual([5, 4, 'comodino']);
+  });
+
+  it('into the backpack and out again, in another room too', () => {
+    let home: HomeState = defaultHome(rooms);
+    const stand = home.placed.find((p) => p.sprite === 'nightstand');
+    if (!stand) throw new Error('no nightstand');
+    home = toBackpack(home, stand.uid);
+    expect(home.placed.some((p) => p.uid === stand.uid)).toBe(false);
+    expect(home.backpack.map((b) => b.uid)).toEqual([stand.uid]);
+    home = placeItem(home, home.backpack[0] as HomeState['backpack'][number], 'camera', 4, 6, rooms);
+    expect(home.backpack).toEqual([]);
+    expect(home.placed.find((p) => p.uid === stand.uid)).toMatchObject({ room: 'camera', x: 4, y: 6 });
+  });
+
+  it('what arrives in a parcel goes into the backpack', () => {
+    const home = addToBackpack(defaultHome(rooms), { uid: 'lamp#1', sprite: 'floorLamp' });
+    expect(home.backpack).toEqual([{ uid: 'lamp#1', sprite: 'floorLamp' }]);
+  });
+});
+
+describe('where a piece can go', () => {
+  const home = defaultHome(rooms);
+  const stand = home.placed.find((p) => p.sprite === 'nightstand') as HomeState['placed'][number];
+  const pics = home.placed.find((p) => p.sprite === 'framedPictures') as HomeState['placed'][number];
+  const rug = home.placed.find((p) => p.sprite === 'bedsideRug') as HomeState['placed'][number];
+
+  it('on the floor, not on the walls or outside', () => {
+    expect(placementProblem(room, home, stand, 4, 3, rooms)).toBeNull();
+    expect(placementProblem(room, home, stand, 0, 4, rooms)).toBe('fuori');
+    expect(placementProblem(room, home, stand, 3, 2, rooms)).toBe('fuori');
+    expect(placementProblem(room, home, stand, 3, 7, rooms)).toBe('fuori');
+  });
+
+  it('not on top of another piece (a rug can go under things, but not on another rug)', () => {
+    expect(placementProblem(room, home, stand, 1, 3, rooms)).toBe('occupato');
+    expect(placementProblem(room, home, stand, 5, 5, rooms)).toBe('occupato'); // the fixed shower
+    expect(placementProblem(room, home, stand, 3, 4, rooms)).toBeNull(); // on the rug
+    expect(placementProblem(room, home, rug, 1, 5, rooms)).toBeNull();
+  });
+
+  it('wall pieces only on a free stretch of the back wall', () => {
+    expect(placementProblem(room, home, pics, 5, 0, rooms)).toBeNull();
+    expect(placementProblem(room, home, pics, 2, 0, rooms)).toBe('occupato'); // the window
+    expect(placementProblem(room, home, pics, 0, 0, rooms)).toBe('fuori');
+    expect(placementProblem(room, home, stand, 4, 0, rooms)).toBe('fuori');
+  });
+
+  it('never blocks the way: every door and every piece that matters stays reachable', () => {
+    // the door is at (3,7): its inner tile (3,6) must stay free
+    expect(placementProblem(room, home, stand, 3, 6, rooms)).toBe('blocca');
+    // boxing the bed in: (1,5) and (2,5) are its only free sides once (3,3)/(3,4) are taken
+    let h = placeItem(home, stand, 'camera', 3, 3, rooms);
+    const big = { uid: 'x#1', sprite: 'credenzaPot' as const };
+    h = addToBackpack(h, big);
+    h = placeItem(h, big, 'camera', 3, 4, rooms);
+    const third = { uid: 'x#2', sprite: 'credenzaPot' as const };
+    h = addToBackpack(h, third);
+    h = placeItem(h, third, 'camera', 1, 5, rooms);
+    const fourth = { uid: 'x#3', sprite: 'credenzaPot' as const };
+    expect(placementProblem(room, addToBackpack(h, fourth), fourth, 2, 5, rooms)).toBe('blocca');
+  });
+});
+
+describe('the real house', () => {
+  it('as built, every room works: doors connected, bed, stove, fridge, armchair, shower reachable', async () => {
+    const { ROOMS } = await import('../world/rooms');
+    const home = defaultHome(ROOMS);
+    for (const def of Object.values(ROOMS)) if (def) expect(stillWorks(composeRoom(def, home, ROOMS)), def.id).toBe(true);
+  });
+
+  it('a new game has no arrangement saved: the default house until she moves something', async () => {
+    const { newState } = await import('./state');
+    const { ROOMS } = await import('../world/rooms');
+    expect(newState().home).toBeNull();
+    expect(homeOf(newState().home, ROOMS)).toEqual(defaultHome(ROOMS));
+  });
+});

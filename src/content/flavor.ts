@@ -13,6 +13,7 @@ export const FLAVOR: Record<InteractionId, readonly string[]> = {
   camino: ['Il vecchio camino.', 'È pieno di roba e non si accende più da anni.'],
   scorrevole: ['La parete scorrevole di legno e vetro.', 'Sempre chiusa a metà: ormai è una porta.'],
   portaIngresso: ['La porta di casa.', 'Per oggi basta uscire.'],
+  poltroncina: ['Una poltrona in più.', 'Perfetta per leggere un po\'.'],
   mensola: ['Il ripiano con un po\' di tutto sopra.'],
   ripiano: ['Il piano della cucina. C\'è sempre qualcosa appoggiato.'],
   lavandino: ['Il lavandino.', 'Per fortuna i piatti sono già lavati.'],

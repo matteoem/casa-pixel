@@ -26,13 +26,24 @@ import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { runPracticeFlow } from '../game/quizFlows';
 import { loadBank } from '../quiz/bank';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
+import { buyFurniture, buyTint, FURNITURE_SHOP, itemName, ownedTints, TINT_PRICE } from '../core/catalog';
+import { homeOf } from '../core/home';
+import { ROOMS } from '../world/rooms';
+import { furnitureDataUrl } from '../art/textures';
+import { TINTABLE, TINTS, type TintId } from '../art/tints';
+import type { FurnitureKey } from '../art/furniture';
+import { arrange } from '../game/arrange';
 import { askPassphrase, choose, think, viewImage } from './overlays';
 
 /**
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
+type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
+
+type ShopTab = 'poster' | 'musica' | 'mobili' | 'tinte' | 'miei';
+const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'miei'];
+const SHOP_TAB_LABEL: Record<ShopTab, string> = { poster: 'Poster', musica: 'Musica', mobili: 'Mobili', tinte: 'Tinte', miei: 'I miei poster' };
 
 const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'promemoria', label: 'Promemoria', icon: '📝', color: '#e3ae3d' },
@@ -40,6 +51,7 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'chiama', label: 'Chiamata', icon: '📞', color: '#4f8a63' },
   { id: 'galleria', label: 'Galleria', icon: '🖼️', color: '#5b83bf' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
+  { id: 'arreda', label: 'Arreda', icon: '🛋️', color: '#7a5a8c' },
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'statistiche', label: 'Statistiche', icon: '📊', color: '#3f7f8c' },
   { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
@@ -55,6 +67,7 @@ const GATED: Partial<Record<AppId, string>> = {
   cartelli: 'allenamento',
   statistiche: 'statistiche',
   negozio: 'negozio',
+  arreda: 'arreda',
 };
 /** The pixel-art icon of an app (from the generated sheet), or its emoji if there is none. */
 /** The picture of a finished dish (generated sprite). */
@@ -169,6 +182,7 @@ export class Phone implements Modal {
     else if (view === 'ricettario') this.renderRicettario();
     else if (view === 'delivery') this.renderDelivery();
     else if (view === 'chiama') void this.renderChiama();
+    else if (view === 'arreda') this.renderArreda();
     else if (view === 'impostazioni') this.renderImpostazioni();
     else this.renderFoto();
   }
@@ -498,25 +512,27 @@ export class Phone implements Modal {
 
   // ---- shop: posters, music, and her posters (move / take down) --------------------------
 
-  private shopTab: 'poster' | 'musica' | 'miei' = 'poster';
+  private shopTab: ShopTab = 'poster';
 
   private renderNegozio(): void {
     const s = store.state;
-    const tabs = (['poster', 'musica', 'miei'] as const).map((t) => {
-      const b = h('button', `shop-tab ${this.shopTab === t ? 'active' : ''}`, t === 'poster' ? 'Poster' : t === 'musica' ? 'Musica' : 'I miei poster');
+    const tabs = SHOP_TABS.map((t) => {
+      const b = h('button', `shop-tab ${this.shopTab === t ? 'active' : ''}`, SHOP_TAB_LABEL[t]);
       b.onclick = () => this.switchTab(t);
       return b;
     });
     const body = h('div', 'app-body');
     if (this.shopTab === 'poster') this.fillPosterShop(body);
     else if (this.shopTab === 'musica') this.fillMusicShop(body);
+    else if (this.shopTab === 'mobili') this.fillFurnitureShop(body);
+    else if (this.shopTab === 'tinte') this.fillTintShop(body);
     else this.fillMyPosters(body);
     this.screen.append(this.header('Negozio'), h('div', 'shop-tabs', undefined, tabs), h('div', 'app-sub', `Monetine: ● ${s.coins} · ◀ ▶ cambia scheda`), body);
     this.sel = Math.min(this.sel, Math.max(0, this.items.length - 1));
     this.highlight();
   }
 
-  private switchTab(t: 'poster' | 'musica' | 'miei'): void {
+  private switchTab(t: ShopTab): void {
     this.shopTab = t;
     this.sel = 0;
     this.go('negozio');
@@ -524,12 +540,94 @@ export class Phone implements Modal {
 
   /** ◀ ▶ switch tabs inside the shop (called from onKey). */
   private shopTabKey(k: MenuKey): boolean {
-    const order = ['poster', 'musica', 'miei'] as const;
-    const i = order.indexOf(this.shopTab);
-    if (k === 'left' && i > 0) this.switchTab(order[i - 1] ?? 'poster');
-    else if (k === 'right' && i < order.length - 1) this.switchTab(order[i + 1] ?? 'miei');
+    const i = SHOP_TABS.indexOf(this.shopTab);
+    if (k === 'left' && i > 0) this.switchTab(SHOP_TABS[i - 1] ?? 'poster');
+    else if (k === 'right' && i < SHOP_TABS.length - 1) this.switchTab(SHOP_TABS[i + 1] ?? 'miei');
     else return false;
     return true;
+  }
+
+  // ---- furniture and colours: bought here, delivered as a parcel ------------------------
+
+  private fillFurnitureShop(body: HTMLElement): void {
+    body.append(h('div', 'app-sub', 'Arriva un pacco davanti alla porta d\'ingresso, in cucina.'));
+    for (const e of FURNITURE_SHOP) {
+      body.append(this.row(furnitureDataUrl(e.sprite), e.name, `● ${e.price}`, '', () => void this.buyPiece(e.id)));
+    }
+  }
+
+  private async buyPiece(id: string): Promise<void> {
+    const e = FURNITURE_SHOP.find((x) => x.id === id);
+    if (!e) return;
+    const pick = await choose(this.hud, this.modals, e.name, [`Compra per ● ${e.price}`, 'Lascia stare']);
+    if (pick !== 0) return;
+    const r = buyFurniture(store.state, id);
+    if (!r.ok) {
+      await think(this.hud, this.modals, [r.reason === 'monetine' ? `Servono ${e.price} monetine: un po' di quiz e ci siamo!` : 'Non si può.']);
+      return;
+    }
+    store.set(r.state);
+    sfx.purchase();
+    await think(this.hud, this.modals, [`${e.name}: ordinato!`, 'Il pacco ti aspetta davanti alla porta d\'ingresso.']);
+    this.go('negozio');
+  }
+
+  private fillTintShop(body: HTMLElement): void {
+    body.append(h('div', 'app-sub', `Un colore comprato resta tuo: lo cambi quando vuoi da Arreda. ● ${TINT_PRICE} l'uno.`));
+    const seen = new Set<string>();
+    for (const sprite of Object.keys(TINTABLE) as FurnitureKey[]) {
+      const group = sprite.startsWith('chair') ? 'sedia' : sprite;
+      if (seen.has(group)) continue;
+      seen.add(group);
+      const have = ownedTints(store.state, sprite);
+      for (const t of Object.keys(TINTS) as TintId[]) {
+        if (have.includes(t)) continue;
+        const title = `${itemName(sprite)} · ${TINTS[t].name}`;
+        body.append(this.row(furnitureDataUrl(sprite, t), title, `● ${TINT_PRICE}`, '', () => void this.buyColour(sprite, t, title)));
+      }
+    }
+  }
+
+  private async buyColour(sprite: FurnitureKey, tint: TintId, title: string): Promise<void> {
+    const pick = await choose(this.hud, this.modals, title, [`Compra per ● ${TINT_PRICE}`, 'Lascia stare']);
+    if (pick !== 0) return;
+    const r = buyTint(store.state, sprite, tint);
+    if (!r.ok) {
+      await think(this.hud, this.modals, [r.reason === 'monetine' ? `Servono ${TINT_PRICE} monetine.` : 'Ce l\'hai già.']);
+      return;
+    }
+    store.set(r.state);
+    sfx.purchase();
+    await think(this.hud, this.modals, [`${title}: è tuo!`, 'Da Arreda prendi il mobile e premi "Colore".']);
+    this.go('negozio');
+  }
+
+  // ---- Arreda: the backpack, and the way into the arrange mode --------------------------
+
+  private renderArreda(): void {
+    const home = homeOf(store.state.home, ROOMS);
+    const body = h('div', 'app-body');
+    const fix = h('button', 'shop-item arrange-start', undefined, [h('div', 'shop-info', undefined, [h('div', 'shop-title', '🛋️ Sistema questa stanza'), h('div', 'shop-price', 'Sposta i mobili dove sei adesso')])]);
+    fix.onclick = () => {
+      this.close();
+      void arrange();
+    };
+    this.items.push(fix);
+    body.append(fix);
+    if (store.state.parcels.length) body.append(h('div', 'app-sub', `📦 ${store.state.parcels.length} ${store.state.parcels.length === 1 ? 'pacco' : 'pacchi'} da aprire davanti alla porta d'ingresso.`));
+    body.append(h('div', 'quest-title', `Nello zaino (${home.backpack.length})`));
+    if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));
+    for (const it of home.backpack) {
+      body.append(
+        this.row(furnitureDataUrl(it.sprite, it.tint), itemName(it.sprite), 'Posalo in questa stanza', '', () => {
+          this.close();
+          void arrange(it);
+        }),
+      );
+    }
+    this.screen.append(this.header('Arreda'), body);
+    this.sel = Math.min(this.sel, Math.max(0, this.items.length - 1));
+    this.highlight();
   }
 
   private row(img: string | null, title: string, sub: string, cls: string, onClick: () => void): HTMLElement {

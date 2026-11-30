@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { FURNITURE } from '../art/furniture';
+import { TINTABLE } from '../art/tints';
+import { ROOMS } from '../world/rooms';
+import { buyFurniture, buyTint, FURNITURE_SHOP, openParcel, ownedTints, TINT_PRICE } from './catalog';
+import { homeOf, templateOf } from './home';
+import { newState } from './state';
+
+const rich = () => ({ ...newState(), coins: 1000 });
+
+describe('furniture shop', () => {
+  it('every piece for sale exists, has a price and a name', () => {
+    expect(FURNITURE_SHOP.length).toBeGreaterThan(5);
+    for (const e of FURNITURE_SHOP) {
+      expect(e.sprite in FURNITURE, e.id).toBe(true);
+      expect(e.price).toBeGreaterThan(0);
+      expect(e.name.length).toBeGreaterThan(2);
+    }
+  });
+
+  it('buying: the coins go, a parcel comes (not straight into the house)', () => {
+    const lamp = FURNITURE_SHOP.find((e) => e.sprite === 'floorLamp');
+    if (!lamp) throw new Error('no lamp for sale');
+    const r = buyFurniture(rich(), lamp.id);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.coins).toBe(1000 - lamp.price);
+    expect(r.state.parcels).toHaveLength(1);
+    expect(r.state.parcels[0]?.sprite).toBe('floorLamp');
+    expect(homeOf(r.state.home, ROOMS).backpack).toEqual([]);
+  });
+
+  it('not enough coins: nothing happens', () => {
+    const r = buyFurniture({ ...newState(), coins: 0 }, FURNITURE_SHOP[0]?.id ?? '');
+    expect(r.ok).toBe(false);
+  });
+
+  it('opening the parcel puts the piece in the backpack, with its own behaviour', () => {
+    const plant = FURNITURE_SHOP.find((e) => e.sprite === 'snakePlant');
+    if (!plant) throw new Error('no plant for sale');
+    let s = rich();
+    for (let i = 0; i < 2; i++) {
+      const r = buyFurniture(s, plant.id);
+      if (!r.ok) throw new Error(r.reason);
+      s = r.state;
+    }
+    const first = openParcel(s);
+    expect(first?.item.sprite).toBe('snakePlant');
+    const second = openParcel(first?.state ?? s);
+    const bag = homeOf(second?.state.home ?? null, ROOMS).backpack;
+    expect(bag).toHaveLength(2);
+    expect(new Set(bag.map((b) => b.uid)).size).toBe(2); // two different plants
+    expect(templateOf(bag[0] as (typeof bag)[number], ROOMS).interact).toBe('pianta');
+    expect(second?.state.parcels).toEqual([]);
+    expect(openParcel(second?.state ?? s)).toBeNull();
+  });
+});
+
+describe('fabric colours for sale', () => {
+  it('a colour is bought once per kind of piece, and its own colour is always there', () => {
+    expect(ownedTints(newState(), 'sofa')).toEqual([TINTABLE.sofa]);
+    const r = buyTint(rich(), 'sofa', 'vino');
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.coins).toBe(1000 - TINT_PRICE);
+    expect(ownedTints(r.state, 'sofa')).toEqual(['verde', 'vino']);
+    expect(buyTint(r.state, 'sofa', 'vino').ok).toBe(false); // already hers
+    expect(buyTint(rich(), 'fridge', 'blu').ok).toBe(false); // not a fabric
+  });
+});
+
+describe('chairs share their colours', () => {
+  it('a colour bought for a chair works for every chair', () => {
+    const r = buyTint(rich(), 'chairLeft', 'blu');
+    if (!r.ok) throw new Error(r.reason);
+    expect(ownedTints(r.state, 'chairRight')).toContain('blu');
+    expect(ownedTints(r.state, 'chairFront')).toContain('blu');
+    expect(buyTint(r.state, 'chairRight', 'blu').ok).toBe(false);
+  });
+});

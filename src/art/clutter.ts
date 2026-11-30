@@ -48,6 +48,26 @@ const trashBag = sketch(16, 16, R, (p) => {
   p.px(9, 7, 'B').px(10, 8, 'V').rect(5, 9, 1, 3, 'Z');
 });
 
+/** A delivery parcel: cardboard box with brown tape, waiting to be opened. */
+const parcel = sketch(16, 16, R, (p) => {
+  p.stamp(1, 3, [
+    '..############',
+    '.#gggggfgggg#.',
+    '#ggggggfggggg#',
+    '##############',
+    '#ffffffefffff#',
+    '#ffffffefffff#',
+    '#ddffffeffffd#',
+    '#ddffffefffdd#',
+    '#ddddffeffddd#',
+    '#ddddddeddddd#',
+    '#ssddddedddss#',
+    '.############.',
+  ]);
+  // a white label
+  p.rect(9, 9, 3, 2, 'v').px(9, 9, 'b');
+});
+
 /** Ant bait: a little round trap tucked in the corner. */
 const antBait = sketch(16, 16, R, (p) => {
   p.stamp(9, 9, [
@@ -60,4 +80,4 @@ const antBait = sketch(16, 16, R, (p) => {
   p.px(11, 11, 'k');
 });
 
-export const CLUTTER = { dirtStain, trashBag, antBait } satisfies Record<string, Grid>;
+export const CLUTTER = { dirtStain, trashBag, antBait, parcel } satisfies Record<string, Grid>;

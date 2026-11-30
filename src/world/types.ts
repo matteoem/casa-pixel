@@ -55,4 +55,8 @@ export interface Placement {
   readonly shadow?: boolean;
   /** Warm light source when lamps are on: radius in px, centre relative to the sprite's top-left. */
   readonly light?: { readonly r: number; readonly cx: number; readonly cy: number };
+  /** Built into the house (counters, stove, shower, doors…): cannot be moved in the arrange mode. */
+  readonly fixed?: boolean;
+  /** Colour variant (a ramp swap of the sprite), chosen in the arrange mode. */
+  readonly tint?: string;
 }

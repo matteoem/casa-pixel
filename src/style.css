@@ -2608,3 +2608,206 @@ canvas {
 .badge.see-through {
   opacity: 0.22;
 }
+
+/* ---- arrange mode ------------------------------------------------------------------------ */
+
+body.arranging .quests,
+body.arranging .badge,
+body.arranging .btn-phone,
+body.arranging .tutorial-goal {
+  display: none;
+}
+
+.arrange-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--px) * 3);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.arrange-tip {
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 4);
+  border-radius: calc(var(--px) * 3);
+  background: rgba(42, 23, 25, 0.82);
+  color: #fffaf0;
+  font-size: calc(var(--px) * 6);
+  text-align: center;
+}
+
+.arrange-buttons {
+  display: flex;
+  gap: calc(var(--px) * 2);
+}
+
+.arrange-btn {
+  padding: calc(var(--px) * 2) calc(var(--px) * 4);
+  border: calc(var(--px) * 0.8) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 3);
+  background: #f4eddf;
+  color: var(--wood-dark);
+  font: inherit;
+  font-size: calc(var(--px) * 6);
+  touch-action: manipulation;
+}
+
+.arrange-btn[hidden] {
+  display: none;
+}
+
+/* ---- unboxing ------------------------------------------------------------------------------ */
+
+.veil-unbox {
+  background: radial-gradient(circle, rgba(62, 39, 49, 0.6), rgba(24, 20, 37, 0.9));
+  overflow: hidden;
+}
+
+.unbox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.unbox-rays {
+  position: absolute;
+  width: 160vmax;
+  height: 160vmax;
+  background: repeating-conic-gradient(rgba(253, 224, 122, 0.2) 0deg 10deg, transparent 10deg 22deg);
+  animation: juice-spin 6s linear infinite;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.unbox.open .unbox-rays {
+  opacity: 1;
+}
+
+.unbox-box,
+.unbox-lid {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: calc(var(--px) * 34);
+  margin-left: calc(var(--px) * -17);
+  background: #c97a4b;
+  border: calc(var(--px) * 1.2) solid var(--wood-dark);
+  image-rendering: pixelated;
+}
+
+.unbox-box {
+  height: calc(var(--px) * 24);
+  background: linear-gradient(90deg, transparent 45%, #94532f 45% 55%, transparent 55%), #dd9563;
+  animation: unbox-wobble 0.35s ease-in-out 3;
+}
+
+.unbox-lid {
+  height: calc(var(--px) * 7);
+  margin-top: calc(var(--px) * -6);
+  background: linear-gradient(90deg, transparent 45%, #94532f 45% 55%, transparent 55%), #ecb488;
+  animation: unbox-wobble 0.35s ease-in-out 3;
+}
+
+.unbox.open .unbox-box {
+  animation: none;
+  opacity: 0.35;
+}
+
+.unbox.open .unbox-lid {
+  animation: unbox-lid 0.5s ease-out forwards;
+}
+
+.unbox-prize {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  height: calc(var(--px) * 40);
+  transform: translate(-50%, 0) scale(0.2);
+  opacity: 0;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 calc(var(--px) * 4) rgba(253, 224, 122, 0.8));
+}
+
+.unbox.open .unbox-prize {
+  animation: unbox-rise 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+.unbox-name,
+.unbox-note,
+.unbox .panel-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.3s 0.5s;
+}
+
+.unbox-name {
+  bottom: 24%;
+  color: #fde07a;
+  font-size: calc(var(--px) * 12);
+  text-shadow:
+    0 calc(var(--px) * 1) 0 var(--wood-dark),
+    calc(var(--px) * 1) 0 0 var(--wood-dark),
+    calc(var(--px) * -1) 0 0 var(--wood-dark),
+    0 calc(var(--px) * -1) 0 var(--wood-dark);
+}
+
+.unbox-note {
+  bottom: 17%;
+  color: #fffaf0;
+  font-size: calc(var(--px) * 6);
+}
+
+.unbox .panel-hint {
+  bottom: 10%;
+}
+
+.unbox.open .unbox-name,
+.unbox.open .unbox-note,
+.unbox.open .panel-hint {
+  opacity: 1;
+}
+
+@keyframes unbox-wobble {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes unbox-lid {
+  to {
+    transform: translate(calc(var(--px) * 30), calc(var(--px) * -40)) rotate(40deg);
+    opacity: 0;
+  }
+}
+
+@keyframes unbox-rise {
+  0% {
+    transform: translate(-50%, 0) scale(0.2);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -90%) scale(1) rotate(360deg);
+    opacity: 1;
+  }
+}

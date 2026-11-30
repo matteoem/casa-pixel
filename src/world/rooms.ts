@@ -25,9 +25,9 @@ const salone: RoomDef = {
     { sprite: 'wallClock', x: 4, y: 0, dy: 13, layer: 'wall', interact: 'orologio' },
     { sprite: 'painting', x: 7, y: 0, w: 2, dy: 12, layer: 'wall', interact: 'quadro' },
     { sprite: 'sconce', x: 9, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
-    { sprite: 'slidingGlass', x: 10, y: 0, layer: 'wall', interact: 'scorrevole' },
-    { sprite: 'slidingGlass', x: 11, y: 0, layer: 'wall', interact: 'scorrevole' },
-    { sprite: 'slidingGlass', x: 12, y: 0, layer: 'wall', interact: 'scorrevole' },
+    { sprite: 'slidingGlass', x: 10, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
+    { sprite: 'slidingGlass', x: 11, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
+    { sprite: 'slidingGlass', x: 12, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
     { sprite: 'wallPlates', x: 14, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'piatti' },
     // on the floor
     { sprite: 'rug', x: 6, y: 4, w: 6, h: 5, layer: 'floor' },
@@ -46,7 +46,7 @@ const salone: RoomDef = {
     { sprite: 'chairRight', x: 10, y: 5, dy: 6, interact: 'sedia' },
     { sprite: 'chairRight', x: 10, y: 7, dy: -2, interact: 'sedia' },
     { sprite: 'chairBack', x: 8, y: 8, w: 2, dx: 8, interact: 'sedia' },
-    { sprite: 'fireplace', x: 15, y: 7, w: 1, h: 2, interact: 'camino', light: { r: 18, cx: 10, cy: 6 } },
+    { sprite: 'fireplace', x: 15, y: 7, w: 1, h: 2, interact: 'camino', light: { r: 18, cx: 10, cy: 6 }, fixed: true },
     { sprite: 'plantBushy', x: 15, y: 9, interact: 'pianta' },
   ],
 };
@@ -62,22 +62,22 @@ const cucina: RoomDef = {
   placements: [
     // back wall: shelf over the counter, front door, coat hook
     { sprite: 'kitchenShelf', x: 2, y: 1, w: 2, dy: -2, layer: 'wall', interact: 'mensola' },
-    { sprite: 'frontDoorDetailed', x: 7, y: 0, dy: 8, layer: 'wall', interact: 'portaIngresso' },
+    { sprite: 'frontDoorDetailed', x: 7, y: 0, dy: 8, layer: 'wall', interact: 'portaIngresso', fixed: true },
     { sprite: 'coatHook', x: 9, y: 1, dy: -4, layer: 'wall', interact: 'appendiabiti' },
     // L-shaped counter: shelf-counter along the back wall, stove and sink along the left wall
-    { sprite: 'counterCorner', x: 1, y: 3, interact: 'ripiano', shadow: false },
-    { sprite: 'counterJars', x: 2, y: 3, interact: 'ripiano', shadow: false },
-    { sprite: 'counterBread', x: 3, y: 3, interact: 'ripiano', shadow: false },
-    { sprite: 'counterFruit', x: 4, y: 3, interact: 'ripiano', shadow: false },
-    { sprite: 'sideStove', x: 1, y: 4, interact: 'fornelli', shadow: false },
-    { sprite: 'sideSink', x: 1, y: 5, interact: 'lavandino', shadow: false },
-    { sprite: 'sideEnd', x: 1, y: 6, dy: 12, interact: 'ripiano' },
+    { sprite: 'counterCorner', x: 1, y: 3, interact: 'ripiano', shadow: false, fixed: true },
+    { sprite: 'counterJars', x: 2, y: 3, interact: 'ripiano', shadow: false, fixed: true },
+    { sprite: 'counterBread', x: 3, y: 3, interact: 'ripiano', shadow: false, fixed: true },
+    { sprite: 'counterFruit', x: 4, y: 3, interact: 'ripiano', shadow: false, fixed: true },
+    { sprite: 'sideStove', x: 1, y: 4, interact: 'fornelli', shadow: false, fixed: true },
+    { sprite: 'sideSink', x: 1, y: 5, interact: 'lavandino', shadow: false, fixed: true },
+    { sprite: 'sideEnd', x: 1, y: 6, dy: 12, interact: 'ripiano', fixed: true },
     // long narrow table against the right wall, chair at the short end and on the long side
     { sprite: 'kitchenTable', x: 8, y: 4, w: 2, h: 3, dx: 8, interact: 'tavolino' },
     { sprite: 'chairLeft', x: 7, y: 6, dx: 6, interact: 'sedia' },
     { sprite: 'chairBack', x: 9, y: 7, dx: -4, interact: 'sedia' },
     // ant bait in the corner, just in case
-    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche' },
+    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
   ],
 };
 /** Small, cramped bedroom: double bed on the left, wardrobe on the right standing off the wall
@@ -94,8 +94,8 @@ const camera: RoomDef = {
     { sprite: 'framedPictures', x: 1, y: 1, w: 2, dy: 1, layer: 'wall', interact: 'quadretti' },
     { sprite: 'bed', x: 1, y: 3, w: 3, h: 4, interact: 'letto' },
     { sprite: 'nightstand', x: 4, y: 3, interact: 'comodino', light: { r: 34, cx: 8, cy: 4 } },
-    { sprite: 'nook', x: 6, y: 3, w: 2, interact: 'ripostiglio', shadow: false },
-    { sprite: 'wardrobe', x: 6, y: 4, w: 2, interact: 'armadio' },
+    { sprite: 'nook', x: 6, y: 3, w: 2, interact: 'ripostiglio', shadow: false, fixed: true },
+    { sprite: 'wardrobe', x: 6, y: 4, w: 2, interact: 'armadio', fixed: true },
     { sprite: 'bedsideRug', x: 4, y: 5, w: 2, h: 2, layer: 'floor' },
   ],
 };
@@ -131,15 +131,15 @@ const bagno: RoomDef = {
   floor: ['floorBathRamp'],
   doors: [{ x: 6, y: 2, to: 'corridoio', arrive: { x: 8, y: 5, facing: 'up' } }],
   placements: [
-    { sprite: 'mirror', x: 2, y: 0, dy: 10, layer: 'wall', interact: 'specchio' },
-    { sprite: 'towelRack', x: 5, y: 1, dy: -2, layer: 'wall', interact: 'portasciugamani' },
-    { sprite: 'bathSink', x: 2, y: 3, interact: 'lavandinoBagno' },
-    { sprite: 'bidet', x: 1, y: 4, interact: 'bidet' },
-    { sprite: 'toilet', x: 1, y: 6, interact: 'water' },
+    { sprite: 'mirror', x: 2, y: 0, dy: 10, layer: 'wall', interact: 'specchio', fixed: true },
+    { sprite: 'towelRack', x: 5, y: 1, dy: -2, layer: 'wall', interact: 'portasciugamani', fixed: true },
+    { sprite: 'bathSink', x: 2, y: 3, interact: 'lavandinoBagno', fixed: true },
+    { sprite: 'bidet', x: 1, y: 4, interact: 'bidet', fixed: true },
+    { sprite: 'toilet', x: 1, y: 6, interact: 'water', fixed: true },
     { sprite: 'bathCabinet', x: 3, y: 7, interact: 'mobiletto' },
     { sprite: 'bathMat', x: 3, y: 4, w: 2, layer: 'floor' },
-    { sprite: 'shower', x: 5, y: 5, w: 3, h: 3, interact: 'doccia' },
-    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche' },
+    { sprite: 'shower', x: 5, y: 5, w: 3, h: 3, interact: 'doccia', fixed: true },
+    { sprite: 'antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
   ],
 };
 /** Rooms built so far. Doors to missing rooms show a "coming soon" line instead. */

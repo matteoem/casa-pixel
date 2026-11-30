@@ -1,0 +1,46 @@
+import type { FurnitureKey } from './furniture';
+import type { Grid } from './grid';
+
+/**
+ * Colour variants of the fabrics (sofa, armchair, cushions, rugs, sheets): every material ramp
+ * has 5 tones dark -> light, so recolouring is just swapping one ramp's letters for another's.
+ * No new sprites. The names are what she sees in the shop.
+ */
+export const TINTS = {
+  verde: { name: 'Verde bosco', ramp: '12345' },
+  vino: { name: 'Rosso vino', ramp: '67890' },
+  blu: { name: 'Blu', ramp: 'uiopI' },
+  salvia: { name: 'Verde salvia', ramp: 'ASDFG' },
+  terracotta: { name: 'Terracotta', ramp: 'asdfg' },
+  crema: { name: 'Crema', ramp: 'zxcvb' },
+  grigio: { name: 'Grigio', ramp: 'ZXCVB' },
+} as const;
+
+export type TintId = keyof typeof TINTS;
+
+/** The pieces whose fabric can change colour, and the tint they are drawn in. */
+export const TINTABLE: Partial<Record<FurnitureKey, TintId>> = {
+  sofa: 'verde',
+  armchair: 'vino',
+  chairLeft: 'vino',
+  chairRight: 'vino',
+  chairFront: 'vino',
+  rug: 'vino',
+  bedsideRug: 'vino',
+  bathMat: 'blu',
+  bed: 'crema',
+};
+
+export function isTint(id: string): id is TintId {
+  return id in TINTS;
+}
+
+/** The grid redrawn in another fabric colour (the piece's own colour if it is not tintable). */
+export function tintGrid(sprite: FurnitureKey, grid: Grid, tint: TintId): Grid {
+  const from = TINTABLE[sprite];
+  if (!from || from === tint) return grid;
+  const src = TINTS[from].ramp;
+  const dst = TINTS[tint].ramp;
+  const swap = new Map([...src].map((c, i) => [c, dst[i] as string]));
+  return { ...grid, rows: grid.rows.map((row) => [...row].map((c) => swap.get(c) ?? c).join('')) };
+}

@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { PLAYER_SHEET_KEY } from '../art/textures';
+import { PLAYER_SHEET_KEY, furnitureTexture } from '../art/textures';
 import type { TileKey } from '../art/tiles';
 import { GAME_HEIGHT, GAME_WIDTH, SCREEN_TILES_H, SCREEN_TILES_W, TILE_SIZE as T, WALL_ROWS } from '../config';
 import { FLAVOR } from '../content/flavor';
@@ -18,10 +18,33 @@ import { gameNow, store } from '../game/store';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
 import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } from '../world/geometry';
+import { composeRoom, homeOf } from '../core/home';
+import { setArrangeLauncher } from '../game/arrange';
+import { ArrangeMode } from './ArrangeMode';
 import { ROOMS, startPosition } from '../world/rooms';
 import type { Door, Placement, RoomDef } from '../world/types';
 
 const STEP_MS = 170;
+
+/** Where bought things are delivered (the front door, until the garden exists). */
+const PARCEL_ROOM = 'cucina';
+const PARCEL_NEAR = { x: 6, y: 3 };
+
+/** The free floor tile closest to the delivery point (the parcel never lands on furniture). */
+function parcelSpot(def: RoomDef): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null;
+  let bestD = Infinity;
+  for (let y = 3; y < def.height - 1; y++)
+    for (let x = 1; x < def.width - 1; x++) {
+      if (!isWalkable(def, x, y) || doorAt(def, x, y)) continue;
+      const d = Math.abs(x - PARCEL_NEAR.x) + Math.abs(y - PARCEL_NEAR.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+  return best;
+}
 const SLIDE_MS = 450;
 
 const DEPTH_TILES = -10000;
@@ -58,6 +81,10 @@ export class HouseScene extends Phaser.Scene {
   private steps = 0;
   /** a gameplay flow (reward, fade, menu sequence) is running: no walking meanwhile */
   private busy = false;
+  /** the arrange mode, when she is moving furniture */
+  private arranging: ArrangeMode | null = null;
+  /** the piece in her hands while arranging: left out of the room drawing */
+  private hiddenUid: string | null = null;
 
   constructor() {
     super('House');
@@ -119,6 +146,26 @@ export class HouseScene extends Phaser.Scene {
           });
         }),
     );
+    // the arrange mode runs inside the house: the game waits while she moves furniture
+    setArrangeLauncher(
+      (item) =>
+        new Promise((resolve) => {
+          if (this.arranging) return resolve();
+          const host = {
+            scene: this as Phaser.Scene,
+            room: () => ({ def: this.room.def, ox: this.room.ox, oy: this.room.oy }),
+            playerTile: () => ({ x: this.tx, y: this.ty }),
+            rebuild: (hidden: string | null) => {
+              this.hiddenUid = hidden;
+              this.refreshRoom();
+            },
+          };
+          this.arranging = new ArrangeMode(host, services().hud, () => {
+            this.arranging = null;
+            resolve();
+          }, item);
+        }),
+    );
     // posters bought/moved on the phone and quests done: redraw the room (sparkles, walls)
     let signature = this.roomSignature();
     store.subscribe(() => {
@@ -149,7 +196,7 @@ export class HouseScene extends Phaser.Scene {
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
     const c = store.state.calendar;
-    return `${c.day}:${c.phase}|` + JSON.stringify(store.state.placed) + [...pendingQuestObjects()].join(',');
+    return `${c.day}:${c.phase}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',');
   }
 
   private updateHint(): void {
@@ -252,7 +299,9 @@ export class HouseScene extends Phaser.Scene {
   /** The room as defined, plus the posters she has hung on its walls and today's dirt. */
   private withPosters(def: RoomDef): RoomDef {
     const placed = store.state.placed;
-    const extra: Placement[] = POSTER_SLOTS.filter((s) => s.room === def.id && placed[s.id]).map((s) => ({
+    // a poster spot now covered by a piece she hung there stays empty
+    const wallTaken = (x: number) => def.placements.some((p) => (p.layer ?? 'object') === 'wall' && x >= p.x && x < p.x + (p.w ?? 1));
+    const extra: Placement[] = POSTER_SLOTS.filter((s) => s.room === def.id && placed[s.id] && !wallTaken(s.x)).map((s) => ({
       sprite: 'posterFrame',
       x: s.x,
       y: 0,
@@ -262,8 +311,13 @@ export class HouseScene extends Phaser.Scene {
       interact: `poster:${placed[s.id]}`,
     }));
     // cleaning day: stains (walk over them) and rubbish bags (solid, in spots that block no path)
-    for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS).filter((x) => x.room === def.id)) {
+    // (a spot where she has put a piece of furniture is skipped)
+    for (const d of pendingDirt(store.state, gameNow(), DIRT_SPOTS).filter((x) => x.room === def.id && isWalkable(def, x.x, x.y))) {
       extra.push({ sprite: d.kind === 'bag' ? 'trashBag' : 'dirtStain', x: d.x, y: d.y, solid: d.kind === 'bag', shadow: d.kind === 'bag', interact: `dirt:${d.id}` });
+    }
+    if (def.id === PARCEL_ROOM && store.state.parcels.length) {
+      const spot = parcelSpot(def);
+      if (spot) extra.push({ sprite: 'parcel', x: spot.x, y: spot.y, interact: 'pacco' });
     }
     return extra.length ? { ...def, placements: [...def.placements, ...extra] } : def;
   }
@@ -307,6 +361,10 @@ export class HouseScene extends Phaser.Scene {
         modal.onKey('b');
       }
       if (input.consumePhone()) modal.onKey('start');
+      return;
+    }
+    if (this.arranging) {
+      this.arranging.update();
       return;
     }
     input.consumeDirPress();
@@ -451,7 +509,8 @@ export class HouseScene extends Phaser.Scene {
   }
 
   private buildRoom(baseDef: RoomDef, regionX: number, regionY: number): LoadedRoom {
-    const def = this.withPosters(baseDef);
+    // the room as she arranged it (fixed pieces + her furniture), then posters and dirt
+    const def = this.withPosters(composeRoom(baseDef, homeOf(store.state.home, ROOMS), ROOMS, this.hiddenUid ?? undefined));
     const pending = pendingQuestObjects();
     const ox = regionX + Math.floor((SCREEN_TILES_W - def.width) / 2) * T;
     const oy = regionY + Math.floor((SCREEN_TILES_H - def.height) / 2) * T;
@@ -492,7 +551,7 @@ export class HouseScene extends Phaser.Scene {
 
     for (const p of def.placements) {
       const layer = p.layer ?? 'object';
-      const img = add(this.add.image(0, 0, `furn:${p.sprite}`));
+      const img = add(this.add.image(0, 0, furnitureTexture(this, p.sprite, p.tint)));
       const dx = p.dx ?? 0;
       const dy = p.dy ?? 0;
       if (layer === 'wall') {

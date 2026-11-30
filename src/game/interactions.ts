@@ -15,6 +15,9 @@ import { cook } from './kitchen';
 import { addToPantry, missingFor, pantryView, schedaGroceries } from '../core/pantry';
 import { openPantry } from '../ui/pantryMenu';
 import { chooseRecipe } from '../ui/recipeMenu';
+import { itemName, openParcel } from '../core/catalog';
+import { furnitureDataUrl } from '../art/textures';
+import { unbox } from '../ui/unbox';
 import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames } from './delivery';
 import { tipOnce, TIPS } from './tips';
@@ -82,6 +85,7 @@ export async function interact(id: string): Promise<void> {
   if (id.startsWith('dirt:')) return cleanSpot(id.slice(5));
   if (id === 'fornelli') return cookAtStove();
   if (id === 'frigo') return openFridge();
+  if (id === 'pacco') return openParcels();
   if (id === 'letto' && store.state.calendar.phase === 'sera') return goToBed();
   const chore = CHORE_OF[id];
   if (chore) return doChore(id, chore);
@@ -352,5 +356,14 @@ export async function greet(): Promise<void> {
     await think(hud, modals, line('greeting.morning', ['Buongiorno… cinque minuti e mi alzo.', 'Prima o poi bisogna pensare al pranzo.'], vars), portrait);
   } else {
     await think(hud, modals, line('greeting.day', ['Pomeriggio tranquillo.', 'Qualche quiz, magari una telefonata… e poi la cena.'], vars), portrait);
+  }
+}
+
+/** The parcels at the door: each one opened with its little show, the piece goes in the backpack. */
+async function openParcels(): Promise<void> {
+  const { hud, modals } = services();
+  for (let r = openParcel(store.state); r; r = openParcel(store.state)) {
+    store.set(r.state);
+    await unbox(hud, modals, { name: itemName(r.item.sprite), image: furnitureDataUrl(r.item.sprite, r.item.tint) });
   }
 }
