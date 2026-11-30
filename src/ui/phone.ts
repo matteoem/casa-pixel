@@ -26,7 +26,7 @@ import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { runPracticeFlow } from '../game/quizFlows';
 import { loadBank } from '../quiz/bank';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
-import { buyFurniture, buyTint, FURNITURE_SHOP, itemName, ownedTints, TINT_PRICE } from '../core/catalog';
+import { buyFurniture, buyTint, FURNITURE_SHOP, itemName, ownedTints, tintGroup, TINT_PRICE } from '../core/catalog';
 import { homeOf } from '../core/home';
 import { ROOMS } from '../world/rooms';
 import { furnitureDataUrl } from '../art/textures';
@@ -586,7 +586,7 @@ export class Phone implements Modal {
     body.append(h('div', 'app-sub', `Un colore comprato resta tuo: lo cambi quando vuoi da Arreda. ● ${TINT_PRICE} l'uno.`));
     const seen = new Set<string>();
     for (const sprite of Object.keys(TINTABLE) as FurnitureKey[]) {
-      const group = sprite.startsWith('chair') ? 'sedia' : sprite;
+      const group = tintGroup(sprite);
       if (seen.has(group)) continue;
       seen.add(group);
       const have = ownedTints(store.state, sprite);

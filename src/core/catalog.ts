@@ -1,7 +1,7 @@
-import type { FurnitureKey, PieceSprite } from '../art/furniture';
-import { TINTABLE, TINTS, type TintId } from '../art/tints';
+import type { PieceSprite } from '../art/furniture';
+import { tintOf, TINTS, type TintId } from '../art/tints';
 import { ROOMS } from '../world/rooms';
-import { addToBackpack, homeOf, registerTemplate, type HomeItem, type Template } from './home';
+import { addToBackpack, homeOf, registerTemplate, registerViews, type HomeItem, type Template } from './home';
 import type { GameState } from './state';
 
 /**
@@ -27,9 +27,9 @@ export const FURNITURE_SHOP: readonly CatalogEntry[] = [
   { id: 'quadretti', sprite: 'framedPictures', name: 'Quadretti', price: 35, template: { layer: 'wall', w: 2, dy: 1, interact: 'quadretti' } },
   { id: 'comodino', sprite: 'nightstand', name: 'Comodino', price: 40, template: { interact: 'comodino', light: { r: 34, cx: 8, cy: 4 } } },
   { id: 'mobiletto', sprite: 'credenzaPlant', name: 'Mobiletto con pianta', price: 50, template: { interact: 'credenze' } },
-  { id: 'poltrona', sprite: 'armchair', name: 'Poltrona', price: 80, template: { interact: 'poltroncina' } },
+  { id: 'poltrona', sprite: 'gen:armchairRed', name: 'Poltrona', price: 80, template: { interact: 'poltroncina' } },
   { id: 'tappetino', sprite: 'bedsideRug', name: 'Tappeto piccolo', price: 45, template: { w: 2, h: 2, layer: 'floor' } },
-  { id: 'sedia', sprite: 'chairRight', name: 'Sedia', price: 25, template: { interact: 'sedia' } },
+  { id: 'sedia', sprite: 'gen:diningChair', name: 'Sedia', price: 25, template: { interact: 'sedia' } },
   // indoors
   { id: 'libreria', sprite: 'gen:bookcase', name: 'Libreria', price: 90, template: { w: 2, interact: 'libreria', againstWall: true } },
   { id: 'monstera', sprite: 'gen:monstera', name: 'Monstera', price: 45, template: { interact: 'pianta' } },
@@ -61,11 +61,26 @@ export const FURNITURE_SHOP: readonly CatalogEntry[] = [
 
 for (const e of FURNITURE_SHOP) registerTemplate(e.sprite, e.template);
 
+// pieces with a front, a back and a side (the other side is the mirror)
+registerViews('gen:sofa', {
+  back: 'gen:sofa@back',
+  // from above, a sofa against a side wall looks long: the generated side view is a short
+  // profile, so the side is the one drawn in code (same green velvet, same red cushion)
+  side: 'sofa',
+  shape: { front: { w: 3, h: 1, dx: 0 }, back: { w: 3, h: 1, dx: 0 }, side: { w: 2, h: 3, dx: 0 } },
+});
+const wide = { front: { dx: -4 }, back: { dx: -4 }, side: { dx: -4 } };
+registerViews('gen:armchairRed', { back: 'gen:armchairRed@back', side: 'gen:armchairRed@side', shape: wide });
+registerViews('gen:cozyArmchair', { back: 'gen:cozyArmchair@back', side: 'gen:cozyArmchair@side', shape: wide });
+registerViews('gen:diningChair', { back: 'gen:diningChair@back', side: 'gen:diningChair@side' });
+registerViews('gen:gardenBench', { back: 'gen:gardenBench@back', side: 'gen:gardenBench@side', shape: { front: { w: 2 }, back: { w: 2 }, side: { w: 1 } } });
+registerViews('gen:deckChair', { back: 'gen:deckChair@back', side: 'gen:deckChair@side', shape: { front: { dx: -2 }, back: { dx: -2 }, side: { dx: -3 } } });
+
 export const TINT_PRICE = 30;
 
 /** Default names for the pieces of the house (what the backpack shows). */
 const HOUSE_NAMES: Partial<Record<PieceSprite, string>> = {
-  sofa: 'Divano', armchair: 'Poltrona', diningTable: 'Tavolo', kitchenTable: 'Tavolino', bed: 'Letto', fridge: 'Frigo',
+  sofa: 'Divano', armchair: 'Poltrona', 'gen:sofa': 'Divano', 'gen:armchairRed': 'Poltrona', 'gen:diningChair': 'Sedia', diningTable: 'Tavolo', kitchenTable: 'Tavolino', bed: 'Letto', fridge: 'Frigo',
   rug: 'Tappeto', bedsideRug: 'Tappeto piccolo', bathMat: 'Tappetino del bagno', coffeeCabinet: 'Mobile del caffè',
   painting: 'Quadro', wallPlates: 'Piatti decorativi', kitchenShelf: 'Mensola', coatHook: 'Appendiabiti', bathCabinet: 'Mobiletto',
   chairLeft: 'Sedia', chairRight: 'Sedia', chairFront: 'Sedia', chairBack: 'Sedia', credenzaTowels: 'Credenza', credenzaPot: 'Credenza',
@@ -114,12 +129,13 @@ export function openParcel(state: GameState): { state: GameState; item: HomeItem
 
 /** Pieces that share their colours (one colour bought for a chair works for all chairs). */
 export function tintGroup(sprite: PieceSprite): string {
-  return sprite.startsWith('chair') ? 'sedia' : sprite;
+  const name = (sprite.split('@')[0] ?? sprite).replace(/^gen:/, '');
+  return name.startsWith('chair') || name === 'diningChair' ? 'sedia' : name;
 }
 
 /** The colours she can give this kind of piece: its own, plus the ones she bought. */
 export function ownedTints(state: GameState, sprite: PieceSprite): TintId[] {
-  const base = TINTABLE[sprite as FurnitureKey];
+  const base = tintOf(sprite);
   if (!base) return [];
   const g = tintGroup(sprite);
   const bought = state.tints.filter((t) => t.startsWith(`${g}:`)).map((t) => t.slice(g.length + 1) as TintId);
@@ -127,7 +143,7 @@ export function ownedTints(state: GameState, sprite: PieceSprite): TintId[] {
 }
 
 export function buyTint(state: GameState, sprite: PieceSprite, tint: TintId): BuyResult {
-  if (!TINTABLE[sprite as FurnitureKey]) return { ok: false, reason: 'non si colora' };
+  if (!tintOf(sprite)) return { ok: false, reason: 'non si colora' };
   if (ownedTints(state, sprite).includes(tint)) return { ok: false, reason: 'già tuo' };
   if (state.coins < TINT_PRICE) return { ok: false, reason: 'monetine' };
   return { ok: true, state: { ...state, coins: state.coins - TINT_PRICE, tints: [...state.tints, `${tintGroup(sprite)}:${tint}`] } };

@@ -1,3 +1,4 @@
+import { spriteUrl } from '../art/sprites';
 import { sfx } from '../audio/sfx';
 import { sparkleBurst } from './juice';
 import { h, type Modal, type ModalStack } from './modal';
@@ -8,12 +9,12 @@ import { h, type Modal, type ModalStack } from './modal';
  */
 export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string }): Promise<void> {
   return new Promise((resolve) => {
-    const box = h('div', 'unbox-box');
-    const lid = h('div', 'unbox-lid');
+    // the generated box, closed; it pops open on the reveal
+    const box = Object.assign(h('img', 'unbox-parcel'), { src: spriteUrl('furniture', 'parcelClosed'), alt: '' });
     const prize = Object.assign(h('img', 'unbox-prize'), { src: item.image, alt: '' });
     const name = h('div', 'unbox-name', item.name);
     const note = h('div', 'unbox-note', item.note ?? 'Nello zaino: lo posi da Arreda, sul telefono.');
-    const stage = h('div', 'unbox', undefined, [h('div', 'unbox-rays'), prize, box, lid, name, note, h('div', 'panel-hint', 'tocca o A')]);
+    const stage = h('div', 'unbox', undefined, [h('div', 'unbox-rays'), box, prize, name, note, h('div', 'panel-hint', 'tocca o A')]);
     const veil = h('div', 'veil veil-unbox', undefined, [stage]);
     hud.append(veil);
     sfx.whoosh();
@@ -23,6 +24,7 @@ export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly nam
       if (open) return;
       open = true;
       stage.classList.add('open');
+      box.src = spriteUrl('furniture', 'parcelOpen');
       sfx.sparkle();
       sfx.coin();
       const r = stage.getBoundingClientRect();

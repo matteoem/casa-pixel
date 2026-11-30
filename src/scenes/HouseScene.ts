@@ -317,7 +317,7 @@ export class HouseScene extends Phaser.Scene {
     }
     if (def.id === PARCEL_ROOM && store.state.parcels.length) {
       const spot = parcelSpot(def);
-      if (spot) extra.push({ sprite: 'parcel', x: spot.x, y: spot.y, interact: 'pacco' });
+      if (spot) extra.push({ sprite: 'gen:parcelClosed', x: spot.x, y: spot.y, interact: 'pacco' });
     }
     return extra.length ? { ...def, placements: [...def.placements, ...extra] } : def;
   }

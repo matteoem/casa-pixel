@@ -58,22 +58,22 @@ describe('furniture shop', () => {
 
 describe('fabric colours for sale', () => {
   it('a colour is bought once per kind of piece, and its own colour is always there', () => {
-    expect(ownedTints(newState(), 'sofa')).toEqual([TINTABLE.sofa]);
-    const r = buyTint(rich(), 'sofa', 'vino');
+    expect(ownedTints(newState(), 'gen:sofa')).toEqual([TINTABLE['gen:sofa']]);
+    const r = buyTint(rich(), 'gen:sofa', 'vino');
     if (!r.ok) throw new Error(r.reason);
     expect(r.state.coins).toBe(1000 - TINT_PRICE);
-    expect(ownedTints(r.state, 'sofa')).toEqual(['verde', 'vino']);
-    expect(buyTint(r.state, 'sofa', 'vino').ok).toBe(false); // already hers
+    expect(ownedTints(r.state, 'gen:sofa')).toEqual(['verde', 'vino']);
+    expect(ownedTints(r.state, 'gen:sofa@side')).toEqual(['verde', 'vino']); // every view
+    expect(buyTint(r.state, 'gen:sofa', 'vino').ok).toBe(false); // already hers
     expect(buyTint(rich(), 'fridge', 'blu').ok).toBe(false); // not a fabric
   });
 });
 
 describe('chairs share their colours', () => {
   it('a colour bought for a chair works for every chair', () => {
-    const r = buyTint(rich(), 'chairLeft', 'blu');
+    const r = buyTint(rich(), 'gen:diningChair', 'blu');
     if (!r.ok) throw new Error(r.reason);
-    expect(ownedTints(r.state, 'chairRight')).toContain('blu');
-    expect(ownedTints(r.state, 'chairFront')).toContain('blu');
-    expect(buyTint(r.state, 'chairRight', 'blu').ok).toBe(false);
+    expect(ownedTints(r.state, 'gen:diningChair@side')).toContain('blu');
+    expect(buyTint(r.state, 'gen:diningChair@back', 'blu').ok).toBe(false);
   });
 });

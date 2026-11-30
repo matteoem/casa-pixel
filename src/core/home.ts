@@ -47,9 +47,25 @@ export function registerTemplate(sprite: PieceSprite, t: Template): void {
 }
 
 /** Pieces with more than one view: the back and the side (facing right; left is the side mirrored). */
-const VIEWS = new Map<string, { readonly back?: PieceSprite; readonly side?: PieceSprite }>();
-export function registerViews(base: PieceSprite, views: { readonly back?: PieceSprite; readonly side?: PieceSprite }): void {
+type Shape = Pick<Template, 'w' | 'h' | 'dx' | 'dy'>;
+interface Views {
+  readonly back?: PieceSprite;
+  readonly side?: PieceSprite;
+  /** footprint / offset of each view, when it differs (a sofa from the side is narrower and deeper) */
+  readonly shape?: { readonly front?: Shape; readonly back?: Shape; readonly side?: Shape };
+}
+const VIEWS = new Map<string, Views>();
+export function registerViews(base: PieceSprite, views: Views): void {
   VIEWS.set(base, views);
+}
+
+/** The footprint/offset of the view the item shows (empty: as its template says). */
+function shapeOf(item: HomeItem): Shape {
+  const v = VIEWS.get(item.sprite);
+  if (!v?.shape) return {};
+  const n = turnsOf(item.sprite);
+  const t = (((item.turn ?? 0) % n) + n) % n;
+  return (t === 0 ? v.shape.front : t === 2 ? v.shape.back : v.shape.side) ?? {};
 }
 
 /** How many ways a piece can face: 4 with its views, 2 (as drawn, mirrored) without. */
@@ -84,7 +100,7 @@ export function defaultHome(rooms: Rooms): HomeState {
   for (const def of Object.values(rooms)) {
     if (!def) continue;
     def.placements.forEach((p, i) => {
-      if (!p.fixed) placed.push({ uid: `${def.id}#${i}`, sprite: p.sprite, room: def.id, x: p.x, y: p.y });
+      if (!p.fixed) placed.push({ uid: `${def.id}#${i}`, sprite: p.sprite, room: def.id, x: p.x, y: p.y, ...(p.turn ? { turn: p.turn } : {}) });
     });
   }
   return { placed, backpack: [], known: Object.keys(rooms) as RoomId[] };
@@ -104,11 +120,10 @@ export function templateOf(item: HomeItem, rooms: Rooms): Template {
 
 function asPlacement(item: HomeItem, x: number, y: number, rooms: Rooms): Placement {
   const look = appearance(item);
-  // a view can have its own footprint (a sofa seen from the side is narrower and deeper)
-  const viewT = look.sprite !== item.sprite ? (extraTemplates.get(look.sprite) ?? {}) : {};
   return {
     ...templateOf(item, rooms),
-    ...viewT,
+    // a view can have its own footprint (a sofa seen from the side is narrower and deeper)
+    ...shapeOf(item),
     sprite: look.sprite,
     x,
     y,

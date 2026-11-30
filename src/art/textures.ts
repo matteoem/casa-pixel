@@ -7,6 +7,7 @@ import { TILES } from './tiles';
 import { isTint, TINTABLE, tintGrid } from './tints';
 import type { FurnitureKey, PieceSprite } from './furniture';
 import { spriteKey, spriteUrl } from './sprites';
+import { baseOf, PNG_FABRIC, recolor } from './pngTint';
 
 /**
  * The player sprite sheet comes from the chosen reference (tools/extract_sheet.py):
@@ -19,6 +20,7 @@ const FACINGS = ['down', 'up', 'left', 'right'] as const;
 
 /** Turns all pixel-art grids into Phaser textures and names the player frames. Called once at boot. */
 export function registerTextures(scene: Phaser.Scene): void {
+  textureManager = scene.textures;
   for (const [key, grid] of Object.entries(TILES)) addGrid(scene, `tile:${key}`, grid);
   for (const [key, grid] of Object.entries(FURNITURE)) addGrid(scene, `furn:${key}`, grid);
   for (const [key, grid] of Object.entries(COOKING_ART)) addGrid(scene, `cook:${key}`, grid);
@@ -36,8 +38,25 @@ function registerPlayerFrames(scene: Phaser.Scene): void {
 }
 
 /** Texture of a piece of furniture, in its fabric colour (made the first time it is needed). */
+/** The texture manager, kept at boot so the DOM can get recoloured pictures too. */
+let textureManager: Phaser.Textures.TextureManager | null = null;
+
+/** A generated piece in another fabric colour: made once from its loaded picture. */
+function recoloredKey(textures: Phaser.Textures.TextureManager, sprite: PieceSprite, tint: string): string {
+  const key = spriteKey('furniture', sprite.slice(4));
+  const base = PNG_FABRIC[baseOf(sprite)];
+  if (!base || !isTint(tint) || tint === base.from || !textures.exists(key)) return key;
+  const out = `${key}#${tint}`;
+  if (!textures.exists(out)) {
+    const canvas = recolor(textures.get(key).getSourceImage() as HTMLImageElement, sprite, tint);
+    if (!canvas) return key;
+    textures.addCanvas(out, canvas);
+  }
+  return out;
+}
+
 export function furnitureTexture(scene: Phaser.Scene, sprite: PieceSprite, tint?: string): string {
-  if (sprite.startsWith('gen:')) return spriteKey('furniture', sprite.slice(4));
+  if (sprite.startsWith('gen:')) return tint ? recoloredKey(scene.textures, sprite, tint) : spriteKey('furniture', sprite.slice(4));
   if (!tint || !isTint(tint) || !TINTABLE[sprite as FurnitureKey]) return `furn:${sprite}`;
   const key = `furn:${sprite}@${tint}`;
   if (!scene.textures.exists(key)) addGrid(scene, key, tintGrid(sprite as FurnitureKey, FURNITURE[sprite as FurnitureKey], tint));
@@ -46,7 +65,12 @@ export function furnitureTexture(scene: Phaser.Scene, sprite: PieceSprite, tint?
 
 /** A piece of furniture as an image URL, for the DOM (unboxing, backpack, shop). */
 export function furnitureDataUrl(piece: PieceSprite, tint?: string): string {
-  if (piece.startsWith('gen:')) return spriteUrl('furniture', piece.slice(4));
+  if (piece.startsWith('gen:')) {
+    if (!tint || !textureManager) return spriteUrl('furniture', piece.slice(4));
+    const key = recoloredKey(textureManager, piece, tint);
+    const src = textureManager.get(key).getSourceImage() as HTMLCanvasElement | HTMLImageElement;
+    return src instanceof HTMLCanvasElement ? src.toDataURL() : spriteUrl('furniture', piece.slice(4));
+  }
   const sprite = piece as FurnitureKey;
   const grid = tint && isTint(tint) ? tintGrid(sprite, FURNITURE[sprite], tint) : FURNITURE[sprite];
   const { width, height } = gridSize(grid);

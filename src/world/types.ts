@@ -61,6 +61,8 @@ export interface Placement {
   readonly shadow?: boolean;
   /** Warm light source when lamps are on: radius in px, centre relative to the sprite's top-left. */
   readonly light?: { readonly r: number; readonly cx: number; readonly cy: number };
+  /** Which way a piece with views faces at first (see core/home.ts turnsOf). */
+  readonly turn?: number;
   /** Drawn mirrored (a piece turned the other way). */
   readonly flip?: boolean;
   /** Only with its back to the back wall (bookcase, record player…: they have no side view). */

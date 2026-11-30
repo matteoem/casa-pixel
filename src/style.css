@@ -2871,3 +2871,30 @@ body.arranging .tutorial-goal {
   max-height: 80%;
   image-rendering: pixelated;
 }
+
+.unbox-parcel {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  height: calc(var(--px) * 30);
+  transform: translate(-50%, 0);
+  image-rendering: pixelated;
+  animation: unbox-wobble-c 0.35s ease-in-out 3;
+}
+
+.unbox.open .unbox-parcel {
+  animation: none;
+}
+
+@keyframes unbox-wobble-c {
+  0%,
+  100% {
+    transform: translate(-50%, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(-50%, 0) rotate(-7deg);
+  }
+  75% {
+    transform: translate(-50%, 0) rotate(7deg);
+  }
+}

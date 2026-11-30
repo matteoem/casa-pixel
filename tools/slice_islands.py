@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-MERGE = 16  # px: gaps smaller than this belong to the same object
+MERGE = int(__import__("os").environ.get("SLICE_MERGE", "16"))  # px: gaps smaller than this belong to the same object
 ROW = 0.55  # two objects are on the same row when their vertical centres are closer than this x the taller one
 TOL = 34  # colour distance from the background colour
 
