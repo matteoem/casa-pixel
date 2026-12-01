@@ -1,12 +1,9 @@
-import { hasSprite } from '../art/sprites';
-import { furnitureDataUrl } from '../art/textures';
 import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { addChatEntry } from '../core/chat';
 import { CONTACTS, type ContactId } from '../core/contacts';
 import { schedeToday } from '../core/state';
 import { endVisit, FRIEND_GIFTS, friendshipView, giftDue, heartsOf, specialDone, startVisit, takeGift, talkTo, visitDue, welcome } from '../core/visits';
-import { itemName } from '../core/catalog';
 import { services } from '../services';
 import { choose, fade, think } from '../ui/overlays';
 import { unbox } from '../ui/unbox';
@@ -142,15 +139,17 @@ async function afterGain(who: ContactId, before: number): Promise<void> {
       await think(hud, modals, ['I cuori crescono quando registro la scheda di oggi.', 'Quello che faccio prima resta in attesa: appena la registro, arriva tutto.']);
     }
   }
-  // their gift, once its drawing exists (until then it waits for the next visit)
+  // their gift: the next photo, once it is in the sealed content (until then it waits for the next visit)
   const next = FRIEND_GIFTS[who][store.state.friends[who]?.gifts ?? 0];
-  if (giftDue(store.state, who) && next && hasSprite('furniture', next.slice(4))) {
+  const photo = next ? content().shop?.find((x) => x.id === next) : undefined;
+  if (giftDue(store.state, who) && photo) {
     await say(who, 'regalo');
     const r = takeGift(store.state, who);
     if (!r) return;
     store.set(r.state);
     logEvent('visit', `gift ${who}`);
-    await unbox(hud, modals, { name: itemName(r.sprite), image: furnitureDataUrl(r.sprite), note: `Un regalo di ${guestName(who)}! Nello zaino: lo posi da Arreda.` });
+    const note = r.where ? `Appesa: ${r.where}.` : 'Nello zaino: la appendi da Arreda.';
+    await unbox(hud, modals, { name: photo.title, image: photo.big, note: `Un regalo di ${guestName(who)}! ${note}` });
   }
 }
 

@@ -1261,7 +1261,7 @@ export class Phone implements Modal {
 
   private fillPosterShop(body: HTMLElement): void {
     const s = store.state;
-    const items = (content().shop ?? []).filter((it) => !it.gift); // presents are not on sale
+    const items = (content().shop ?? []).filter((it) => !it.gift && !it.friend); // presents are not on sale
     if (items.length === 0) body.append(h('div', 'empty', 'Il negozio è chiuso.'));
     for (const it of byAvailability(items, (it) => requirementFor('poster', it.price), (it) => s.owned.includes(it.id))) {
       const owned = s.owned.includes(it.id);

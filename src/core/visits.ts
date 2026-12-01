@@ -1,5 +1,4 @@
-import type { PieceSprite } from '../art/furniture';
-import { newUid, receivePiece, registerPiece } from './catalog';
+import { givePoster } from './shop';
 import type { ContactId } from './contacts';
 import { schedeToday, type GameState } from './state';
 import { dayKey } from './time';
@@ -43,13 +42,15 @@ export interface Friendship {
 // about 15-17 game days; with the visits alone it takes about three weeks
 export const POINTS = { welcome: 4, talk: 4, special: 7, chat: 1, half: 10 } as const;
 
-/** Three pieces each, one per full heart (the drawings come from the generated sheets). */
-export const FRIEND_GIFTS: Readonly<Record<ContactId, readonly PieceSprite[]>> = {
-  lui: ['gen:donoLui1', 'gen:donoLui2', 'gen:donoLui3'],
-  cugina: ['gen:donoCugina1', 'gen:donoCugina2', 'gen:donoCugina3'],
-  amica: ['gen:donoAmica1', 'gen:donoAmica2', 'gen:donoAmica3'],
+/**
+ * At every full heart, a photo of the two of them, framed and hung on a wall: three each. They are
+ * posters of the sealed content (`amicizia-<who>-<n>`), never on sale.
+ */
+export const FRIEND_GIFTS: Readonly<Record<ContactId, readonly string[]>> = {
+  lui: ['amicizia-lui-1', 'amicizia-lui-2', 'amicizia-lui-3'],
+  cugina: ['amicizia-cugina-1', 'amicizia-cugina-2', 'amicizia-cugina-3'],
+  amica: ['amicizia-amica-1', 'amicizia-amica-2', 'amicizia-amica-3'],
 };
-for (const list of Object.values(FRIEND_GIFTS)) list.forEach((sprite, i) => registerPiece(sprite, `Un regalo (${i + 1})`, { interact: 'dono' }));
 
 function hash(n: number): number {
   let h = Math.imul(n ^ 0x3c6ef372, 0x2c1b3c6d);
@@ -174,11 +175,11 @@ export function giftDue(state: GameState, who: ContactId): boolean {
   return gifts < Math.floor(heartsOf(state, who)) && gifts < FRIEND_GIFTS[who].length;
 }
 
-/** The gift: their next piece, into the backpack. */
-export function takeGift(state: GameState, who: ContactId): { state: GameState; sprite: PieceSprite } | null {
+/** The gift: their next photo, framed, on the first free wall (the backpack if none). */
+export function takeGift(state: GameState, who: ContactId): { state: GameState; poster: string; where: string } | null {
   if (!giftDue(state, who)) return null;
   const f = state.friends[who] ?? { points: 0, gifts: 0 };
-  const sprite = FRIEND_GIFTS[who][f.gifts] as PieceSprite;
-  const s = receivePiece(state, { uid: newUid(state, sprite), sprite });
-  return { sprite, state: { ...s, friends: { ...s.friends, [who]: { ...f, gifts: f.gifts + 1 } } } };
+  const poster = FRIEND_GIFTS[who][f.gifts] as string;
+  const r = givePoster(state, poster);
+  return { poster, where: r.where, state: { ...r.state, friends: { ...r.state.friends, [who]: { ...f, gifts: f.gifts + 1 } } } };
 }

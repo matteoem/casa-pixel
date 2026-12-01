@@ -42,6 +42,7 @@ DEFAULT_PRICE = 40
 README = """Butta qui le immagini, poi lancia:  npm run nuovi
 
 poster/    diventano poster del Negozio
+           amicizia-cugina-2.jpg -> foto incorniciata che la cugina porta al 2o cuore (lui/cugina/amica, 1-3)
            gatto.jpg          -> prezzo normale
            gatto__60.jpg      -> costa 60 monetine
            regalo-noi.jpg     -> e' un regalo: gia' suo, appeso al muro
@@ -214,6 +215,8 @@ def main() -> None:
         pid, title, price, gift = parse(src.stem)
         if pid in shop_ids:
             continue
+        # a friend's framed photo for a full heart: amicizia-<lui|cugina|amica>-<1|2|3>
+        friend = re.match(r"^amicizia-(lui|cugina|amica)-([123])$", pid)
         out = ROOT / "content" / "poster"
         out.mkdir(parents=True, exist_ok=True)
         small, big = pixelate(str(src), 16, 16, 0.5), pixelate(str(src), 64, 32, 0.5)
@@ -222,9 +225,11 @@ def main() -> None:
         entry = {"id": pid, "title": title, "price": 0 if gift else (price or DEFAULT_PRICE), "src": f"content/poster/{pid}.png", "big": f"content/poster/{pid}-big.png"}
         if gift:
             entry["gift"] = True
+        if friend:
+            entry.update({"title": "Una foto insieme", "price": 0, "friend": friend.group(1), "heart": int(friend.group(2))})
         new_shop.append(entry)
         shop_ids.add(pid)
-        previews.append((f"poster: {title}{' (regalo)' if gift else ''}", big))
+        previews.append((f"poster: {title}{' (regalo)' if gift else ''}{' (cuore ' + friend.group(2) + ')' if friend else ''}", big))
         previews.append(("  al muro", small))
 
     for src in images(INBOX / "galleria"):

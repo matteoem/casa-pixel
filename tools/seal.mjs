@@ -59,7 +59,7 @@ const bundle = {
   lines: src.lines,
   portraits: Object.fromEntries(Object.entries(src.portraits ?? {}).map(([k, p]) => [k, inline(p)])),
   gallery: (src.gallery ?? []).map((g) => ({ id: g.id, title: g.title, level: g.level, src: inline(g.src) })),
-  shop: (src.shop ?? []).map((s) => ({ id: s.id, title: s.title, price: s.price, ...(s.gift ? { gift: true } : {}), src: inline(s.src), big: inline(s.big) })),
+  shop: (src.shop ?? []).map((s) => ({ id: s.id, title: s.title, price: s.price, ...(s.gift ? { gift: true } : {}), ...(s.friend ? { friend: s.friend, heart: s.heart } : {}), src: inline(s.src), big: inline(s.big) })),
   music: (src.music ?? []).map((m) => ({ id: m.id, title: m.title, price: m.price, file: `music/${m.id}.enc` })),
   // the photo balls of the tree: who sent the photo and its story (optional) travel sealed too
   ornaments: (src.ornaments ?? []).map((o) => ({ id: o.id, from: o.from, ...(o.story ? { story: o.story } : {}), src: inline(o.src), big: inline(o.big) })),

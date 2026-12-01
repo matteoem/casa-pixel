@@ -25,6 +25,9 @@ export interface ShopItem {
   readonly big: string;
   /** a present from him: already hers and hung on the wall, never on sale */
   readonly gift?: boolean;
+  /** a friend's framed photo, brought at a full heart (`heart` 1-3): never on sale, not hers before */
+  readonly friend?: 'lui' | 'cugina' | 'amica';
+  readonly heart?: number;
 }
 
 /** A photo ball for the tree: a photo her friends sent, with who sent it and (maybe) its story. */

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { homeOf } from './home';
+import { posterWhere } from './shop';
 import { newState, type GameState } from './state';
-import { ROOMS } from '../world/rooms';
 import { callFriend, chatReply, endVisit, friendshipView, releasePending, FRIEND_GIFTS, giftDue, heartsOf, POINTS, startVisit, takeGift, talkTo, visitDue, welcome, specialDone } from './visits';
 
 const GUESTS = ['lui', 'cugina', 'amica'] as const;
@@ -113,14 +112,18 @@ describe('the visit and the hearts', () => {
     expect(r.state.lastVisit).toEqual({ day: 5, guest: 'amica' });
   });
 
-  it('a gift at every full heart, once each: a piece of her own, into the backpack', () => {
+  it('a gift at every full heart, once each: a photo of the two of them, framed and hung on a wall', () => {
     const s = { ...newState(), friends: { amica: { points: POINTS.half * 2, gifts: 0 } } };
     expect(giftDue(s, 'amica')).toBe(true);
     const r = takeGift(s, 'amica');
-    expect(r?.sprite).toBe(FRIEND_GIFTS.amica[0]);
-    expect(homeOf(r!.state.home, ROOMS).backpack.map((p) => p.sprite)).toEqual([FRIEND_GIFTS.amica[0]]);
+    expect(r?.poster).toBe(FRIEND_GIFTS.amica[0]);
+    expect(r!.state.owned).toContain(FRIEND_GIFTS.amica[0]);
+    expect(posterWhere(r!.state, FRIEND_GIFTS.amica[0]!)).not.toBeNull();
     expect(giftDue(r!.state, 'amica')).toBe(false);
     expect(FRIEND_GIFTS.amica).toHaveLength(3);
+    // the second heart: the second photo
+    const s2 = { ...r!.state, friends: { amica: { ...r!.state.friends.amica!, points: POINTS.half * 4 } } };
+    expect(takeGift(s2, 'amica')?.poster).toBe(FRIEND_GIFTS.amica[1]);
   });
 });
 

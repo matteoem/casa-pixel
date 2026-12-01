@@ -67,6 +67,13 @@ export function posterWhere(state: GameState, id: string): { room: RoomId; x: nu
   return home.backpack.some((b) => b.uid === uid) ? 'zaino' : null;
 }
 
+/** A poster given (a friend's framed photo): hers, hung on the first free wall. */
+export function givePoster(state: GameState, id: string): { state: GameState; where: string } {
+  if (state.owned.includes(id)) return { state, where: '' };
+  const h = hang(homeOf(state.home, ROOMS), id);
+  return { where: h.where, state: { ...state, owned: [...state.owned, id], home: h.home } };
+}
+
 export function buy(state: GameState, item: { readonly id: string; readonly price: number }): BuyResult {
   if (state.owned.includes(item.id)) return { ok: false, reason: 'già tuo' };
   if (!meets(state, requirementFor('poster', item.price))) return { ok: false, reason: 'bloccato' };
