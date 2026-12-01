@@ -3,9 +3,9 @@ import { FURNITURE } from '../art/furniture';
 import { hasSprite } from '../art/sprites';
 import { TINTABLE } from '../art/tints';
 import { ROOMS } from '../world/rooms';
-import { buyFurniture, buyTint, FURNITURE_SHOP, openParcel, ownedTints, TINT_PRICE } from './catalog';
+import { buyFurniture, buyTint, FURNITURE_SHOP, openParcel, ownedTints, seenNewPieces, TINT_PRICE } from './catalog';
 import { homeOf, templateOf } from './home';
-import { newState } from './state';
+import { newState, type GameState } from './state';
 
 // level and quizzes enough for everything (what the shop asks is tested in gating.test.ts)
 const rich = () => ({ ...newState(), coins: 1000, xp: 5000, quizTotal: 1000 });
@@ -76,5 +76,26 @@ describe('chairs share their colours', () => {
     if (!r.ok) throw new Error(r.reason);
     expect(ownedTints(r.state, 'gen:diningChair@side')).toContain('blu');
     expect(buyTint(r.state, 'gen:diningChair@back', 'blu').ok).toBe(false);
+  });
+});
+
+describe('new pieces in the backpack (the dot on Arreda)', () => {
+  const parcel = (sprite: string) => ({ uid: `${sprite}#p`, sprite }) as never;
+  it('a piece she never had is new until she opens Arreda; a second one of the same kind is not', () => {
+    let s: GameState = { ...newState(), parcels: [parcel('gen:crystalSmall'), parcel('gen:crystalSmall')] };
+    const a = openParcel(s);
+    if (!a) throw new Error('should open');
+    expect(a.state.newPieces).toEqual(['gen:crystalSmall']);
+    const b = openParcel(a.state);
+    expect(b?.state.newPieces).toEqual(['gen:crystalSmall']);
+    s = seenNewPieces(b?.state ?? s);
+    expect(s.newPieces).toEqual([]);
+  });
+
+  it('a piece already in the house (the default furniture) is not new', () => {
+    const bed = homeOf(null, ROOMS).placed[0];
+    if (!bed) throw new Error('no furniture');
+    const r = openParcel({ ...newState(), parcels: [parcel(bed.sprite)] });
+    expect(r?.state.newPieces).toEqual([]);
   });
 });

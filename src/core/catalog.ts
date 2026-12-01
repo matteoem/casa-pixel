@@ -179,7 +179,23 @@ export function buyFurniture(state: GameState, id: string): BuyResult {
 export function openParcel(state: GameState): { state: GameState; item: HomeItem } | null {
   const [item, ...rest] = state.parcels;
   if (!item) return null;
-  return { item, state: { ...state, parcels: rest, home: addToBackpack(homeOf(state.home, ROOMS), item) } };
+  return { item, state: receivePiece({ ...state, parcels: rest }, item) };
+}
+
+/**
+ * A piece goes into the backpack (a parcel opened, a prize collected). A kind of piece she never
+ * had is new: the dot on Arreda until she looks.
+ */
+export function receivePiece(state: GameState, item: HomeItem): GameState {
+  const home = homeOf(state.home, ROOMS);
+  const had = state.seenPieces.includes(item.sprite) || [...home.placed, ...home.backpack].some((p) => p.sprite === item.sprite);
+  const next: GameState = { ...state, home: addToBackpack(home, item) };
+  return had ? next : { ...next, seenPieces: [...state.seenPieces, item.sprite], newPieces: [...state.newPieces, item.sprite] };
+}
+
+/** She opened Arreda: the new pieces are seen. */
+export function seenNewPieces(state: GameState): GameState {
+  return state.newPieces.length ? { ...state, newPieces: [] } : state;
 }
 
 /** Pieces that share their colours (one colour bought for a chair works for all chairs). */

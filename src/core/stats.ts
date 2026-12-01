@@ -16,9 +16,18 @@ export function examReward(passed: boolean): { xp: number; coins: number } {
 }
 
 /** Adds the answers to today's tallies and forgets the days outside the window. */
+function rightIn(quizDays: GameState['quizDays']): Record<string, number> {
+  const right: Record<string, number> = {};
+  for (const tallies of Object.values(quizDays)) for (const [chapter, [answered, wrong]] of Object.entries(tallies)) right[chapter] = (right[chapter] ?? 0) + answered - wrong;
+  return right;
+}
+
 export function recordAnswers(state: GameState, byChapter: Grade['byChapter'], now: Date): GameState {
   const day = dayKey(now);
   const today = dayNumber(day);
+  // right answers per chapter, kept for ever: the first time it starts from the days still kept
+  const right: Record<string, number> = { ...(state.chapterRight ?? rightIn(state.quizDays)) };
+  for (const [chapter, t] of Object.entries(byChapter)) right[chapter] = (right[chapter] ?? 0) + t.answered - t.wrong;
   const days: Record<string, Record<string, readonly [number, number]>> = {};
   for (const [d, tallies] of Object.entries(state.quizDays)) if (today - dayNumber(d) < STATS_DAYS) days[d] = { ...tallies };
   const bucket = days[day] ?? {};
@@ -29,7 +38,7 @@ export function recordAnswers(state: GameState, byChapter: Grade['byChapter'], n
   days[day] = bucket;
   const added = Object.values(byChapter).reduce((n, t) => n + t.answered, 0);
   // the streak: the real day counts once it is full (the 10 quizzes and a scheda)
-  return markFullDay({ ...state, quizDays: days, quizTotal: (state.quizTotal ?? 0) + added }, day);
+  return markFullDay({ ...state, quizDays: days, quizTotal: (state.quizTotal ?? 0) + added, chapterRight: right }, day);
 }
 
 export function applyExam(state: GameState, grade: Grade, now: Date): { state: GameState; reward: { xp: number; coins: number } | null } {

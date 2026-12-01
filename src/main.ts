@@ -11,7 +11,6 @@ import { loadSamples } from './audio/samples';
 import { sfx, unlockAudioOnGesture } from './audio/sfx';
 import { checkUnlocks, UNLOCKS } from './core/unlocks';
 import { checkTrophies, TROPHIES } from './core/trophies';
-import { claimStreakRewards, STREAK_REWARDS } from './core/streak';
 import { RECIPE_BOOK } from './content/cookbook';
 import { now, store } from './game/store';
 import { bindKeyboard, input } from './input/input';
@@ -20,12 +19,14 @@ import { HouseScene } from './scenes/HouseScene';
 import { KitchenScene } from './scenes/KitchenScene';
 import { provideServices, services } from './services';
 import { mountBadge } from './ui/badge';
+import { mountGiftButton } from './ui/giftButton';
 import { mountQuestHud } from './ui/questHud';
 import { celebrate, floatReward, mountJuice, sparkleBurst } from './ui/juice';
 import { levelForXp } from './core/economy';
 import { cookLevelFor } from './core/cooking';
 import { gameNowOf } from './core/calendar';
-import { questStatus } from './core/state';
+import { FULL_DAY_COINS, questStatus } from './core/state';
+import { dayKey } from './core/time';
 import { mountControls } from './ui/controls';
 import { DialogBox } from './ui/dialog';
 import { trackCanvas } from './ui/layout';
@@ -87,6 +88,7 @@ provideServices({
 });
 
 mountBadge(hud, (l) => store.subscribe(l));
+mountGiftButton(hud, (l) => store.subscribe(l));
 mountQuestHud(hud, (l) => store.subscribe(l), () => services().phone.openApp('promemoria'));
 mountJuice(hud);
 watchRewards();
@@ -99,25 +101,19 @@ void services().ready.then(() => {
 store.subscribe(() => queueMicrotask(announceUnlocks));
 store.subscribe(() => queueMicrotask(announceTrophies));
 const RECIPE_IDS = RECIPE_BOOK.map((r) => r.id);
-/** Trophies and streak milestones: celebrated once; the first trophy opens the portal. */
+/** Trophies: celebrated once; the first one opens the portal. (The streak prizes wait on the Calendar.) */
 function announceTrophies(): void {
   const first = store.state.trophies.length === 0;
   const t = checkTrophies(store.state, now(), RECIPE_IDS);
-  const r = claimStreakRewards(t.state, now());
-  if (!t.newly.length && !r.newly.length) return;
-  store.set(r.state);
+  if (!t.newly.length) return;
+  store.set(t.state);
   void (async () => {
     for (const id of t.newly) {
       const trophy = TROPHIES.find((x) => x.id === id);
       if (trophy) await celebrate(`Trofeo: ${trophy.name}!`, 'Ti aspetta nella Hall of Fame');
     }
-    if (first && t.newly.length) {
+    if (first) {
       await new Promise<void>((resolve) => services().dialog.show(['Hai sentito anche tu?', 'Nel corridoio, sotto il quadro, è comparso qualcosa di strano… un portale!', 'Chissà dove porta.'], resolve));
-    }
-    for (const days of r.newly) {
-      const rew = STREAK_REWARDS.find((x) => x.days === days);
-      if (!rew) continue;
-      await celebrate(`${days} giorni di fila!`, rew.sprite ? `In regalo: ${rew.name} (un pacco in cortile)` : 'Una sorpresa speciale è in arrivo…');
     }
   })();
 }
@@ -166,6 +162,9 @@ function watchRewards(): void {
     prev = s;
     if (s === before) return;
     if (s.xp > before.xp) floatReward(`+${s.xp - before.xp} XP`, 'xp');
+    // the day is full (quizzes and scheda): the small party, and the stamp on the calendar
+    const today = dayKey(now());
+    if (s.streakDays.includes(today) && !before.streakDays.includes(today)) void celebrate('Giornata completa!', `+${FULL_DAY_COINS} monetine · il timbro ti aspetta sul Calendario`);
     if (s.coins > before.coins) window.setTimeout(() => floatReward(`+${s.coins - before.coins} ●`, 'coin'), 150);
     const level = levelForXp(s.xp);
     if (level > levelForXp(before.xp)) void celebrate(`Livello ${level}!`, 'Sei sempre più vicina alla patente');

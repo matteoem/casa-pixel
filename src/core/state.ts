@@ -87,6 +87,13 @@ export interface GameState {
   readonly vacuum: VacuumDay | null;
   /** the absence whose spoiled food was already thrown away ("<anchor day>:<level>") */
   readonly spoiledMark: string | null;
+  /** the last full day whose stamp she saw land on the Calendar */
+  readonly stampSeen: string | null;
+  /** every kind of piece (sprite) she ever unpacked, and the ones not looked at yet in Arreda */
+  readonly seenPieces: readonly string[];
+  readonly newPieces: readonly string[];
+  /** right answers per quiz chapter, for ever (null: not counted yet; it starts from quizDays) */
+  readonly chapterRight: Readonly<Record<string, number>> | null;
 }
 
 export interface VacuumDay {
@@ -106,7 +113,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], trophies: [], vacuum: null, spoiledMark: null };
+  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null };
 }
 
 export const MAX_ERRORS = 30;
@@ -146,10 +153,13 @@ export function isFullDay(state: GameState, day: string): boolean {
   return quizzesOn(state, day) >= QUIZ_GOAL && state.schede.some((s) => s.day === day);
 }
 
+/** The small party of a full day: a few coins (the real prize is the streak). */
+export const FULL_DAY_COINS = 5;
+
 /** Records the day in `streakDays` once it is full (the days counted before stay as they are). */
 export function markFullDay(state: GameState, day: string): GameState {
   if (state.streakDays.includes(day) || !isFullDay(state, day)) return state;
-  return { ...state, streakDays: [...state.streakDays, day] };
+  return { ...state, streakDays: [...state.streakDays, day], coins: state.coins + FULL_DAY_COINS };
 }
 
 // ---- daily quests ---------------------------------------------------------------------

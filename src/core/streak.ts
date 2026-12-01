@@ -1,5 +1,5 @@
 import type { PieceSprite } from '../art/furniture';
-import { newUid, registerPiece } from './catalog';
+import { newUid, receivePiece, registerPiece } from './catalog';
 import type { Template } from './home';
 import type { GameState } from './state';
 import { dayKey, dayNumber } from './time';
@@ -19,10 +19,22 @@ export interface Streak {
   readonly doneToday: boolean;
 }
 
-export function streakOf(days: readonly string[], today: string): Streak {
+/** How each day went since the first one done: done, saved by a joker, or missed. */
+export type DayMark = 'done' | 'joker' | 'missed';
+
+interface Walk extends Streak {
+  /** day number -> how it went (today only when done) */
+  readonly marks: ReadonlyMap<number, DayMark>;
+  /** the day number on which the best streak first reached each length */
+  readonly reached: ReadonlyMap<number, number>;
+}
+
+function walk(days: readonly string[], today: string): Walk {
   const done = new Set(days.map(dayNumber));
   const t = dayNumber(today);
-  if (!done.size) return { current: 0, best: 0, jokers: 0, doneToday: false };
+  const marks = new Map<number, DayMark>();
+  const reached = new Map<number, number>();
+  if (!done.size) return { current: 0, best: 0, jokers: 0, doneToday: false, marks, reached };
   let current = 0;
   let best = 0;
   let jokers = 0;
@@ -31,6 +43,7 @@ export function streakOf(days: readonly string[], today: string): Streak {
     if (done.has(d)) {
       current++;
       earning++;
+      marks.set(d, 'done');
       if (earning === JOKER_EVERY) {
         jokers = Math.min(JOKER_MAX, jokers + 1);
         earning = 0;
@@ -39,13 +52,28 @@ export function streakOf(days: readonly string[], today: string): Streak {
       // today is not over yet
     } else if (current > 0 && jokers > 0) {
       jokers--;
+      marks.set(d, 'joker');
     } else {
       current = 0;
       earning = 0;
+      marks.set(d, 'missed');
     }
-    best = Math.max(best, current);
+    if (current > best) {
+      best = current;
+      reached.set(best, d);
+    }
   }
-  return { current, best, jokers, doneToday: done.has(t) };
+  return { current, best, jokers, doneToday: done.has(t), marks, reached };
+}
+
+export function streakOf(days: readonly string[], today: string): Streak {
+  const { current, best, jokers, doneToday } = walk(days, today);
+  return { current, best, jokers, doneToday };
+}
+
+/** The streak with the story of every day (for the calendar). */
+export function streakHistory(days: readonly string[], today: string): Walk {
+  return walk(days, today);
 }
 
 /** Unique pieces for the milestones (not for sale); null: the surprise still to be decided. */
@@ -75,15 +103,17 @@ const TEMPLATES: Record<string, Template> = {
 };
 for (const r of STREAK_REWARDS) if (r.sprite) registerPiece(r.sprite, r.name, TEMPLATES[r.sprite] ?? {});
 
-/** Milestones reached and not yet rewarded: their pieces go out as parcels (once). */
-export function claimStreakRewards(state: GameState, now: Date): { state: GameState; newly: number[] } {
+/** Milestones reached whose prize she has not collected yet (from the Calendar). */
+export function dueStreakRewards(state: GameState, now: Date): number[] {
   const { best } = streakOf(state.streakDays, dayKey(now));
-  const due = STREAK_REWARDS.filter((r) => r.days <= best && !state.streakRewards.includes(r.days));
-  if (!due.length) return { state, newly: [] };
-  let s = state;
-  for (const r of due) {
-    if (r.sprite) s = { ...s, parcels: [...s.parcels, { uid: newUid(s, r.sprite), sprite: r.sprite }] };
-    s = { ...s, streakRewards: [...s.streakRewards, r.days] };
-  }
-  return { state: s, newly: due.map((r) => r.days) };
+  return STREAK_REWARDS.filter((r) => r.days <= best && !state.streakRewards.includes(r.days)).map((r) => r.days);
+}
+
+/** Collects one prize reached: its piece goes out as a parcel. Null if not due. */
+export function claimStreakReward(state: GameState, days: number, now: Date): { state: GameState; reward: StreakReward } | null {
+  const r = STREAK_REWARDS.find((x) => x.days === days);
+  if (!r || !dueStreakRewards(state, now).includes(days)) return null;
+  // opened right there on the Calendar: straight into the backpack
+  const s = r.sprite ? receivePiece(state, { uid: newUid(state, r.sprite), sprite: r.sprite }) : state;
+  return { reward: r, state: { ...s, streakRewards: [...state.streakRewards, r.days] } };
 }

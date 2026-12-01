@@ -8,17 +8,17 @@ const rich = { ...newState(), coins: 10_000 };
 const pro = { ...rich, xp: 5000, quizTotal: 1000 };
 
 describe('what the shop asks before selling', () => {
-  it('furniture and tints: free up to 20 coins, then level and in-game quizzes by price', () => {
+  it('furniture and tints: free up to 20 coins, then level and in-game quizzes by price (all open in about two weeks)', () => {
     expect(requirementFor('mobili', 15)).toBeNull();
-    expect(requirementFor('mobili', 40)).toEqual({ level: 2, quizzes: 30 });
-    expect(requirementFor('mobili', 50)).toEqual({ level: 3, quizzes: 100 });
-    expect(requirementFor('mobili', 80)).toEqual({ level: 4, quizzes: 200 });
-    expect(requirementFor('mobili', 150)).toEqual({ level: 5, quizzes: 350 });
+    expect(requirementFor('mobili', 40)).toEqual({ level: 3, quizzes: 40 });
+    expect(requirementFor('mobili', 50)).toEqual({ level: 5, quizzes: 90 });
+    expect(requirementFor('mobili', 80)).toEqual({ level: 6, quizzes: 120 });
+    expect(requirementFor('mobili', 150)).toEqual({ level: 7, quizzes: 140 });
   });
   it('posters and music are the goal: one step harder', () => {
-    expect(requirementFor('poster', 30)).toEqual({ level: 3, quizzes: 100 });
-    expect(requirementFor('poster', 50)).toEqual({ level: 4, quizzes: 200 });
-    expect(requirementFor('poster', 80)).toEqual({ level: 5, quizzes: 350 });
+    expect(requirementFor('poster', 30)).toEqual({ level: 5, quizzes: 90 });
+    expect(requirementFor('poster', 50)).toEqual({ level: 6, quizzes: 120 });
+    expect(requirementFor('poster', 80)).toEqual({ level: 7, quizzes: 140 });
     expect(requirementFor('poster', 0)).toBeNull();
   });
   it('both the level and the quizzes are needed', () => {

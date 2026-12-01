@@ -59,3 +59,16 @@ export function spoil(state: GameState, now: Date, spoilsAt: Readonly<Record<str
   }
   return { state: { ...state, pantry, spoiledMark: mark }, lost };
 }
+
+/**
+ * Coming back after missed days: while she was away the game day stood still (it only moves on
+ * by sleeping), so the house would still be as she left it, vacuumed and tidy. A new game day
+ * starts instead, in the morning: new chores, and the dust of the days away. Once per real day
+ * (`calendar.realDay` is today once a game day was started today).
+ */
+export function wakeAfterAbsence(state: GameState, now: Date): GameState {
+  const today = dayKey(now);
+  const cal = state.calendar;
+  if (cal.realDay === today || missedDays(state, now) < 1) return state;
+  return { ...state, vacuum: null, calendar: { day: cal.day + 1, phase: 'mattina', realDay: today, startedOnRealDay: 1 } };
+}

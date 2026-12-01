@@ -1,6 +1,7 @@
 import { INGREDIENTS, SPOILS_AFTER } from '../content/cookbook';
-import { missedDays, neglectOf, spoil, todayGoal, type Neglect } from '../core/daily';
+import { missedDays, neglectOf, spoil, todayGoal, wakeAfterAbsence, type Neglect } from '../core/daily';
 import { streakOf } from '../core/streak';
+import { nextPrize } from '../core/streakCalendar';
 import { dayKey } from '../core/time';
 import { services } from '../services';
 import { showDayGoal } from '../ui/dayGoal';
@@ -8,7 +9,7 @@ import { think } from '../ui/overlays';
 import { now, store } from './store';
 
 /**
- * When she comes in: the food that went off while she was away, her goal of the day (once a
+ * When she comes in: after missed days a new game day, the food that went off while she was away, her goal of the day (once a
  * day, or every time while the house is sad) and, if she stayed away, a sad thought.
  */
 const SHOWN_KEY = (slot: number) => `casa:obiettivo-visto:${slot}`;
@@ -25,6 +26,9 @@ export async function checkIn(): Promise<void> {
   const { hud, modals } = services();
   const t = now();
   const day = dayKey(t);
+  // back after missed days: a new game day starts (the house is not as she left it)
+  const woke = wakeAfterAbsence(store.state, t);
+  if (woke !== store.state) store.set(woke);
   const spoiled = spoil(store.state, t, SPOILS_AFTER);
   if (spoiled.lost.length) store.set(spoiled.state);
   const s = store.state;
@@ -42,7 +46,8 @@ export async function checkIn(): Promise<void> {
     neglect,
     missed: missedDays(s, t),
     lost: spoiled.lost.map((id) => INGREDIENTS[id]?.name ?? id),
-  });
+    next: nextPrize(s, t),
+  }, () => services().phone.openApp('calendario'));
   try {
     window.localStorage.setItem(SHOWN_KEY(store.slot), day);
   } catch {

@@ -14,10 +14,12 @@ export interface Requirement {
 
 export type GateKind = 'mobili' | 'poster';
 
-const T2: Requirement = { level: 2, quizzes: 30 };
-const T3: Requirement = { level: 3, quizzes: 100 };
-const T4: Requirement = { level: 4, quizzes: 200 };
-const T5: Requirement = { level: 5, quizzes: 350 };
+// tuned on an ordinary day (a scheda, the chores, two meals, some practice: about 150 XP and
+// 10-20 quizzes): the whole shop opens in about two weeks; a long evening gets there sooner
+const T2: Requirement = { level: 3, quizzes: 40 };
+const T3: Requirement = { level: 5, quizzes: 90 };
+const T4: Requirement = { level: 6, quizzes: 120 };
+const T5: Requirement = { level: 7, quizzes: 140 };
 export const TIERS: readonly Requirement[] = [T2, T3, T4, T5];
 
 /** What a thing of this kind and price asks for (null: nothing). Music goes with the posters. */

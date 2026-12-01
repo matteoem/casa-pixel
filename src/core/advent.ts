@@ -1,5 +1,5 @@
 import type { PieceSprite } from '../art/furniture';
-import { newUid, registerPiece } from './catalog';
+import { newUid, receivePiece, registerPiece } from './catalog';
 import type { Template } from './home';
 import { QUIZ_GOAL, type GameState } from './state';
 import { dayKey } from './time';
@@ -69,14 +69,18 @@ export function openAdvent(state: GameState, now: Date): { state: GameState; ite
   const { day, status } = adventToday(state, now);
   if (day === null || status !== 'ready') return null;
   const item = ADVENT[day - 1] as AdventItem;
-  const parcel = { uid: newUid(state, item.sprite), sprite: item.sprite };
-  return { item, state: { ...state, advent: [...state.advent, dayKey(now)], parcels: [...state.parcels, parcel] } };
+  // opened right there in the app: straight into the backpack
+  const s = receivePiece(state, { uid: newUid(state, item.sprite), sprite: item.sprite });
+  return { item, state: { ...s, advent: [...state.advent, dayKey(now)] } };
 }
 
 /** The 24 boxes as she sees them on this day. */
 export function adventView(state: GameState, now: Date): ('opened' | 'today' | 'missed' | 'future')[] {
-  const today = adventDay(now) ?? (dayKey(now).slice(5) >= '12-25' ? 25 : 0);
-  const year = dayKey(now).slice(0, 4);
+  const key = dayKey(now);
+  // after Christmas, until Epiphany, it is still last December's calendar
+  const january = key.slice(5, 7) === '01';
+  const today = adventDay(now) ?? (january || key.slice(5) >= '12-25' ? 25 : 0);
+  const year = january ? String(Number(key.slice(0, 4)) - 1) : key.slice(0, 4);
   return ADVENT.map((_, i) => {
     const d = i + 1;
     if (state.advent.includes(`${year}-12-${String(d).padStart(2, '0')}`)) return 'opened';

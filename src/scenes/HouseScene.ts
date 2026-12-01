@@ -24,7 +24,7 @@ import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } fro
 import { composeRoom, homeOf } from '../core/home';
 import { setArrangeLauncher, setRoomGetter } from '../game/arrange';
 import { ArrangeMode } from './ArrangeMode';
-import { HALL_ARRIVE, HALL_PEDESTALS, ROOMS, startPosition } from '../world/rooms';
+import { GOLD_PEDESTALS, HALL_ARRIVE, HALL_PEDESTALS, ROOMS, startPosition } from '../world/rooms';
 import { PORTAL, PORTAL_SPOT, TROPHIES } from '../core/trophies';
 import type { PieceSprite } from '../art/furniture';
 import type { Door, Placement, RoomDef, RoomId } from '../world/types';
@@ -338,9 +338,12 @@ export class HouseScene extends Phaser.Scene {
     // posters are pieces of the house now (hung with Arreda): composeRoom already has them
     const extra: Placement[] = [];
     // the Hall of Fame: each trophy she won stands on its pedestal
-    if (def.id === 'grotta') {
-      TROPHIES.forEach((t, i) => {
-        const spot = HALL_PEDESTALS[i];
+    if (def.id === 'grotta' || def.id === 'alaOro') {
+      // the everyday trophies in the cave, the hard ones on the golden pedestals of the wing
+      const list = TROPHIES.filter((t) => !t.hard === (def.id === 'grotta'));
+      const spots = def.id === 'grotta' ? HALL_PEDESTALS : GOLD_PEDESTALS;
+      list.forEach((t, i) => {
+        const spot = spots[i];
         if (spot && store.state.trophies.includes(t.id)) extra.push({ sprite: t.sprite, x: spot.x, y: spot.y, layer: 'surface', dy: -16, depthRow: spot.y + 1, shadow: false });
       });
     }
@@ -523,7 +526,7 @@ export class HouseScene extends Phaser.Scene {
         if (this.vacuumOn) {
           this.updateVacuumHud();
           this.sweepHere();
-        }
+        } else this.noticeDust();
       },
     });
   }
@@ -721,6 +724,19 @@ export class HouseScene extends Phaser.Scene {
   }
 
   // --- the vacuum ---------------------------------------------------------------
+
+  /** rooms whose dust she already noticed today ("<game day>:<room>") */
+  private noticed = new Set<string>();
+
+  /** Coming into a dusty room (without the vacuum): a quick thought, once a day per room. */
+  private noticeDust(): void {
+    const id = this.room.def.id;
+    const key = `${store.state.calendar.day}:${id}`;
+    if (!this.room.dust.size || this.noticed.has(key) || this.busy || services().dialog.isOpen) return;
+    this.noticed.add(key);
+    const where = id === 'camera' ? "L'aspirapolvere è qui, nel ripostiglio dietro l'armadio." : "L'aspirapolvere è nel ripostiglio, dietro l'armadio in camera.";
+    void this.withBusy(new Promise<void>((resolve) => services().dialog.show(['Wow, questa stanza è proprio impolverata…', `Forse dovrei passare l'aspirapolvere. ${where}`], resolve)));
+  }
 
   private takeVacuum(): void {
     if (this.vacuumOn) return;

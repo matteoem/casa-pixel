@@ -2,7 +2,7 @@ import type { PieceSprite } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Dir } from '../input/input';
 
-export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta';
+export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro';
 
 /** Key into the flavour/interaction texts (src/content). */
 export type InteractionId = string;

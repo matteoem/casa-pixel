@@ -17,11 +17,16 @@ const cooked = (s: GameState) => Object.values(s.cookBook).some((r) => r.times >
 const shelf = (i: number) => (s: GameState) => meets(s, TIERS[i] ?? null);
 
 export const UNLOCKS: readonly Unlock[] = [
-  // new things in the shop, as she levels up and does quizzes (core/gating.ts)
-  { id: 'negozio-2', label: 'nuovi oggetti nel Negozio', when: shelf(0) },
-  { id: 'negozio-3', label: 'nuovi oggetti nel Negozio', when: shelf(1) },
-  { id: 'negozio-4', label: 'nuovi oggetti nel Negozio', when: shelf(2) },
-  { id: 'negozio-5', label: 'nuovi oggetti nel Negozio', when: shelf(3) },
+  // new things in the shop, as she levels up and does quizzes (core/gating.ts). The first four
+  // went with the old, too short curve: kept (ids are for ever) but they never fire again
+  { id: 'negozio-2', label: 'nuovi oggetti nel Negozio', when: () => false },
+  { id: 'negozio-3', label: 'nuovi oggetti nel Negozio', when: () => false },
+  { id: 'negozio-4', label: 'nuovi oggetti nel Negozio', when: () => false },
+  { id: 'negozio-5', label: 'nuovi oggetti nel Negozio', when: () => false },
+  { id: 'scaffale-1', label: 'nuovi oggetti nel Negozio', when: shelf(0) },
+  { id: 'scaffale-2', label: 'nuovi oggetti nel Negozio', when: shelf(1) },
+  { id: 'scaffale-3', label: 'nuovi oggetti nel Negozio', when: shelf(2) },
+  { id: 'scaffale-4', label: 'nuovi oggetti nel Negozio', when: shelf(3) },
   { id: 'ricettario', label: 'Ricettario', when: cooked },
   { id: 'delivery', label: 'Patentino Delivery', when: cooked },
   { id: 'allenamento', label: 'Allenamento', when: (s) => s.deliveriesTotal >= 1 },

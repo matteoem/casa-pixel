@@ -85,9 +85,10 @@ export async function interact(id: string): Promise<void> {
     return;
   }
   if (id === 'ripostiglio') return storageNook();
-  if (id.startsWith('piedistallo:')) {
-    // the Hall of Fame: what stands here, or how to win it
-    const t = TROPHIES[Number(id.slice(12))];
+  if (id.startsWith('piedistallo:') || id.startsWith('piedistalloOro:')) {
+    // the Hall of Fame: what stands here, or how to win it (the golden wing: the hard ones)
+    const gold = id.startsWith('piedistalloOro:');
+    const t = TROPHIES.filter((x) => !x.hard === !gold)[Number(id.split(':')[1])];
     if (!t) return;
     if (store.state.trophies.includes(t.id)) await say([`${t.name}.`, ...variantLines(`trofeo.${t.id}`, ['Vinto!'])]);
     else await say(['Un piedistallo vuoto.', t.how]);

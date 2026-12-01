@@ -10,13 +10,15 @@ export interface DayGoalView {
   readonly missed: number;
   /** names of the food that went off */
   readonly lost: readonly string[];
+  /** the next streak prize (null: all won) */
+  readonly next: { readonly days: number; readonly inDays: number } | null;
 }
 
 /**
  * "Il tuo obiettivo di oggi": her goal as a player (not the character's quests), shown when she
  * comes in: the 10 quizzes and a scheda, the streak, and what her absence did to the house.
  */
-export function showDayGoal(hud: HTMLElement, modals: ModalStack, v: DayGoalView): Promise<void> {
+export function showDayGoal(hud: HTMLElement, modals: ModalStack, v: DayGoalView, openCalendar: () => void): Promise<void> {
   return new Promise((resolve) => {
     const row = (done: boolean, text: string) => h('div', `goal-row ${done ? 'done' : ''}`, undefined, [h('span', 'goal-check', done ? '✓' : ''), h('span', '', text)]);
     const quiz = Math.min(v.goal.quizzes, QUIZ_GOAL);
@@ -27,6 +29,18 @@ export function showDayGoal(hud: HTMLElement, modals: ModalStack, v: DayGoalView
     const s = v.streak;
     const streak = s.current > 0 ? `🔥 ${s.current} ${s.current === 1 ? 'giorno' : 'giorni'} di fila${s.jokers ? ` · ${s.jokers} jolly` : ''}` : '🔥 Nessuna serie in corso: si comincia oggi!';
     const notes: HTMLElement[] = [h('div', 'goal-note', streak)];
+    // the prizes are on the Calendar: a tap opens it
+    let toCalendar = false;
+    if (v.next) {
+      const n = v.next.inDays;
+      const when = n <= 0 ? 'oggi, se completi la giornata' : n === 1 ? 'domani' : `tra ${n} giorni`;
+      const link = h('button', 'goal-note goal-prize', `🎁 Prossimo premio: ${when} (${v.next.days} di fila) ›`);
+      link.onclick = () => {
+        toCalendar = true;
+        close();
+      };
+      notes.push(link);
+    }
     if (v.neglect > 0) notes.push(h('div', 'goal-note sad', v.missed === 1 ? '🥀 Ieri niente quiz: la casa è un po’ triste.' : `🥀 Da ${v.missed} giorni niente quiz: la casa ne risente.`));
     // a long list would fill the card: the first few, then how many more
     const lost = v.lost.length > 4 ? `${v.lost.slice(0, 4).join(', ')} e altre ${v.lost.length - 4} cose` : v.lost.join(', ');
@@ -44,6 +58,7 @@ export function showDayGoal(hud: HTMLElement, modals: ModalStack, v: DayGoalView
       modals.remove(modal);
       veil.remove();
       resolve();
+      if (toCalendar) openCalendar();
     };
     const modal: Modal = {
       onKey(k) {

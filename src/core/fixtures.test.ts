@@ -3,6 +3,14 @@ import { ROOMS } from '../world/rooms';
 import './catalog';
 import { composeRoom, homeOf, stillWorks } from './home';
 import { migrate } from './saves';
+import { SPOILS_AFTER, RECIPE_BOOK } from '../content/cookbook';
+import { gameNowOf } from './calendar';
+import { toCollect } from './collect';
+import { spoil, wakeAfterAbsence } from './daily';
+import { questStatus } from './state';
+import { recordAnswers } from './stats';
+import { monthView, nextPrize } from './streakCalendar';
+import { checkTrophies } from './trophies';
 
 /**
  * Real saves (private, in reference/saves/*.json, never in the public repo): every version of the
@@ -30,6 +38,18 @@ describe.skipIf(!files.length)('real saves still open with this version', () => 
         if (!def) continue;
         expect(stillWorks(composeRoom(def, home, ROOMS)), `${f}: ${def.id}`).toBe(true);
       }
+      // what she meets on coming in with this version runs on her save without breaking
+      const t = new Date(2026, 11, 3, 18);
+      const woke = wakeAfterAbsence(s, t);
+      expect(() => {
+        spoil(woke, t, SPOILS_AFTER);
+        toCollect(woke, t);
+        monthView(woke, 2026, 11, t);
+        nextPrize(woke, t);
+        checkTrophies(woke, t, RECIPE_BOOK.map((r) => r.id));
+        questStatus(woke, gameNowOf(woke.calendar), t);
+        recordAnswers(woke, { '1': { answered: 1, wrong: 0 } }, t);
+      }).not.toThrow();
     });
   }
 });

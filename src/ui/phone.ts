@@ -1,7 +1,10 @@
 import HAND_URL from '../assets/title/hand.png';
 import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
 import { TROPHIES } from '../core/trophies';
-import { STREAK_REWARDS, streakOf } from '../core/streak';
+import { claimStreakReward, STREAK_REWARDS, streakOf } from '../core/streak';
+import { markStampSeen, toCollect } from '../core/collect';
+import { firstReadyPrizeDay, monthView, type CalendarCell } from '../core/streakCalendar';
+import { hasSprite } from '../art/sprites';
 import { content, line, unlock } from '../content/bundle';
 import { levelForXp, PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
 import { messagesForDay, type ChatMessage } from '../core/messages';
@@ -31,7 +34,7 @@ import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { runPracticeFlow } from '../game/quizFlows';
 import { loadBank } from '../quiz/bank';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
-import { buyFurniture, buyTint, FURNITURE_SHOP, itemName, ownedTints, tintGroup, TINT_PRICE } from '../core/catalog';
+import { buyFurniture, buyTint, FURNITURE_SHOP, itemName, ownedTints, seenNewPieces, tintGroup, TINT_PRICE } from '../core/catalog';
 import { homeOf, resetRoom } from '../core/home';
 import { ROOMS } from '../world/rooms';
 import { furnitureDataUrl } from '../art/textures';
@@ -41,12 +44,13 @@ import { arrange, currentRoom } from '../game/arrange';
 import { ADVENT, adventToday, adventView, openAdvent, quizzesOn } from '../core/advent';
 import { QUIZ_GOAL } from '../core/state';
 import { askPassphrase, choose, think, viewImage } from './overlays';
+import { unbox } from './unbox';
 
 /**
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
+type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
 
 type ShopTab = 'poster' | 'musica' | 'mobili' | 'tinte' | 'miei';
 const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'miei'];
@@ -55,6 +59,7 @@ const SHOP_TAB_LABEL: Record<ShopTab, string> = { poster: 'Poster', musica: 'Mus
 const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   // what to do today, then the house, then the rest
   { id: 'promemoria', label: 'Promemoria', icon: '📝', color: '#e3ae3d' },
+  { id: 'calendario', label: 'Calendario', icon: '📅', color: '#d06a6a' },
   { id: 'delivery', label: 'Patentino Delivery', icon: '🛵', color: '#d8924f' },
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'messaggi', label: 'Messaggi', icon: '💬', color: '#4f8a63' },
@@ -95,6 +100,44 @@ function christmasTime(): boolean {
   const d = now();
   return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
 }
+/** A gift box: the drawn ones (small: advent, medium: streak, big: 30 days) or the parcel. */
+function giftUrl(size: 'small' | 'medium' | 'big', open = false): string {
+  const name = { small: 'giftSmall', medium: 'giftMedium', big: 'giftBig' }[size] + (open ? 'Open' : '');
+  return furnitureDataUrl((hasSprite('furniture', name) ? `gen:${name}` : open ? 'gen:parcelOpen' : 'gen:parcelClosed') as PieceSprite);
+}
+
+/** The red stamp on what she collected: "Preso!". `fresh` drops it in with a thud. */
+function stampMark(fresh = false): HTMLElement {
+  const img = hasSprite('furniture', 'stamp') ? [Object.assign(h('img', 'stamp-ink'), { src: furnitureDataUrl('gen:stamp' as PieceSprite), alt: '' })] : [];
+  return h('span', `stamp-mark${fresh ? ' fresh' : ''}`, undefined, [...img, h('span', 'stamp-text', 'Preso!')]);
+}
+
+/** columns of the trophy grid (the arrows move on it) */
+const TROPHY_COLS = 5;
+
+/** true while a gift is opening: taps and keys wait (the show is not skipped) */
+let unwrapping = false;
+
+/** Opens a gift on screen: the box opens, the stamp comes down. */
+function unwrap(cell: HTMLElement, openSrc: string | null): Promise<void> {
+  unwrapping = true;
+  const pic = cell.querySelector<HTMLImageElement>('img');
+  if (pic && openSrc) pic.src = openSrc;
+  cell.classList.remove('ready');
+  cell.classList.add('unwrapping');
+  sfx.open();
+  return new Promise((resolve) =>
+    window.setTimeout(() => {
+      cell.append(stampMark(true));
+      sfx.confirm();
+      window.setTimeout(() => {
+        unwrapping = false;
+        resolve();
+      }, 650);
+    }, 450),
+  );
+}
+
 const visibleApps = () =>
   APPS.filter((a) => (a.id === 'avvento' ? christmasTime() : !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string)));
 
@@ -240,6 +283,7 @@ export class Phone implements Modal {
   }
 
   close(): void {
+    if (unwrapping) return;
     if (this.veil) {
       sfx.close();
       emit('phoneClosed');
@@ -250,6 +294,7 @@ export class Phone implements Modal {
   }
 
   onKey(k: MenuKey): void {
+    if (unwrapping) return;
     if (k === 'start') return this.close();
     if (k === 'b') {
       if (this.view === 'home') return this.close();
@@ -270,8 +315,25 @@ export class Phone implements Modal {
       const atEdge = this.items.length === 0 || (k === 'left' ? this.sel % 2 === 0 : this.sel % 2 === 1 || this.sel === this.items.length - 1);
       if (atEdge && this.shopTabKey(k)) return;
     }
-    if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery') {
-      const cols = this.view === 'galleria' ? 5 : this.view === 'negozio' ? 2 : 1;
+    if (this.view === 'calendario' && (k === 'left' || k === 'right' || k === 'up' || k === 'down')) {
+      const step = k === 'left' ? -1 : k === 'right' ? 1 : k === 'up' ? -7 : 7;
+      const next = this.sel + step;
+      if (next < 0 && k === 'left') return this.moveMonth(-1, true);
+      if (next >= this.items.length && k === 'right') return this.moveMonth(1, false);
+      this.sel = Math.max(0, Math.min(this.items.length - 1, next));
+      return this.highlight();
+    }
+    if (this.view === 'calendario' && k === 'a') return void this.items[this.sel]?.click();
+    if (this.view === 'avvento' && this.items.length) {
+      if (k === 'left') this.sel = Math.max(0, this.sel - 1);
+      if (k === 'right') this.sel = Math.min(this.items.length - 1, this.sel + 1);
+      if (k === 'up') this.sel = Math.max(0, this.sel - 8);
+      if (k === 'down') this.sel = Math.min(this.items.length - 1, this.sel + 8);
+      if (k === 'a') this.items[this.sel]?.click();
+      return this.highlight();
+    }
+    if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery' || this.view === 'trofei') {
+      const cols = this.view === 'galleria' ? 5 : this.view === 'trofei' ? TROPHY_COLS : this.view === 'negozio' ? 2 : 1;
       const n = this.items.length;
       if (n === 0) return;
       if (k === 'left') this.sel = Math.max(0, this.sel - 1);
@@ -290,7 +352,8 @@ export class Phone implements Modal {
     if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
     if (view === 'home') this.sel = this.homeSel;
-    else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche' || view === 'delivery') this.sel = 0;
+    if (view === 'calendario' && this.view !== 'calendario') this.calMonth = null;
+    else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche' || view === 'delivery' || view === 'trofei') this.sel = 0;
     this.view = view;
     this.items = [];
     this.screen.replaceChildren();
@@ -308,6 +371,7 @@ export class Phone implements Modal {
     else if (view === 'arreda') this.renderArreda();
     else if (view === 'avvento') this.renderAvvento();
     else if (view === 'trofei') this.renderTrofei();
+    else if (view === 'calendario') this.renderCalendario();
     else if (view === 'impostazioni') this.renderImpostazioni();
     else this.renderFoto();
   }
@@ -765,13 +829,18 @@ export class Phone implements Modal {
     const today = adventToday(store.state, t);
     const view = adventView(store.state, t);
     const body = h('div', 'app-body');
-    const after = today.day === null && t.getMonth() !== 11 ? true : today.day === null;
+    // the night of 30 November (the day starts at 4:00) it has not started yet
+    const before = dayKey(t).slice(5, 7) === '11';
+    const after = today.day === null && !before;
     const done = quizzesOn(store.state, t);
     body.append(
+      h('div', 'advent-pitch', "Il calendario dell'Avvento: dal 1° al 24 dicembre, ogni giorno in cui fai i 10 quiz si apre una casella, con dentro una decorazione di Natale per la casa. Le caselle dei giorni saltati restano chiuse."),
       h(
         'div',
         'app-sub',
-        after
+        before
+          ? 'Si comincia il 1° dicembre: una casella al giorno!'
+          : after
           ? 'Buone feste! Ecco quello che hai trovato.'
           : today.status === 'ready'
             ? 'La casella di oggi è pronta: aprila!'
@@ -784,9 +853,10 @@ export class Phone implements Modal {
     view.forEach((st, i) => {
       const item = ADVENT[i];
       const cell = h('button', `advent-cell ${st}${st === 'today' && today.status === 'ready' ? ' ready' : ''}`);
-      if (st === 'opened' && item) cell.append(Object.assign(h('img', 'advent-pic'), { src: furnitureDataUrl(item.sprite), alt: '' }));
-      else cell.append(h('span', 'advent-num', String(i + 1)));
-      cell.onclick = () => void this.openBox(i + 1, st);
+      // found: the decoration with the stamp; left closed: the empty box; still to come: the gift
+      if (st === 'opened' && item) cell.append(Object.assign(h('img', 'advent-pic'), { src: furnitureDataUrl(item.sprite), alt: '' }), stampMark(), h('span', 'advent-num corner', String(i + 1)));
+      else cell.append(Object.assign(h('img', 'advent-gift'), { src: giftUrl('small', st === 'missed'), alt: '' }), h('span', 'advent-num corner', String(i + 1)));
+      cell.onclick = () => void this.openBox(i + 1, st, cell);
       this.items.push(cell);
       grid.append(cell);
     });
@@ -796,6 +866,126 @@ export class Phone implements Modal {
     this.highlight();
   }
 
+  // ---- the calendar: the streak day by day, and the prizes waiting ----------------------------
+
+  /** the month on screen (null: the current one) */
+  private calMonth: { year: number; month: number } | null = null;
+
+  private moveMonth(dir: -1 | 1, toEnd: boolean): void {
+    const t = now();
+    const key = dayKey(t);
+    const cur = this.calMonth ?? { year: Number(key.slice(0, 4)), month: Number(key.slice(5, 7)) - 1 };
+    const v = monthView(store.state, cur.year, cur.month, t);
+    if (dir < 0 ? !v.canPrev : !v.canNext) return;
+    const m = cur.year * 12 + cur.month + dir;
+    this.calMonth = { year: Math.floor(m / 12), month: m % 12 };
+    sfx.page();
+    this.renderCalendarioMonth(toEnd ? 'end' : 'start');
+  }
+
+  private renderCalendario(): void {
+    // a prize waiting: open on its month
+    const ready = firstReadyPrizeDay(store.state, now());
+    if (ready) this.calMonth = { year: Number(ready.slice(0, 4)), month: Number(ready.slice(5, 7)) - 1 };
+    this.renderCalendarioMonth('today');
+  }
+
+  private renderCalendarioMonth(focus: 'today' | 'start' | 'end' | number): void {
+    this.items = [];
+    this.screen.replaceChildren();
+    const t = now();
+    const key = dayKey(t);
+    const cur = this.calMonth ?? { year: Number(key.slice(0, 4)), month: Number(key.slice(5, 7)) - 1 };
+    const v = monthView(store.state, cur.year, cur.month, t);
+    const st = streakOf(store.state.streakDays, key);
+    // today's full day: the stamp lands now, the first time she looks
+    const stampNow = toCollect(store.state, t).some((x) => x.kind === 'stamp') && v.cells.some((c) => c.key === key);
+    if (stampNow) {
+      store.set(markStampSeen(store.state, t));
+      window.setTimeout(() => sfx.confirm(), 350);
+    }
+    const body = h('div', 'app-body');
+    const jokers = st.jokers ? ` · ${'🛡️'.repeat(st.jokers)}` : '';
+    body.append(h('div', 'quest-title', `🔥 ${st.current} ${st.current === 1 ? 'giorno' : 'giorni'} di fila${jokers}`));
+    const prev = h('button', `cal-arrow${v.canPrev ? '' : ' off'}`, '◀');
+    const next = h('button', `cal-arrow${v.canNext ? '' : ' off'}`, '▶');
+    prev.onclick = () => this.moveMonth(-1, false);
+    next.onclick = () => this.moveMonth(1, false);
+    const title = new Date(Date.UTC(v.year, v.month, 1)).toLocaleDateString('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    body.append(h('div', 'cal-nav', undefined, [prev, h('span', 'cal-month', title[0]!.toUpperCase() + title.slice(1)), next]));
+    // a month over six weeks: shorter rows, so it all fits
+    const grid = h('div', `cal-grid${v.offset + v.cells.length > 35 ? ' six' : ''}`);
+    for (const d of ['L', 'M', 'M', 'G', 'V', 'S', 'D']) grid.append(h('div', 'cal-wd', d));
+    for (let i = 0; i < v.offset; i++) grid.append(h('div', 'cal-empty'));
+    for (const c of v.cells) {
+      const g = c.gift?.kind === 'streak' ? c.gift : null;
+      const el = h('button', `cal-day ${c.mark}${g ? ' prize' : ''}${g?.big ? ' big' : ''}${g?.ready ? ' ready' : ''}`);
+      el.append(h('span', 'cal-num', String(c.day)));
+      const pic = this.calendarPic(c);
+      if (pic) el.append(pic);
+      // a full day keeps its tick, in the corner when a gift sits on it
+      if (c.mark === 'done') el.append(h('span', `cal-stamp${pic ? ' corner' : ''}${c.key === key && stampNow ? ' stamp-in' : ''}`, '✓'));
+      else if (c.mark === 'joker') el.append(h('span', 'cal-stamp joker', '🛡️'));
+      if (g?.claimed) el.append(stampMark());
+      el.onclick = () => void this.calendarDay(c, el);
+      this.items.push(el);
+      grid.append(el);
+    }
+    body.append(grid);
+    this.screen.append(this.header('Calendario'), body);
+    const todayIdx = v.cells.findIndex((c) => c.key === key);
+    const readyIdx = v.cells.findIndex((c) => c.gift?.kind === 'streak' && c.gift.ready);
+    this.sel = typeof focus === 'number' ? focus : focus === 'end' ? this.items.length - 1 : focus === 'start' ? 0 : Math.max(0, readyIdx >= 0 ? readyIdx : todayIdx);
+    this.highlight();
+  }
+
+  /** What sits on a day: the prize (shown, or wrapped), the advent box, or nothing. */
+  private calendarPic(c: CalendarCell): HTMLElement | null {
+    const g = c.gift;
+    if (!g) return null;
+    // the advent boxes still to open: small, the streak prizes stay the stars of the month
+    if (g.kind === 'advent') return !g.opened && (c.mark === 'future' || c.mark === 'today') ? Object.assign(h('img', 'cal-pic advent'), { src: giftUrl('small'), alt: '' }) : null;
+    // the prize itself when won, or when it is the next one; wrapped otherwise
+    if (g.claimed) return Object.assign(h('img', 'cal-pic won'), { src: g.sprite ? furnitureDataUrl(g.sprite) : giftUrl(g.big ? 'big' : 'medium', true), alt: '' });
+    // reached: the box waits, glowing, to be opened
+    if (g.ready) return Object.assign(h('img', `cal-pic${g.big ? ' big' : ''}`), { src: giftUrl(g.big ? 'big' : 'medium'), alt: '' });
+    if (g.revealed && g.sprite) return Object.assign(h('img', 'cal-pic'), { src: furnitureDataUrl(g.sprite), alt: '' });
+    return Object.assign(h('img', `cal-pic${g.big ? ' big' : ''}`), { src: giftUrl(g.big ? 'big' : 'medium'), alt: '' });
+  }
+
+  private async calendarDay(c: CalendarCell, el?: HTMLElement): Promise<void> {
+    if (unwrapping) return;
+    const t = dayKey(now());
+    const away = Math.round((Date.parse(`${c.key}T12:00:00Z`) - Date.parse(`${t}T12:00:00Z`)) / 86400000);
+    const when = away === 1 ? 'Domani' : `Tra ${away} giorni`;
+    const g = c.gift;
+    if (g?.kind === 'streak') {
+      if (g.ready) {
+        const r = claimStreakReward(store.state, g.days, now());
+        if (!r) return;
+        store.set(r.state);
+        const idx = el ? this.items.indexOf(el) : -1;
+        if (el) await unwrap(el, g.sprite ? furnitureDataUrl(g.sprite) : giftUrl(g.big ? 'big' : 'medium', true));
+        // the big show, right here: the piece goes straight into the backpack
+        if (r.reward.sprite) await unbox(this.hud, this.modals, { name: r.reward.name, image: furnitureDataUrl(r.reward.sprite), note: `${g.days} giorni di fila! Nello zaino: lo posi da Arreda.`, box: { closed: giftUrl(g.big ? 'big' : 'medium'), open: giftUrl(g.big ? 'big' : 'medium', true) } });
+        else await think(this.hud, this.modals, [`${g.days} giorni di fila!`, 'Una sorpresa speciale è in arrivo…']);
+        if (this.view === 'calendario') this.renderCalendarioMonth(idx >= 0 ? idx : 'today');
+        return;
+      }
+      if (g.claimed) return think(this.hud, this.modals, [`${g.days} giorni di fila: ${g.name}!`, 'Preso: è già tuo, in casa o nello zaino.']);
+      const how = 'Ogni giorno 10 quiz e una scheda, senza saltare.';
+      if (g.big) return think(this.hud, this.modals, [`${when}: ${g.days} giorni di fila!`, 'Il premio più grande di tutti… una sorpresa speciale.', how]);
+      if (g.revealed) return think(this.hud, this.modals, [`${when}: ${g.days} giorni di fila.`, `In premio: ${g.name}!`, how]);
+      return think(this.hud, this.modals, [`${when}: ${g.days} giorni di fila.`, 'In premio… è una sorpresa!', how]);
+    }
+    if (g?.kind === 'advent' && adventToday(store.state, now()).day !== null) return this.go('avvento');
+    if (g?.kind === 'advent') return think(this.hud, this.modals, [`${g.n} dicembre: una casella del calendario dell'avvento.`]);
+    if (c.mark === 'done') return think(this.hud, this.modals, ['Giornata completa ✓', 'Quiz e scheda fatti.']);
+    if (c.mark === 'joker') return think(this.hud, this.modals, ['Qui ti ha salvato un jolly 🛡️', 'La serie è andata avanti lo stesso.']);
+    if (c.mark === 'missed') return think(this.hud, this.modals, ['Qui la giornata non è stata completata.']);
+    if (c.mark === 'today') return think(this.hud, this.modals, ['Oggi: 10 quiz e una scheda per il timbro ✓']);
+  }
+
   /** Trophies and the streak: what she won, what is still to win, and how. */
   private renderTrofei(): void {
     const st = streakOf(store.state.streakDays, dayKey(now()));
@@ -803,26 +993,36 @@ export class Phone implements Modal {
     const jokers = st.jokers ? ` · jolly: ${'🛡️'.repeat(st.jokers)}` : '';
     body.append(
       h('div', 'quest-title', `Serie: ${st.current} ${st.current === 1 ? 'giorno' : 'giorni'} di fila${jokers}`),
-      h('div', 'app-sub', st.doneToday ? 'Oggi fatto! ✓' : `Fai i ${QUIZ_GOAL} quiz di oggi per allungarla.${st.best > st.current ? ` Record: ${st.best}.` : ''}`),
+      h('div', 'app-sub', st.doneToday ? 'Oggi fatto! ✓' : `Fai i ${QUIZ_GOAL} quiz e una scheda oggi per allungarla.${st.best > st.current ? ` Record: ${st.best}.` : ''}`),
     );
     const next = STREAK_REWARDS.find((r) => r.days > st.best);
     if (next) body.append(h('div', 'app-sub', `Prossimo premio a ${next.days} giorni: ${next.sprite ? next.name : 'una sorpresa'}.`));
-    body.append(h('div', 'quest-title', `Trofei (${store.state.trophies.length}/${TROPHIES.length})`));
-    for (const t of TROPHIES) {
-      const won = store.state.trophies.includes(t.id);
-      const row = h('button', `stat trophy-row${won ? '' : ' locked'}`, undefined, [
-        Object.assign(h('img', 'trophy-pic'), { src: furnitureDataUrl(t.sprite), alt: '' }),
-        h('span', '', won ? t.name : '???'),
-      ]);
-      row.onclick = () => void think(this.hud, this.modals, won ? [t.name, 'Lo trovi nella Hall of Fame, oltre il portale.'] : [t.how]);
-      this.items.push(row);
-      body.append(row);
+    // two grids: the everyday trophies, and the golden wing (the hard ones), big enough to see them
+    const won = (t: (typeof TROPHIES)[number]) => store.state.trophies.includes(t.id);
+    for (const [title, list] of [
+      ['Trofei', TROPHIES.filter((t) => !t.hard)],
+      ["🏆 Ala d'oro: le sfide più difficili", TROPHIES.filter((t) => t.hard)],
+    ] as const) {
+      body.append(h('div', 'quest-title', `${title} (${list.filter(won).length}/${list.length})`));
+      const grid = h('div', 'trophy-grid');
+      for (const t of list) {
+        const ok = won(t);
+        const cell = h('button', `trophy-cell${ok ? ' won' : ' locked'}${t.hard ? ' hard' : ''}`, undefined, [
+          h('span', 'trophy-frame', undefined, [Object.assign(h('img', 'trophy-pic'), { src: furnitureDataUrl(t.sprite), alt: '' })]),
+          h('span', 'trophy-name', t.name),
+        ]);
+        cell.onclick = () => void think(this.hud, this.modals, ok ? [t.name, 'Lo trovi nella Hall of Fame, oltre il portale.'] : [t.name, t.how]);
+        this.items.push(cell);
+        grid.append(cell);
+      }
+      body.append(grid);
     }
     this.screen.append(this.header('Trofei'), body);
     this.highlight();
   }
 
-  private async openBox(day: number, st: string): Promise<void> {
+  private async openBox(day: number, st: string, cell?: HTMLElement): Promise<void> {
+    if (unwrapping) return;
     const item = ADVENT[day - 1];
     if (st === 'opened' && item) {
       await think(this.hud, this.modals, [`${day} dicembre: ${item.name}.`]);
@@ -837,8 +1037,8 @@ export class Phone implements Modal {
       return;
     }
     store.set(r.state);
-    sfx.levelUp();
-    await think(this.hud, this.modals, [`Casella ${day}: c'è un regalo per te!`, 'Il pacco ti aspetta in cortile, vicino al cancello.']);
+    if (cell) await unwrap(cell, giftUrl('small', true));
+    await unbox(this.hud, this.modals, { name: r.item.name, image: furnitureDataUrl(r.item.sprite), note: `Casella ${day}! Nello zaino: lo posi da Arreda.`, box: { closed: giftUrl('small'), open: giftUrl('small', true) } });
     this.go('avvento');
   }
 
@@ -871,9 +1071,13 @@ export class Phone implements Modal {
     if (store.state.parcels.length) body.append(h('div', 'app-sub', `📦 ${store.state.parcels.length} ${store.state.parcels.length === 1 ? 'pacco' : 'pacchi'} da aprire in cortile, vicino al cancello.`));
     body.append(h('div', 'quest-title', `Nello zaino (${home.backpack.length})`));
     if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco in cortile); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));
-    for (const it of home.backpack) {
+    // the pieces she never had before come first, marked new (the dot on the app goes away)
+    const fresh = new Set(store.state.newPieces);
+    const bag = [...home.backpack.filter((it) => fresh.has(it.sprite)), ...home.backpack.filter((it) => !fresh.has(it.sprite))];
+    if (fresh.size) store.set(seenNewPieces(store.state));
+    for (const it of bag) {
       body.append(
-        this.row(...this.pieceLook(it), 'Posalo in questa stanza', '', () => {
+        this.row(...this.pieceLook(it), fresh.has(it.sprite) ? '✨ Nuovo! Posalo in questa stanza' : 'Posalo in questa stanza', fresh.has(it.sprite) ? 'fresh' : '', () => {
           this.close();
           void arrange(it);
         }),
@@ -1027,7 +1231,16 @@ export class Phone implements Modal {
     if (this.sel >= apps.length) this.sel = 0;
     apps.forEach((app, i) => {
       const advent = app.id === 'avvento' && adventToday(store.state, now()).status === 'ready' ? 1 : 0;
-      const badge = app.id === 'messaggi' && unread ? unread : app.id === 'promemoria' && todo ? todo : advent;
+      const badge =
+        app.id === 'messaggi' && unread
+          ? unread
+          : app.id === 'promemoria' && todo
+            ? todo
+            : app.id === 'arreda'
+              ? s.newPieces.length
+              : app.id === 'calendario'
+                ? toCollect(s, time).filter((x) => x.kind !== 'advent').length
+                : advent;
       const tile = h('button', 'app-tile', undefined, [
         appIcon(app),
         h('span', 'app-label', app.label),

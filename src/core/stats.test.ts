@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { schedaReward } from './economy';
 import type { Grade } from './exam';
-import { applyExam, applyPractice, examReward, statsView, STATS_DAYS } from './stats';
+import { applyExam, applyPractice, examReward, recordAnswers, statsView, STATS_DAYS } from './stats';
 import { newState, type GameState } from './state';
 
 const at = (day: number, hour = 20) => new Date(2026, 10, day, hour, 0, 0);
@@ -81,5 +81,16 @@ describe('statsView', () => {
     let s = newState();
     for (let d = 1; d <= 12; d++) s = applyExam(s, grade(d, {}), at(d)).state;
     expect(statsView(s, at(12), chapters).trend.game).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+});
+
+describe('right answers per chapter, for ever (the encyclopedia trophy)', () => {
+  it('grows with each answer and never goes down; the first time it starts from the last 30 days', () => {
+    const t = new Date(2026, 11, 3, 18);
+    const old: GameState = { ...newState(), quizDays: { '2026-12-01': { '8': [10, 2] }, '2026-12-02': { '8': [5, 0], '9': [3, 3] } } };
+    const s = recordAnswers(old, { '8': { answered: 4, wrong: 1 } }, t);
+    expect(s.chapterRight).toEqual({ '8': 16, '9': 0 });
+    const later = recordAnswers({ ...s, quizDays: {} }, { '9': { answered: 2, wrong: 0 } }, t);
+    expect(later.chapterRight).toEqual({ '8': 16, '9': 2 });
   });
 });

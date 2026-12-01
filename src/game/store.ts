@@ -3,6 +3,7 @@ import { activeSlot, browserStore, loadSlot, saveSlot, setActiveSlot, takeOverLe
 import type { GameState } from '../core/state';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { unlockEverything } from '../core/debug';
+import { dayKey, dayNumber } from '../core/time';
 
 /**
  * The single source of truth at runtime: current state, saved on every change, observable by
@@ -32,7 +33,7 @@ class Store {
       if (coins && /^\d+$/.test(coins)) this.current = { ...this.current, coins: Number(coins) };
       // ?sblocca: every recipe, app and ingredient, to test the cooking and the sounds directly
       if (new URLSearchParams(window.location.search).has('sblocca')) this.current = unlockEverything(this.current, RECIPE_BOOK, Object.keys(INGREDIENTS));
-      // ?trofei: everything a trophy asks for, and 30 days in a row (the portal and the parcels come by themselves)
+      // ?trofei: everything a trophy asks for, and 30 days in a row (the portal comes by itself, the streak prizes wait on the Calendar)
       if (new URLSearchParams(window.location.search).has('trofei')) {
         const day = (i: number) => new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
         this.current = {
@@ -42,6 +43,47 @@ class Store {
           quizTotal: 600,
           streakDays: Array.from({ length: 30 }, (_, i) => day(29 - i)),
           cookBook: Object.fromEntries(RECIPE_BOOK.map((r) => [r.id, { best: 3, times: 2 }])),
+        };
+      }
+      const q = new URLSearchParams(window.location.search);
+      // ?serie=N: N full days in a row up to yesterday, every prize to collect again (the Calendar)
+      const serie = q.get('serie');
+      if (serie && /^\d{1,3}$/.test(serie)) {
+        const n = Number(serie);
+        const t = dayNumber(dayKey(now()));
+        const key = (d: number) => new Date(d * 86400000).toISOString().slice(0, 10);
+        this.current = { ...this.current, streakDays: Array.from({ length: n }, (_, i) => key(t - n + i)), streakRewards: [], stampSeen: null };
+      }
+      // ?assente=N: she stayed away N days (the last full day was N+1 days ago, nothing since):
+      // plants, dust, cobwebs, a slower her, the food going off (0 = everything fine again)
+      const away = q.get('assente');
+      if (away && /^\d{1,2}$/.test(away)) {
+        const n = Number(away);
+        const t = dayNumber(dayKey(now()));
+        const last = new Date((t - n - 1) * 86400000).toISOString().slice(0, 10);
+        const s = this.current;
+        const quizDays = Object.fromEntries(Object.entries(s.quizDays).filter(([d]) => d <= last));
+        this.current = {
+          ...s,
+          streakDays: [...s.streakDays.filter((d) => d < last), last],
+          quizDays: n === 0 ? s.quizDays : quizDays,
+          schede: n === 0 ? s.schede : s.schede.filter((x) => x.day <= last),
+          spoiledMark: null,
+          vacuum: null,
+          // as if no game day was started today: she wakes to a new one when she comes in
+          calendar: { ...s.calendar, realDay: '' },
+        };
+      }
+      // ?giornata: today's 10 quizzes and a scheda (the stamp, the advent box ready)
+      if (q.has('giornata')) {
+        const today = dayKey(now());
+        const s = this.current;
+        this.current = {
+          ...s,
+          quizDays: { ...s.quizDays, [today]: { segnali: [10, 0] } },
+          schede: s.schede.some((x) => x.day === today) ? s.schede : [...s.schede, { day: today, errors: 0, at: now().toISOString() }],
+          streakDays: s.streakDays.includes(today) ? s.streakDays : [...s.streakDays, today],
+          stampSeen: null,
         };
       }
     }

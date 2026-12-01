@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CLEAN_ENOUGH, dustOf, DUSTY_ROOMS, dustyRooms, houseProgress, vacuum } from './vacuum';
 import { newState, questStatus, type GameState } from './state';
+import { gameNowOf } from './calendar';
+import { missedDays, wakeAfterAbsence } from './daily';
+import { dayKey } from './time';
 
 const day = '2026-12-02'; // a Wednesday
 const now = new Date(`${day}T10:00:00`);
@@ -93,5 +96,31 @@ describe('vacuuming', () => {
     expect(found.length).toBeGreaterThanOrEqual(1);
     expect(found.length).toBeLessThanOrEqual(2);
     expect(s.coins).toBeGreaterThan(newState().coins);
+  });
+});
+
+describe('away for days after cleaning (the game day does not move while she is away)', () => {
+  const real = new Date('2026-11-30T18:00:00');
+  const s0 = newState();
+  const gameDay = dayKey(gameNowOf(s0.calendar));
+  const before: GameState = { ...s0, streakDays: ['2026-11-27'], chores: { [gameDay]: ['pulire', 'letto'] } };
+
+  it('coming back after missed days, a new game day starts: the dust is back, the chores are new', () => {
+    const s = wakeAfterAbsence(before, real);
+    expect(s.calendar).toMatchObject({ day: 2, phase: 'mattina' });
+    const missed = missedDays(s, real);
+    expect(missed).toBe(2);
+    expect(Object.keys(dustOf(s, gameNowOf(s.calendar), missed, tiles)).length).toBeGreaterThan(2);
+    expect(questStatus(s, gameNowOf(s.calendar), real).filter((q) => q.id !== 'scheda' && q.id !== 'quiz').every((q) => !q.done)).toBe(true);
+  });
+
+  it('once per absence: coming in again the same day changes nothing', () => {
+    const s = wakeAfterAbsence(before, real);
+    expect(wakeAfterAbsence(s, new Date('2026-11-30T21:00:00'))).toBe(s);
+  });
+
+  it('no absence (she played yesterday): the game day stays', () => {
+    const s = { ...before, streakDays: ['2026-11-29'] };
+    expect(wakeAfterAbsence(s, real)).toBe(s);
   });
 });

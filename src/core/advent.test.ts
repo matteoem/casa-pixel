@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hasSprite } from '../art/sprites';
 import { ADVENT, adventToday, adventView, openAdvent } from './advent';
+import { ROOMS } from '../world/rooms';
+import { homeOf } from './home';
 import { newState, type GameState } from './state';
 import { dayKey } from './time';
 
@@ -34,7 +36,8 @@ describe('advent calendar', () => {
     const r = openAdvent(quizzed(newState(), t, 12), t);
     if (!r) throw new Error('should open');
     expect(r.item.sprite).toBe(ADVENT[2]?.sprite);
-    expect(r.state.parcels.map((p) => p.sprite)).toEqual([ADVENT[2]?.sprite]);
+    expect(r.state.parcels).toEqual([]);
+    expect(homeOf(r.state.home, ROOMS).backpack.map((p) => p.sprite)).toEqual([ADVENT[2]?.sprite]);
     expect(adventToday(r.state, t).status).toBe('opened');
     expect(openAdvent(r.state, t)).toBeNull();
   });
@@ -47,5 +50,21 @@ describe('advent calendar', () => {
     expect(view[1]).toBe('missed');
     expect(view[2]).toBe('today');
     expect(view[3]).toBe('future');
+  });
+});
+
+describe('advent calendar after the season', () => {
+  it('until 6 January it still shows what she found, and the boxes left closed are missed', () => {
+    let s = quizzed(newState(), dec(1), 10);
+    s = (openAdvent(s, dec(1)) as { state: GameState }).state;
+    const view = adventView(s, new Date(2027, 0, 3, 18));
+    expect(view[0]).toBe('opened');
+    expect(view[1]).toBe('missed');
+    expect(view[23]).toBe('missed');
+  });
+
+  it('the night of 30 November (before 4:00 it is still the 30th) nothing is missed yet', () => {
+    const view = adventView(newState(), new Date(2026, 11, 1, 2));
+    expect(view.every((v) => v === 'future')).toBe(true);
   });
 });

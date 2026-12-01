@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimStreakRewards, STREAK_REWARDS, streakOf } from './streak';
+import { streakOf } from './streak';
 import { applyScheda, newState } from './state';
 import { recordAnswers } from './stats';
 
@@ -46,15 +46,5 @@ describe('the days are recorded when the day is full (10 quizzes and a scheda)',
     s = recordAnswers(s, { '2': { answered: 5, wrong: 0 } }, now);
     expect(s.streakDays).toEqual(['2026-12-03']);
     expect(s.quizTotal).toBe(16);
-  });
-});
-
-describe('streak rewards', () => {
-  it('each milestone reached sends its unique piece once, as a parcel', () => {
-    const s = { ...newState(), streakDays: days('2026-12-01', 5) };
-    const r = claimStreakRewards(s, new Date(2026, 11, 5, 20));
-    expect(r.newly).toEqual([2, 5]);
-    expect(r.state.parcels.map((p) => p.sprite)).toEqual(STREAK_REWARDS.filter((x) => x.days <= 5).map((x) => x.sprite));
-    expect(claimStreakRewards(r.state, new Date(2026, 11, 5, 21)).newly).toEqual([]);
   });
 });

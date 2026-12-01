@@ -5,16 +5,18 @@ import { h, type Modal, type ModalStack } from './modal';
 
 /**
  * Opening a parcel, gacha style: the box wobbles, pops open with a puff of sparkles, the
- * thing rises and spins, then its name. Tap / A to go on (the first tap skips the wait).
+ * thing rises and spins, then its name. It cannot be skipped (a tap by mistake would spoil it):
+ * tap / A goes on only once the show is over.
  */
-export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string }): Promise<void> {
+export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string; readonly box?: { readonly closed: string; readonly open: string } }): Promise<void> {
   return new Promise((resolve) => {
     // the generated box, closed; it pops open on the reveal
-    const box = Object.assign(h('img', 'unbox-parcel'), { src: spriteUrl('furniture', 'parcelClosed'), alt: '' });
+    const box = Object.assign(h('img', 'unbox-parcel'), { src: item.box?.closed ?? spriteUrl('furniture', 'parcelClosed'), alt: '' });
     const prize = Object.assign(h('img', 'unbox-prize'), { src: item.image, alt: '' });
     const name = h('div', 'unbox-name', item.name);
     const note = h('div', 'unbox-note', item.note ?? 'Nello zaino: lo posi da Arreda, sul telefono.');
-    const stage = h('div', 'unbox', undefined, [h('div', 'unbox-rays'), box, prize, name, note, h('div', 'panel-hint', 'tocca o A')]);
+    const hint = h('div', 'panel-hint unbox-hint', 'tocca o A');
+    const stage = h('div', 'unbox', undefined, [h('div', 'unbox-rays'), box, prize, name, note, hint]);
     const veil = h('div', 'veil veil-unbox', undefined, [stage]);
     hud.append(veil);
     sfx.whoosh();
@@ -24,16 +26,26 @@ export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly nam
       if (open) return;
       open = true;
       stage.classList.add('open');
-      box.src = spriteUrl('furniture', 'parcelOpen');
+      box.src = item.box?.open ?? spriteUrl('furniture', 'parcelOpen');
       sfx.sparkle();
       sfx.coin();
       const r = stage.getBoundingClientRect();
       sparkleBurst({ x: r.width / 2, y: r.height * 0.45 }, 18);
     };
     // wobble, then pop
-    timers.push(window.setTimeout(() => sfx.blip(), 300), window.setTimeout(() => sfx.blip(), 650), window.setTimeout(reveal, 1050));
+    let done = false;
+    timers.push(
+      window.setTimeout(() => sfx.blip(), 300),
+      window.setTimeout(() => sfx.blip(), 650),
+      window.setTimeout(reveal, 1050),
+      // the prize has risen and its name is in: now she can go on
+      window.setTimeout(() => {
+        done = true;
+        hint.classList.add('ready');
+      }, 2600),
+    );
     const close = () => {
-      if (!open) return reveal();
+      if (!done) return;
       for (const t of timers) window.clearTimeout(t);
       modals.remove(modal);
       veil.remove();

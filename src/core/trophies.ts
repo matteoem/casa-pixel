@@ -7,6 +7,7 @@ import { homeOf, placeItem, placementProblem } from './home';
 import type { GameState } from './state';
 import { streakOf } from './streak';
 import { dayKey } from './time';
+import { hasSprite } from '../art/sprites';
 
 /**
  * Trophies: the road to the licence, told by what she did. Mostly the quizzes (the heart of the
@@ -20,6 +21,32 @@ export interface Trophy {
   readonly how: string;
   readonly sprite: PieceSprite;
   readonly when: (s: GameState, today: string, recipes: readonly string[]) => boolean;
+  /** the hard ones: the golden wing of the Hall of Fame */
+  readonly hard?: boolean;
+}
+
+/** Chapters of the ministerial quiz listing (public/quiz/bank.json, checked by a test). */
+export const QUIZ_CHAPTERS = 25;
+
+/** A hard trophy's own drawing, or a gold cup until it is drawn. */
+const art = (name: string): PieceSprite => (hasSprite('furniture', name) ? `gen:${name}` : 'gen:trophyGold') as PieceSprite;
+
+/** The longest run of simulated exams passed one after the other. */
+function passedInARow(s: GameState): number {
+  let best = 0;
+  let run = 0;
+  for (const e of s.exams) {
+    run = e.errors <= PASS_MAX_ERRORS ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+/** All 24 advent boxes opened in the same December. */
+function fullAdvent(s: GameState): boolean {
+  const years = new Map<string, number>();
+  for (const d of s.advent) years.set(d.slice(0, 4), (years.get(d.slice(0, 4)) ?? 0) + 1);
+  return [...years.values()].some((n) => n >= 24);
 }
 
 export const TROPHIES: readonly Trophy[] = [
@@ -33,6 +60,15 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'tre-stelle', name: 'Tre stelle in cucina', how: 'Cucina un piatto con 3 stelle.', sprite: 'gen:medal', when: (s) => Object.values(s.cookBook).some((r) => r.best >= 3) },
   { id: 'dieci-piatti', name: 'Dieci piatti', how: 'Cucina 10 piatti.', sprite: 'gen:trophySilver', when: (s) => Object.values(s.cookBook).reduce((n, r) => n + r.times, 0) >= 10 },
   { id: 'tutte-ricette', name: 'Chef di casa', how: 'Tutte le ricette con 3 stelle.', sprite: 'gen:tSignCup', when: (s, _t, recipes) => recipes.length > 0 && recipes.every((id) => (s.cookBook[id]?.best ?? 0) >= 3) },
+  // the hard ones: completism and endgame (rewards to come: for now the statue)
+  { id: 'mille-quiz', hard: true, name: 'Mille quiz', how: 'Rispondi a 1000 quiz in tutto.', sprite: art('tThousand'), when: (s) => (s.quizTotal ?? 0) >= 1000 },
+  { id: 'esame-perfetto', hard: true, name: 'Esame perfetto', how: 'Un esame simulato senza nessun errore.', sprite: art('tPerfectExam'), when: (s) => s.exams.some((x) => x.errors === 0) },
+  { id: 'cinque-di-fila', hard: true, name: 'Cinque di fila', how: "Supera 5 esami simulati uno dopo l'altro, senza bocciature in mezzo.", sprite: art('tFiveRow'), when: (s) => passedInARow(s) >= 5 },
+  { id: 'enciclopedia', hard: true, name: 'Enciclopedia della strada', how: `In tutti i ${QUIZ_CHAPTERS} capitoli, 50 risposte giuste.`, sprite: art('tEncyclopedia'), when: (s) => Object.values(s.chapterRight ?? {}).filter((n) => n >= 50).length >= QUIZ_CHAPTERS },
+  { id: 'sessanta-giorni', hard: true, name: 'Sessanta giorni', how: 'Fai i 10 quiz e una scheda per 60 giorni di fila.', sprite: art('tSixty'), when: (s, today) => streakOf(s.streakDays, today).best >= 60 },
+  { id: 'corriere', hard: true, name: 'Corriere instancabile', how: 'Consegna 50 ordini di Patentino Delivery.', sprite: art('tCourier'), when: (s) => s.deliveriesTotal >= 50 },
+  { id: 'avvento-completo', hard: true, name: 'Avvento completo', how: "Apri tutte le 24 caselle dell'Avvento nello stesso dicembre.", sprite: art('tAdvent'), when: fullAdvent },
+  { id: 'casa-splendente', hard: true, name: 'Casa splendente', how: "Passa l'aspirapolvere in 30 giorni diversi.", sprite: art('tSparkle'), when: (s) => Object.values(s.chores).filter((ids) => ids.includes('pulire')).length >= 30 },
 ];
 
 for (const t of TROPHIES) registerPiece(t.sprite, t.name, { layer: 'surface', interact: `trofeo:${t.id}` });

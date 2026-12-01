@@ -211,7 +211,8 @@ const grotta: RoomDef = {
   floor: ['floorCave0', 'floorCave1', 'floorCave2'],
   wall: 'cave',
   wallInteract: 'grotta',
-  doors: [],
+  // an arch in the right wall: the golden wing, with the hardest trophies
+  doors: [{ x: 14, y: 6, to: 'alaOro', arrive: { x: 1, y: 5, facing: 'right' } }],
   placements: [
     { sprite: 'gen:portal0', x: 7, y: 3, w: 2, interact: 'portaleRitorno', fixed: true, light: { r: 34, cx: 16, cy: 20 } },
     { sprite: 'gen:banner', x: 3, y: 0, dy: 4, layer: 'wall', interact: 'stendardo', fixed: true },
@@ -224,7 +225,32 @@ const grotta: RoomDef = {
   ],
 };
 
-export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile, grotta };
+/** The golden wing of the Hall of Fame: eight golden pedestals, one per hard trophy. */
+export const GOLD_PEDESTALS: readonly { x: number; y: number }[] = [
+  { x: 3, y: 4 }, { x: 5, y: 4 }, { x: 7, y: 4 }, { x: 9, y: 4 },
+  { x: 3, y: 6 }, { x: 5, y: 6 }, { x: 7, y: 6 }, { x: 9, y: 6 },
+];
+const alaOro: RoomDef = {
+  id: 'alaOro',
+  name: "Ala d'oro",
+  width: 13,
+  height: 9,
+  floor: ['floorCave0', 'floorCave1', 'floorCave2'],
+  wall: 'cave',
+  wallInteract: 'grotta',
+  doors: [{ x: 0, y: 5, to: 'grotta', arrive: { x: 13, y: 6, facing: 'left' } }],
+  placements: [
+    { sprite: 'gen:banner', x: 3, y: 0, dy: 4, layer: 'wall', interact: 'stendardo', fixed: true },
+    { sprite: 'gen:banner', x: 9, y: 0, dy: 4, layer: 'wall', interact: 'stendardo', fixed: true },
+    { sprite: 'gen:brazier', x: 6, y: 3, interact: 'braciere', fixed: true, light: { r: 44, cx: 8, cy: 8 } },
+    { sprite: 'gen:crystalBig', x: 1, y: 3, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
+    { sprite: 'gen:crystalBig', x: 11, y: 3, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
+    { sprite: 'gen:crystalBig', x: 11, y: 7, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
+    ...GOLD_PEDESTALS.map((p, i) => ({ sprite: 'gen:pedestalGold' as const, x: p.x, y: p.y, interact: `piedistalloOro:${i}`, fixed: true, surface: { dy: -16 }, light: { r: 18, cx: 8, cy: 12 } })),
+  ],
+};
+
+export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro };
 
 /** The middle of the kitchen: not in front of a door (one step back and she would be outside). */
 export const START = { room: 'cucina' as RoomId, x: 5, y: 6, facing: 'down' as const };
