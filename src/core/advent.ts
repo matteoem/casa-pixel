@@ -1,4 +1,5 @@
 import type { PieceSprite } from '../art/furniture';
+import { giveBook, type BookId } from './books';
 import { newUid, receivePiece, registerPiece } from './catalog';
 import type { Template } from './home';
 import { QUIZ_GOAL, type GameState } from './state';
@@ -14,6 +15,8 @@ export interface AdventItem {
   readonly sprite: PieceSprite | null;
   readonly name: string;
   readonly template: Template;
+  /** a whole recipe book instead of a decoration (the 24th: Christmas) */
+  readonly book?: BookId;
 }
 
 export const ADVENT: readonly AdventItem[] = [
@@ -40,8 +43,8 @@ export const ADVENT: readonly AdventItem[] = [
   { sprite: 'gen:xmasLantern', name: 'Lanterna natalizia', template: { interact: 'natale', light: { r: 26, cx: 6, cy: 12 } } },
   { sprite: 'gen:angel', name: 'Angioletto', template: { interact: 'natale', layer: 'surface' } },
   { sprite: 'gen:adventCalendar', name: 'Calendario dell\'avvento', template: { layer: 'wall', w: 2, dy: 8, interact: 'natale' } },
-  // the 24th: a special surprise still to fill (the tree to decorate came on the 1st)
-  { sprite: null, name: 'Una sorpresa speciale', template: {} },
+  // the 24th: the Christmas recipe book, whole (the tree to decorate came on the 1st)
+  { sprite: null, name: 'Il libro delle ricette di Natale', template: {}, book: 'natale' },
 ];
 
 for (const a of ADVENT) if (a.sprite) registerPiece(a.sprite, a.name, a.template);
@@ -74,7 +77,7 @@ export function openAdvent(state: GameState, now: Date): { state: GameState; ite
   if (day === null || status !== 'ready') return null;
   const item = ADVENT[day - 1] as AdventItem;
   // opened right there in the app: straight into the backpack
-  const s = item.sprite ? receivePiece(state, { uid: newUid(state, item.sprite), sprite: item.sprite }) : state;
+  const s = item.book ? giveBook(state, item.book) : item.sprite ? receivePiece(state, { uid: newUid(state, item.sprite), sprite: item.sprite }) : state;
   return { item, state: { ...s, advent: [...state.advent, dayKey(now)] } };
 }
 

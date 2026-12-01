@@ -1,3 +1,4 @@
+import { booksView, lakeOpen } from '../core/books';
 import { services } from '../services';
 import { logEvent, logText } from '../game/log';
 import HAND_URL from '../assets/title/hand.png';
@@ -623,9 +624,35 @@ export class Phone implements Modal {
               ),
             ]
           : []),
+        ...this.bookShelf(level),
+        h('div', 'quest-title', 'Le ricette'),
         ...rows,
       ]),
     );
+  }
+
+  /** The recipe books: Christmas (the 24th) and the ones of the lake, page by page. */
+  private bookShelf(level: number): HTMLElement[] {
+    const s = store.state;
+    const lake = lakeOpen(s, RECIPE_BOOK, level);
+    const title = (id: string) => ALL_RECIPES.find((r) => r.id === id)?.title ?? id;
+    const rows = booksView(s).map((b) => {
+      const pages = b.pages.filter((p) => p.open).length;
+      const started = b.pages.some((p) => p.have > 0);
+      const cover = Object.assign(h('img', 'recipe-pic'), { src: spriteUrl('ui', started ? `book-${b.id}` : 'book-locked'), alt: '' });
+      const sub = b.complete
+        ? `Completo ✓ · ${b.pages.map((p) => title(p.recipe)).join(' · ')}`
+        : !b.lake
+          ? 'Un regalo per il 24 dicembre'
+          : !lake
+            ? 'Si trova oltre un portale… quando avrai aperto tutte le ricette.'
+            : `${pages}/4 pagine · pezzi ${b.pages.map((p) => `${p.have}/3`).join(' · ')}`;
+      return h('div', 'recipe', undefined, [
+        cover,
+        h('div', 'recipe-info', undefined, [h('div', 'recipe-title', started || !b.lake ? b.title : '???'), h('div', 'recipe-sub', sub)]),
+      ]);
+    });
+    return [h('div', 'quest-title', 'Libri di ricette'), ...rows];
   }
 
   // ---- Patentino Delivery: groceries paid with quiz answers -------------------------------
@@ -1142,7 +1169,10 @@ export class Phone implements Modal {
     logEvent('collect', `advent ${day}`);
     if (cell) await unwrap(cell, giftUrl(day === 24 ? 'big' : 'small', true));
     if (r.item.sprite) await unbox(this.hud, this.modals, { name: r.item.name, image: furnitureDataUrl(r.item.sprite), note: `Casella ${day}! Nello zaino: lo posi da Arreda.`, box: { closed: giftUrl('small'), open: giftUrl('small', true) } });
-    else await think(this.hud, this.modals, [`${day} dicembre: una sorpresa speciale!`, 'Arriverà presto…']);
+    else if (r.item.book) {
+      await unbox(this.hud, this.modals, { name: r.item.name, image: spriteUrl('ui', `book-${r.item.book}`), note: 'Quattro ricette nuove nel Ricettario, e nello zaino un regalo per la casa.', box: { closed: giftUrl('big'), open: giftUrl('big', true) } });
+      await think(this.hud, this.modals, line('natale.libro', ['Il libro delle ricette di Natale!', 'Tacchino arrosto, lasagne, struffoli, cotechino e lenticchie: li trovi nel Ricettario.', 'Il tacchino è la più difficile… vediamo se ti viene a tre stelle.']));
+    }
     this.go('avvento');
   }
 

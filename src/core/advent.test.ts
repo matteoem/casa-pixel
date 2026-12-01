@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasSprite } from '../art/sprites';
 import { ADVENT, adventToday, adventView, openAdvent } from './advent';
+import { booksView } from './books';
 import { ROOMS } from '../world/rooms';
 import { homeOf } from './home';
 import { newState, type GameState } from './state';
@@ -11,9 +12,19 @@ const dec = (d: number, h = 18) => new Date(2026, 11, d, h);
 const quizzed = (s: GameState, at: Date, n: number): GameState => ({ ...s, quizDays: { ...s.quizDays, [dayKey(at)]: { segnali: [n, 0] } } });
 
 describe('advent calendar', () => {
-  it('24 boxes, one per day, the 24th a surprise still to fill, the others with their picture', () => {
+  it('the 24th: the Christmas book, whole (four recipes open, its prize in the backpack)', () => {
+    const t = dec(24);
+    const r = openAdvent(quizzed(newState(), t, 10), t);
+    if (!r) throw new Error('should open');
+    expect(r.state.bonusRecipes).toEqual(expect.arrayContaining(['tacchino', 'lasagne', 'struffoli', 'cotechino']));
+    expect(booksView(r.state).find((b) => b.id === 'natale')?.complete).toBe(true);
+    expect(r.state.advent).toContain(dayKey(t));
+  });
+
+  it('24 boxes, one per day, the 24th the Christmas recipe book, the others with their picture', () => {
     expect(ADVENT).toHaveLength(24);
     expect(ADVENT[23]?.sprite).toBeNull();
+    expect(ADVENT[23]?.book).toBe('natale');
     for (const a of ADVENT.slice(0, 23)) expect(a.sprite && hasSprite('furniture', a.sprite.slice(4)), String(a.sprite)).toBe(true);
   });
 
