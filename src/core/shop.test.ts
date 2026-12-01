@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buy, POSTER_SLOTS, posterWhere, receiveGifts } from './shop';
-import { homeOf, placementOf, toBackpack } from './home';
+import { buy, givePoster, POSTER_SLOTS, posterWhere, receiveGifts } from './shop';
+import { homeOf, placementOf } from './home';
 import './catalog';
 import { newState, type GameState } from './state';
 import { isWalkable } from '../world/geometry';
@@ -95,21 +95,22 @@ describe('poster shop', () => {
 });
 
 describe('gifted posters', () => {
-  it('arrive already owned and hung in the first free spot; only once', () => {
+  it('arrive already owned, in the backpack (she hangs them where she likes); only once', () => {
     const s = owning('altro');
     const r = receiveGifts(s, [{ id: 'dono', gift: true }, { id: 'in-vendita' }]);
     expect(r.newly).toEqual(['dono']);
     expect(r.state.owned).toContain('dono');
-    expect(posterWhere(r.state, 'dono')).toMatchObject({ room: POSTER_SLOTS[1]?.room, x: POSTER_SLOTS[1]?.x });
+    expect(posterWhere(r.state, 'dono')).toBe('zaino');
     expect(posterWhere(r.state, 'in-vendita')).toBeNull();
     const again = receiveGifts(r.state, [{ id: 'dono', gift: true }]);
     expect(again.newly).toEqual([]);
     expect(again.state).toBe(r.state);
   });
 
-  it('a gift she put in the backpack stays there', () => {
-    const r = receiveGifts(newState(), [{ id: 'dono', gift: true }]);
-    const down = { ...r.state, home: toBackpack(homeOf(r.state.home, ROOMS), 'poster:dono') };
-    expect(posterWhere(receiveGifts(down, [{ id: 'dono', gift: true }]).state, 'dono')).toBe('zaino');
+  it("a friend's photo too: hers, in the backpack", () => {
+    const r = givePoster(newState(), 'foto-amica');
+    expect(r.state.owned).toContain('foto-amica');
+    expect(posterWhere(r.state, 'foto-amica')).toBe('zaino');
+    expect(givePoster(r.state, 'foto-amica').state).toBe(r.state);
   });
 });

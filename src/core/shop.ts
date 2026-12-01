@@ -67,11 +67,11 @@ export function posterWhere(state: GameState, id: string): { room: RoomId; x: nu
   return home.backpack.some((b) => b.uid === uid) ? 'zaino' : null;
 }
 
-/** A poster given (a friend's framed photo): hers, hung on the first free wall. */
-export function givePoster(state: GameState, id: string): { state: GameState; where: string } {
-  if (state.owned.includes(id)) return { state, where: '' };
-  const h = hang(homeOf(state.home, ROOMS), id);
-  return { where: h.where, state: { ...state, owned: [...state.owned, id], home: h.home } };
+/** A poster given (his present, a friend's framed photo): hers, in the backpack; she hangs it where she likes. */
+export function givePoster(state: GameState, id: string): { state: GameState } {
+  if (state.owned.includes(id)) return { state };
+  const home = homeOf(state.home, ROOMS);
+  return { state: { ...state, owned: [...state.owned, id], home: { ...home, backpack: [...home.backpack, posterItem(id)] } } };
 }
 
 export function buy(state: GameState, item: { readonly id: string; readonly price: number }): BuyResult {
@@ -94,7 +94,8 @@ export function receiveGifts(
 ): { state: GameState; newly: string[] } {
   const newly = items.filter((i) => i.gift && !state.owned.includes(i.id)).map((i) => i.id);
   if (!newly.length) return { state, newly };
-  let home = homeOf(state.home, ROOMS);
-  for (const id of newly) home = hang(home, id).home;
-  return { state: { ...state, owned: [...state.owned, ...newly], home }, newly };
+  // in the backpack, like every present: she decides where it goes
+  let s = state;
+  for (const id of newly) s = givePoster(s, id).state;
+  return { state: s, newly };
 }

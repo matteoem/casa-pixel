@@ -175,11 +175,11 @@ export function giftDue(state: GameState, who: ContactId): boolean {
   return gifts < Math.floor(heartsOf(state, who)) && gifts < FRIEND_GIFTS[who].length;
 }
 
-/** The gift: their next photo, framed, on the first free wall (the backpack if none). */
-export function takeGift(state: GameState, who: ContactId): { state: GameState; poster: string; where: string } | null {
+/** The gift: their next photo, framed, in the backpack (she hangs it where she likes). */
+export function takeGift(state: GameState, who: ContactId): { state: GameState; poster: string } | null {
   if (!giftDue(state, who)) return null;
   const f = state.friends[who] ?? { points: 0, gifts: 0 };
   const poster = FRIEND_GIFTS[who][f.gifts] as string;
   const r = givePoster(state, poster);
-  return { poster, where: r.where, state: { ...r.state, friends: { ...r.state.friends, [who]: { ...f, gifts: f.gifts + 1 } } } };
+  return { poster, state: { ...r.state, friends: { ...r.state.friends, [who]: { ...f, gifts: f.gifts + 1 } } } };
 }

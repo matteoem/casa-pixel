@@ -165,11 +165,11 @@ export class HouseScene extends Phaser.Scene {
     this.busy = true;
     void services()
       .ready.then(() => {
-        // posters he added as presents: already hers, hung on the wall
+        // posters he added as presents: already hers, in the backpack (she hangs them with Arreda)
         const gifts = receiveGifts(store.state, content().shop ?? []);
         if (gifts.newly.length) {
           store.set(gifts.state);
-          services().toast(gifts.newly.length === 1 ? 'C’è un regalo appeso al muro!' : `Ci sono ${gifts.newly.length} regali appesi ai muri!`);
+          services().toast(gifts.newly.length === 1 ? 'C’è un regalo nello zaino: lo appendi da Arreda!' : `Ci sono ${gifts.newly.length} regali nello zaino: li appendi da Arreda!`);
         }
       })
       .then(() => this.loadPosterTextures())

@@ -148,8 +148,7 @@ async function afterGain(who: ContactId, before: number): Promise<void> {
     if (!r) return;
     store.set(r.state);
     logEvent('visit', `gift ${who}`);
-    const note = r.where ? `Appesa: ${r.where}.` : 'Nello zaino: la appendi da Arreda.';
-    await unbox(hud, modals, { name: photo.title, image: photo.big, note: `Un regalo di ${guestName(who)}! ${note}` });
+    await unbox(hud, modals, { name: photo.title, image: photo.big, note: `Un regalo di ${guestName(who)}! Nello zaino: la appendi dove vuoi da Arreda.` });
   }
 }
 

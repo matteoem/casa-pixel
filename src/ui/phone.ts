@@ -9,7 +9,7 @@ import { firstReadyPrizeDay, monthView, type CalendarCell } from '../core/streak
 import { hasSprite } from '../art/sprites';
 import { content, line, unlock } from '../content/bundle';
 import { levelForXp, PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
-import { questStatus, schedeToday, type GameState } from '../core/state';
+import { applyChore, questStatus, schedeToday, todaysQuests, type GameState } from '../core/state';
 import { backupNow, backupStatus, device, hasManualToken, renameDevice, setCloudToken } from '../game/cloudSync';
 import { gameNow, now, store } from '../game/store';
 import { sfx } from '../audio/sfx';
@@ -69,7 +69,6 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'delivery', label: 'Patentino Delivery', icon: '🛵', color: '#d8924f' },
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'messaggi', label: 'Messaggi', icon: '💬', color: '#4f8a63' },
-  { id: 'chiama', label: 'Chiamata', icon: '📞', color: '#4f8a63' },
   { id: 'rubrica', label: 'Rubrica', icon: '📒', color: '#c0577a' },
   { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
@@ -400,7 +399,6 @@ export class Phone implements Modal {
     else if (view === 'statistiche') void this.renderStatistiche();
     else if (view === 'ricettario') this.renderRicettario();
     else if (view === 'delivery') this.renderDelivery();
-    else if (view === 'chiama') void this.renderChiama();
     else if (view === 'rubrica') this.renderRubrica();
     else if (view === 'arreda') this.renderArreda();
     else if (view === 'avvento') this.renderAvvento();
@@ -1632,7 +1630,7 @@ export class Phone implements Modal {
       this.go('messaggi');
     };
     const call = h('button', 'picker-cancel', '📞 Chiama');
-    call.onclick = () => this.go('chiama');
+    call.onclick = () => void this.call(c);
     this.items.push(write, call);
     const info = h('div', 'friend-info', undefined, [
       h('div', 'friend-name', this.contactName(c)),
@@ -1652,39 +1650,14 @@ export class Phone implements Modal {
     this.highlight();
   }
 
-  /** Chiamata: who she can call (him, and the friends on her phone), in the afternoon. */
-  private renderChiama(): void {
-    const s = store.state;
-    this.screen.append(this.header('Chiamata'));
-    if (s.calendar.phase !== 'pomeriggio') {
-      this.screen.append(h('div', 'empty', 'Adesso non risponde nessuno… si chiama di pomeriggio.'));
-      return;
-    }
-    const body = h('div', 'app-body chat-list');
-    this.screen.append(body);
-    for (const t of this.threads()) {
-      const c = t.contact;
-      const done = c === 'lui' ? s.calledDay === s.calendar.day : s.friends[c]?.lastCall === s.calendar.day;
-      const face = content().portraits?.[`${c}-normale`];
-      const avatar = face ? Object.assign(h('img', 'chat-avatar'), { src: face, alt: '' }) : h('span', 'chat-avatar empty', '📞');
-      const row = h('button', 'chat-row', undefined, [
-        avatar,
-        h('span', 'chat-row-text', undefined, [
-          h('span', 'chat-row-name', `${this.contactName(c)} `, [h('span', 'hearts', heartsText(heartsOf(s, c)))]),
-          h('span', 'chat-row-last', done ? 'Vi siete già sentiti oggi ❤️' : 'Chiama'),
-        ]),
-        h('span', 'chat-row-side', undefined, [h('span', 'call-icon', done ? '✓' : '📞')]),
-      ]);
-      row.onclick = () => void this.call(c);
-      this.items.push(row);
-      body.append(row);
-    }
-    this.highlight();
-  }
-
   /** A phone call: their portrait, one of their lines; with him a little reward, with a friend a point of heart. */
   private async call(c: ContactId): Promise<void> {
     const s = store.state;
+    if (s.calendar.phase !== 'pomeriggio') {
+      sfx.cancel();
+      await think(this.hud, this.modals, [`${this.contactName(c)} adesso non risponde… si chiama di pomeriggio.`]);
+      return;
+    }
     const portrait = content().portraits?.[`${c}-normale`];
     const done = c === 'lui' ? s.calledDay === s.calendar.day : s.friends[c]?.lastCall === s.calendar.day;
     if (done) {
@@ -1710,14 +1683,15 @@ export class Phone implements Modal {
     } else {
       const before = heartsOf(store.state, c);
       const next = callFriend(store.state, c, now());
-      if (next) store.set(next);
+      // a call to anyone counts for the day's "Fare una telefonata"
+      if (next) store.set(todaysQuests(gameNow()).some((q) => q.id === 'chiama') ? applyChore(next, 'chiama', gameNow()).state : next);
       const after = heartsOf(store.state, c);
       if (after > before) {
         sfx.sparkle();
         services().toast(`${this.contactName(c)} ${heartsText(after)}`);
       }
     }
-    if (this.isOpen && this.view === 'chiama') this.go('chiama');
+    if (this.isOpen && this.view === 'rubrica') this.go('rubrica');
   }
 
   private renderGalleria(): void {

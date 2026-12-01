@@ -196,7 +196,7 @@ export const CHORES: readonly Quest[] = [
   { id: 'doccia', title: 'Farsi la doccia', where: 'bagno' },
   { id: 'letto', title: 'Rifare il letto', where: 'camera' },
   { id: 'pulire', title: 'Pulire casa', where: "l'aspirapolvere è nel ripostiglio, dietro l'armadio in camera" },
-  { id: 'chiama', title: 'Fare una telefonata', where: 'telefono, il pomeriggio' },
+  { id: 'chiama', title: 'Fare una telefonata', where: 'Rubrica, sul telefono, il pomeriggio' },
 ];
 
 function hash(n: number): number {
