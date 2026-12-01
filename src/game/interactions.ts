@@ -86,7 +86,11 @@ export async function interact(id: string): Promise<void> {
   if (id === 'poltrona') return registerScheda();
   if (id.startsWith('poster:')) {
     const it = content().shop?.find((x) => x.id === id.slice(7));
-    if (it) await think(services().hud, services().modals, [it.title, 'Comprato con le monetine.'], it.big);
+    // what it says: a friend's photo its little story and who gave it, his present a present, the rest bought
+    // (his: she thinks of him by name, a sealed line; the others: their name)
+    const from = it?.friend === 'lui' ? (line('poster.regaloLui', ['Un regalo ❤️'])[0] ?? '') : it?.friend ? `Un regalo di ${guestName(it.friend)}.` : '';
+    const lines = it?.friend ? [it.caption ?? it.title, from] : it?.gift ? [it.caption ?? it.title, 'Un regalo ❤️'] : [it?.title ?? '', 'Comprato con le monetine.'];
+    if (it) await think(services().hud, services().modals, lines, it.big);
     return;
   }
   if (id === 'ripostiglio') return storageNook();

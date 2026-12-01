@@ -28,6 +28,8 @@ export interface ShopItem {
   /** a friend's framed photo, brought at a full heart (`heart` 1-3): never on sale, not hers before */
   readonly friend?: 'lui' | 'cugina' | 'amica';
   readonly heart?: number;
+  /** what she reads looking at it on the wall (a friend's photo: its little story) */
+  readonly caption?: string;
 }
 
 /** A photo ball for the tree: a photo her friends sent, with who sent it and (maybe) its story. */
