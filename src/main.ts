@@ -172,6 +172,12 @@ if (import.meta.env.DEV) {
     addContent: devAddContent,
     meet: meetGuest,
     ring: maybeVisit,
+    /** what is holding the game (the monkey test): scene busy, a modal taking the keys, a dialog, the veils on screen */
+    why: () => {
+      const house = game.scene.getScene('House') as unknown as { busy?: boolean; moving?: boolean; sliding?: boolean } | null;
+      const veils = [...document.querySelectorAll('.veil')].map((v) => v.className.replace(/veil/, '').trim() || 'veil');
+      return { busy: Boolean(house?.busy), moving: Boolean(house?.moving || house?.sliding), modal: Boolean(services().modals.active), dialog: services().dialog.isOpen, veils };
+    },
     /**
      * Nothing waiting for her (no dialog, no panel over the game or over the phone) and she is
      * not walking: the test scripts wait for this instead of sleeping. The phone may be open.
