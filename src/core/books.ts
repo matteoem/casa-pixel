@@ -179,6 +179,11 @@ function addPieces(state: GameState, pieces: readonly string[]): { state: GameSt
   return { state: s, pages, books };
 }
 
+/** Some pieces in, as if found (dev: ?quasi). */
+export function givePieces(state: GameState, pieces: readonly string[]): GameState {
+  return addPieces(state, pieces).state;
+}
+
 /** A whole book as a gift (Christmas, on the 24th). Already hers: the same state. */
 export function giveBook(state: GameState, id: BookId): GameState {
   const all = pieceIds(id);

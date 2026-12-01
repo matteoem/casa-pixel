@@ -186,7 +186,7 @@ export class HouseScene extends Phaser.Scene {
         // the bell first: the Christmas welcome waits for her to open the phone
         else void this.withBusy(checkIn().then(() => greet())).then(() => maybeVisit()).then(() => {
             // the lake may speak now; the Christmas welcome waits for her to open the phone
-            armLake();
+            armLake(() => this.scene.isActive() && !this.moving && !this.sliding && !this.busy && !services().dialog.isOpen && !services().modals.active);
             return christmasWelcomeIfDue();
           });
       });

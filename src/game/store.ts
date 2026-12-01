@@ -1,3 +1,4 @@
+import { BOOKS, CASTS_PER_DAY, giveBook, givePieces, pieceIds } from '../core/books';
 import { gameNowOf } from '../core/calendar';
 import { activeSlot, browserStore, loadSlot, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
 import type { GameState } from '../core/state';
@@ -101,6 +102,26 @@ class Store {
           stampSeen: null,
         };
       }
+      // ?lago: every normal recipe open, nothing else (the portal to the lake appears in the kitchen)
+      if (q.has('lago')) {
+        const s = this.current;
+        // a dev shortcut: on a new game the tutorial is skipped too
+        this.current = { ...s, introDone: true, tutorialDone: true, bonusRecipes: [...new Set([...s.bonusRecipes, ...RECIPE_BOOK.map((r) => r.id)])] };
+      }
+      // ?quasi=<book>|all: that book (all the lake's) complete but its last piece, to catch the last one
+      const quasi = q.get('quasi');
+      if (quasi) {
+        const books = BOOKS.filter((b) => (quasi === 'all' ? b.lake : b.id === quasi));
+        this.current = givePieces(this.current, books.flatMap((b) => pieceIds(b.id).slice(0, -1)));
+      }
+      // ?lanci=N: only N casts left today (0: the day's casts are over)
+      const lanci = q.get('lanci');
+      if (lanci && /^\d+$/.test(lanci)) {
+        const s = this.current;
+        this.current = { ...s, books: { ...s.books, casts: { day: dayKey(now()), count: Math.max(0, CASTS_PER_DAY - Number(lanci)) } } };
+      }
+      // ?natale: the Christmas book now, without waiting for the 24th
+      if (q.has('natale')) this.current = giveBook(this.current, 'natale');
     }
   }
 

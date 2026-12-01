@@ -76,11 +76,11 @@ void page.evaluate(() => void window.__casa.interact('lago'));
 for (let i = 0; i < 20 && !(await has(page, '.fishing-scene')); i++) await page.waitForTimeout(150);
 check(d, (await has(page, '.fishing-scene')) > 0, 'schermata di pesca aperta');
 await d.run('shot lago-pesca');
+// ?veloce makes the page timers 10x faster: the "!" lasts ~110 ms, so A is pressed from inside the page
+await d.autoStrike();
 await page.keyboard.press('KeyZ', { delay: 60 }); // cast
-// ?veloce makes the page timers 10x faster: the "!" lasts ~110 ms, so wait for it in the page
-const bit = await page.waitForSelector('.fishing-scene.bite', { timeout: 8000 }).then(() => true, () => false);
-await page.keyboard.press('KeyZ', { delay: 30 }); // in time
-check(d, bit, 'il "!" compare');
+const bit = await page.waitForFunction(() => window.__casa.log().some((e) => e.k === 'fish' && e.d.startsWith('bite')), null, { timeout: 8000 }).then(() => true, () => false);
+check(d, bit, 'il "!" compare, A in tempo');
 for (let i = 0; i < 40 && !(await has(page, '.veil-quiz')); i++) {
   await page.keyboard.press('KeyZ', { delay: 50 });
   await page.waitForTimeout(150);

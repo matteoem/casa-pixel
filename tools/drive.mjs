@@ -76,6 +76,23 @@ function driver(page, browser, since, pageErrors, outDir) {
       failures.push('never idle');
       return false;
     },
+    /**
+     * The lake: A the moment the "!" shows (with ?veloce it lasts ~110 ms, too short for a round
+     * trip from here). Installed once in the page, it strikes at every bite from then on.
+     */
+    async autoStrike() {
+      await page.evaluate(() => {
+        if (window.__strike) return;
+        window.__strike = new MutationObserver(() => {
+          const scene = document.querySelector('.fishing-scene.bite');
+          if (!scene || scene.dataset.struck) return;
+          scene.dataset.struck = '1';
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' }));
+          setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyZ' })), 30);
+        });
+        window.__strike.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+      });
+    },
     async clear(max = 30) {
       for (let i = 0; i < max; i++) {
         await page.waitForTimeout(120);

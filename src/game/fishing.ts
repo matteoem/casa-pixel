@@ -42,14 +42,24 @@ export async function lakeWelcomeIfDue(): Promise<void> {
   );
 }
 
-/** The lake just opened: the portal in the kitchen, and his line about it (once). */
+/**
+ * The lake just opened: the portal in the kitchen at once, and his line about it once she is free
+ * (not walking, nothing open: the phone, the kitchen, a dialog), so it never lands on top of a
+ * screen that is taking the keys.
+ */
 export function watchLake(): void {
+  let pending = false;
   const check = () => {
     const s = store.state;
     const next = withLakePortal(s, RECIPE_BOOK, cookLevelFor(s.cookXp));
     if (next === s) return;
     store.set(next);
     logEvent('lake', 'portal');
+    pending = true;
+  };
+  const speak = () => {
+    if (!pending || !isFree()) return;
+    pending = false;
     const { hud, modals } = services();
     void think(
       hud,
@@ -68,12 +78,15 @@ export function watchLake(): void {
   arm = () => {
     armed = true;
     check();
+    window.setInterval(speak, 500);
   };
 }
 let armed = false;
 let arm = () => {};
-/** The house is ready (after the greetings of the start): the lake check may speak. */
-export function armLake(): void {
+let isFree = () => false;
+/** The house is ready (after the greetings of the start): the lake check may speak when `free`. */
+export function armLake(free: () => boolean): void {
+  isFree = free;
   arm();
 }
 
@@ -102,7 +115,10 @@ export async function goFishing(): Promise<void> {
     await think(hud, modals, [how === 'early' ? 'Troppo presto: il pesce si è spaventato.' : 'Troppo tardi: è scappato!']);
     return;
   }
-  const kind = drawFish(Math.random);
+  // dev: ?pesce=<rarità> the fish that bites, ?preso it is always caught
+  const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+  const forced = dev?.get('pesce') as FishKind | null | undefined;
+  const kind = forced && forced in FISH ? forced : drawFish(Math.random);
   logEvent('fish', `bite ${kind}`);
   const need = FISH[kind].quizzes;
   const allowed = FISH[kind].mistakes;
@@ -124,7 +140,7 @@ export async function goFishing(): Promise<void> {
       // the answers count like any other quiz of the day, caught or not
       let s = addQuizAnswers(recordAnswers(store.state, g.byChapter, now()), questions.length);
       const answers = questions.map((_, i) => i >= g.errors);
-      got = landed(kind, answers);
+      got = landed(kind, answers) || Boolean(dev?.has('preso'));
       if (got) {
         const r = catchFish(s, kind, Math.random);
         s = r.state;
