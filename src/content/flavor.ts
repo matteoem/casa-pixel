@@ -10,7 +10,7 @@ export const FLAVOR: Record<InteractionId, readonly string[]> = {
   portale: ['Un portale magico.', "Dall'altra parte brilla qualcosa."],
   portaleRitorno: ['Il portale per tornare a casa.'],
   portaleLago: ['Un portale nuovo, che profuma di pagine e di spezie.', "Dall'altra parte si sente l'acqua."],
-  portaleLagoRitorno: ['Il portale per tornare in cucina.'],
+  portaleLagoRitorno: ['Il portale per tornare in giardino.'],
   lago: ['Il lago delle ricette.', "Sott'acqua nuota qualcosa di… cartaceo."],
   acqua: ["L'acqua è calma."],
   alberoPagine: ['Un albero con le foglie di carta.', 'Ogni foglia è una pagina di ricetta.'],

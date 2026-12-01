@@ -252,7 +252,7 @@ const alaOro: RoomDef = {
   ],
 };
 
-/** The magic lake of the recipe books: reached through the portal that appears in the kitchen once
+/** The magic lake of the recipe books: reached through the portal that appears in the garden once
  *  every normal recipe is open. Books swim in it instead of fish: A facing the water to fish. */
 export const LAKE_ARRIVE = { x: 3, y: 7 } as const;
 const lago: RoomDef = {

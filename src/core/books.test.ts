@@ -206,13 +206,13 @@ describe('the book recipes', () => {
 
 describe('the lake portal', () => {
   const normal = [{ id: 'a', unlock: 1 }];
-  it('appears in the kitchen once the lake opens, only once', async () => {
+  it('appears in the garden once the lake opens, only once', async () => {
     const { LAKE_PORTAL, withLakePortal } = await import('./books');
     expect(withLakePortal(newState(), [{ id: 'a', unlock: 9 }], 1)).toEqual(newState());
     const s = withLakePortal(newState(), normal, 1);
     const placed = s.home?.placed.filter((p) => p.sprite === LAKE_PORTAL) ?? [];
     expect(placed).toHaveLength(1);
-    expect(placed[0]?.room).toBe('cucina');
+    expect(placed[0]?.room).toBe('cortile');
     expect(withLakePortal(s, normal, 1)).toBe(s);
   });
 });

@@ -43,7 +43,7 @@ export async function lakeWelcomeIfDue(): Promise<void> {
 }
 
 /**
- * The lake just opened: the portal in the kitchen at once, and his line about it once she is free
+ * The lake just opened: the portal in the garden at once, and his line about it once she is free
  * (not walking, nothing open: the phone, the kitchen, a dialog), so it never lands on top of a
  * screen that is taking the keys.
  */
@@ -66,7 +66,7 @@ export function watchLake(): void {
       modals,
       line('lago.portale', [
         'Wow, la tua passione per i quiz e per la cucina è così forte che ha materializzato un altro portale magico!',
-        'È in cucina. Vai a vedere che cos’è!',
+        'È in giardino. Vai a vedere che cos’è!',
       ]),
       portrait(),
     );

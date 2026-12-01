@@ -1,4 +1,4 @@
-// The magic lake (needs `npm run dev`): the portal appears in the kitchen once every normal recipe
+// The magic lake (needs `npm run dev`): the portal appears in the garden once every normal recipe
 // is open; at the lake one cast: the float, the "!" taken in time, the fish's quizzes answered.
 // Checked on the save: the cast counted, the answers counted as today's quizzes, the fish either
 // caught (pieces or coins) or escaped. Then a cast too early: escaped, the cast still counted.
@@ -13,7 +13,7 @@ const has = (page, sel) => page.locator(sel).count();
 
 // 1) the portal: every normal recipe open (?sblocca) -> it appears in the kitchen
 {
-  const d = await boot('sblocca&stanza=cucina', { outDir: 'tools/_shots' });
+  const d = await boot('sblocca&stanza=cortile', { outDir: 'tools/_shots' });
   const { page } = d;
   let placed = null;
   for (let i = 0; i < 40 && !placed; i++) {
@@ -23,7 +23,7 @@ const has = (page, sel) => page.locator(sel).count();
       await page.waitForTimeout(250);
     }
   }
-  check(d, placed?.room === 'cucina', `portale del lago in cucina (${placed ? `${placed.x},${placed.y}` : 'assente'})`);
+  check(d, placed?.room === 'cortile', `portale del lago in giardino (${placed ? `${placed.x},${placed.y}` : 'assente'})`);
   await d.run('clear');
   await d.run('shot lago-portale');
   // through it: the lake, and his explanation the first time
@@ -39,12 +39,12 @@ const has = (page, sel) => page.locator(sel).count();
     check(d, await page.evaluate(() => window.__casa.store.state.tipsSeen.includes('lago')), 'la spiegazione del lago, la prima volta');
     await d.run('clear');
     await d.run('shot lago-arrivo');
-    // and back: the portal of the lake takes her to the kitchen, in front of its twin
+    // and back: the portal of the lake takes her to the garden, in front of its twin
     await page.evaluate(() => window.__casa.game.scene.getScene('House').placePlayer(2, 7, 'up'));
     await page.keyboard.press('KeyZ', { delay: 60 });
     await page.waitForTimeout(1500);
     const back = await page.evaluate(() => window.__casa.log().filter((e) => e.k === 'room').map((e) => e.d).at(-1));
-    check(d, back === 'cucina', `ritorno: ${back}`);
+    check(d, back === 'cortile', `ritorno: ${back}`);
   }
   const ok = await d.finish();
   if (!ok) process.exit(1);

@@ -40,10 +40,10 @@ registerPiece('gen:pinata', 'Piñata', {});
 registerPiece('gen:luckyCat', 'Gatto portafortuna', { layer: 'surface' });
 registerPiece('gen:beerMug', 'Boccale di birra', { layer: 'surface' });
 
-/** The portal to the lake: it appears in the kitchen once every normal recipe is open. */
+/** The portal to the lake: it appears in the garden once every normal recipe is open. */
 export const LAKE_PORTAL: PieceSprite = 'gen:portalLake';
 registerPiece(LAKE_PORTAL, 'Portale del lago', { w: 2, interact: 'portaleLago', light: { r: 30, cx: 16, cy: 20 } });
-export const LAKE_PORTAL_SPOT = { room: 'cucina', x: 2, y: 3 } as const;
+export const LAKE_PORTAL_SPOT = { room: 'cortile', x: 7, y: 3 } as const;
 
 export const PIECES_PER_PAGE = 3;
 export const CASTS_PER_DAY = 20;
@@ -213,7 +213,7 @@ export function booksView(state: GameState): BookView[] {
 
 export const bookById = bookOf;
 
-/** The lake just opened: its portal in the kitchen (once; wherever she moves it later, it stays). */
+/** The lake just opened: its portal in the garden (once; wherever she moves it later, it stays). */
 export function withLakePortal(state: GameState, normal: readonly { readonly id: string; readonly unlock: number }[], level: number): GameState {
   if (!lakeOpen(state, normal, level)) return state;
   const home = homeOf(state.home, ROOMS);
