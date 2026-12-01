@@ -1,0 +1,110 @@
+// The magic lake (needs `npm run dev`): the portal appears in the kitchen once every normal recipe
+// is open; at the lake one cast: the float, the "!" taken in time, the fish's quizzes answered.
+// Checked on the save: the cast counted, the answers counted as today's quizzes, the fish either
+// caught (pieces or coins) or escaped. Then a cast too early: escaped, the cast still counted.
+//   node tools/check-lago.mjs
+import { boot } from './drive.mjs';
+
+const check = (d, ok, what) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
+  if (!ok) d.failures.push(what);
+};
+const has = (page, sel) => page.locator(sel).count();
+
+// 1) the portal: every normal recipe open (?sblocca) -> it appears in the kitchen
+{
+  const d = await boot('sblocca&stanza=cucina', { outDir: 'tools/_shots' });
+  const { page } = d;
+  let placed = null;
+  for (let i = 0; i < 40 && !placed; i++) {
+    placed = await page.evaluate(() => window.__casa.store.state.home?.placed.find((p) => p.sprite === 'gen:portalLake') ?? null);
+    if (!placed) {
+      await page.keyboard.press('KeyZ', { delay: 50 });
+      await page.waitForTimeout(250);
+    }
+  }
+  check(d, placed?.room === 'cucina', `portale del lago in cucina (${placed ? `${placed.x},${placed.y}` : 'assente'})`);
+  await d.run('clear');
+  await d.run('shot lago-portale');
+  // through it: the lake, and his explanation the first time
+  if (placed) {
+    await page.evaluate((p) => window.__casa.game.scene.getScene('House').placePlayer(p.x, p.y + 1, 'up'), placed);
+    await page.keyboard.press('KeyZ', { delay: 60 });
+    for (let i = 0; i < 30; i++) {
+      if (await page.evaluate(() => window.__casa.store.state.tipsSeen.includes('lago'))) break;
+      await page.waitForTimeout(200);
+    }
+    const rooms = await page.evaluate(() => window.__casa.log().filter((e) => e.k === 'room').map((e) => e.d));
+    check(d, rooms.at(-1) === 'lago', `attraverso il portale: ${rooms.at(-1) ?? 'nessuna stanza'}`);
+    check(d, await page.evaluate(() => window.__casa.store.state.tipsSeen.includes('lago')), 'la spiegazione del lago, la prima volta');
+    await d.run('clear');
+    await d.run('shot lago-arrivo');
+    // and back: the portal of the lake takes her to the kitchen, in front of its twin
+    await page.evaluate(() => window.__casa.game.scene.getScene('House').placePlayer(2, 7, 'up'));
+    await page.keyboard.press('KeyZ', { delay: 60 });
+    await page.waitForTimeout(1500);
+    const back = await page.evaluate(() => window.__casa.log().filter((e) => e.k === 'room').map((e) => e.d).at(-1));
+    check(d, back === 'cucina', `ritorno: ${back}`);
+  }
+  const ok = await d.finish();
+  if (!ok) process.exit(1);
+}
+
+// 2) at the lake: one cast, the bite, the quizzes
+const d = await boot('sblocca&stanza=lago', { outDir: 'tools/_shots' });
+const { page } = d;
+const st = (f) => page.evaluate(f);
+const today = () => st(() => {
+  const s = window.__casa.store.state;
+  return { casts: s.books.casts?.count ?? 0, pieces: s.books.pieces.length, coins: s.coins, quiz: s.quizTotal ?? 0 };
+});
+await d.run('clear');
+const before = await today();
+
+/** answers the quiz that is open (always "VERO"), until it closes */
+async function answerQuiz() {
+  for (let i = 0; i < 300 && (await has(page, '.veil-quiz')); i++) {
+    if (await has(page, '.quiz-start .picker-ok')) await page.locator('.quiz-start .picker-ok').click();
+    else if ((await has(page, '.quiz-answer')) && !(await has(page, '.quiz-answer.chosen'))) await page.locator('.quiz-answer.vero').first().click();
+    else if (await has(page, '.quiz-submit')) await page.locator('.quiz-submit').click();
+    else await page.keyboard.press('KeyZ', { delay: 50 });
+    await page.waitForTimeout(120);
+  }
+}
+
+void page.evaluate(() => void window.__casa.interact('lago'));
+for (let i = 0; i < 20 && !(await has(page, '.fishing-scene')); i++) await page.waitForTimeout(150);
+check(d, (await has(page, '.fishing-scene')) > 0, 'schermata di pesca aperta');
+await d.run('shot lago-pesca');
+await page.keyboard.press('KeyZ', { delay: 60 }); // cast
+// ?veloce makes the page timers 10x faster: the "!" lasts ~110 ms, so wait for it in the page
+const bit = await page.waitForSelector('.fishing-scene.bite', { timeout: 8000 }).then(() => true, () => false);
+await page.keyboard.press('KeyZ', { delay: 30 }); // in time
+check(d, bit, 'il "!" compare');
+for (let i = 0; i < 40 && !(await has(page, '.veil-quiz')); i++) {
+  await page.keyboard.press('KeyZ', { delay: 50 });
+  await page.waitForTimeout(150);
+}
+check(d, (await has(page, '.veil-quiz')) > 0, 'i quiz del pesce');
+await answerQuiz();
+await d.run('clear');
+await d.run('shot lago-pescato');
+const after = await today();
+const log = await st(() => window.__casa.log().filter((e) => e.k === 'fish').map((e) => e.d));
+check(d, after.casts === before.casts + 1, `lancio contato (${before.casts} -> ${after.casts})`);
+check(d, after.quiz > before.quiz, `risposte contate come quiz (${before.quiz} -> ${after.quiz})`);
+const caught = log.some((x) => x.startsWith('caught'));
+const escaped = log.some((x) => x.startsWith('escaped'));
+check(d, caught || escaped, `pesce preso o scappato: ${log.join(', ')}`);
+if (caught) check(d, after.pieces > before.pieces || after.coins > before.coins, 'preso: pezzi nuovi o monetine');
+
+// 3) too early: escaped, the cast counted anyway
+void page.evaluate(() => void window.__casa.interact('lago'));
+for (let i = 0; i < 20 && !(await has(page, '.fishing-scene')); i++) await page.waitForTimeout(150);
+await page.keyboard.press('KeyZ', { delay: 30 }); // cast
+await page.keyboard.press('KeyZ', { delay: 30 }); // right away: too early
+await d.run('clear');
+const early = await today();
+const log2 = await st(() => window.__casa.log().filter((e) => e.k === 'fish').map((e) => e.d));
+check(d, log2.includes('early') && early.casts === after.casts + 1, 'troppo presto: scappato, lancio contato');
+process.exit((await d.finish()) ? 0 : 1);

@@ -1,0 +1,161 @@
+import { spriteUrl } from '../art/sprites';
+import { sfx } from '../audio/sfx';
+import { content, line } from '../content/bundle';
+import { ALL_RECIPES, RECIPE_BOOK } from '../content/cookbook';
+import { BOOKS, FISH, cast, castsLeft, catchFish, drawFish, landed, withLakePortal, type FishKind } from '../core/books';
+import { addQuizAnswers } from '../core/calendar';
+import { cookLevelFor } from '../core/cooking';
+import { buildMixed } from '../core/exam';
+import { recordAnswers, statsView } from '../core/stats';
+import { loadBank } from '../quiz/bank';
+import { services } from '../services';
+import { openFishing } from '../ui/fishingScreen';
+import { think } from '../ui/overlays';
+import { runQuiz } from '../ui/quizRunner';
+import { unbox } from '../ui/unbox';
+import { logEvent } from './log';
+import { now, store } from './store';
+
+const FISH_NAME: Record<FishKind, string> = { comune: 'Un libro-pesce comune', noncomune: 'Un libro-pesce non comune', raro: 'Un libro-pesce raro ✦', leggendario: 'Un libro-pesce leggendario ✦✦✦' };
+const AURA: Record<FishKind, string | undefined> = { comune: undefined, noncomune: 'rara', raro: 'epica', leggendario: 'leggendaria' };
+const portrait = () => content().portraits?.['lui-normale'];
+
+/** The first time at the lake: he explains it (his lines are sealed; these are the neutral drafts). */
+export async function lakeWelcomeIfDue(): Promise<void> {
+  const s = store.state;
+  if (s.tipsSeen.includes('lago')) return;
+  store.set({ ...s, tipsSeen: [...s.tipsSeen, 'lago'] });
+  const { hud, modals } = services();
+  await think(
+    hud,
+    modals,
+    line('lago.benvenuto', [
+      'Wow, incredibile! Guarda: hai scoperto un altro mondo!',
+      'Ho dato un’occhiata in giro: qui non ci sono pesci… nuotano libri di ricette!',
+      'Mettiti sulla riva o sul molo, guarda l’acqua e premi A per lanciare la lenza.',
+      'Quando compare il "!", premi A: ha abboccato! Per tirarlo su servono delle risposte giuste ai quiz.',
+      'Più il pesce è raro, più quiz servono, ma porta più pezzi di pagina.',
+      'Tre pezzi fanno una pagina, cioè una ricetta nuova. Quattro pagine, un libro intero.',
+      'Proviamo a pescare?',
+    ]),
+    portrait(),
+  );
+}
+
+/** The lake just opened: the portal in the kitchen, and his line about it (once). */
+export function watchLake(): void {
+  const check = () => {
+    const s = store.state;
+    const next = withLakePortal(s, RECIPE_BOOK, cookLevelFor(s.cookXp));
+    if (next === s) return;
+    store.set(next);
+    logEvent('lake', 'portal');
+    const { hud, modals } = services();
+    void think(
+      hud,
+      modals,
+      line('lago.portale', [
+        'Wow, la tua passione per i quiz e per la cucina è così forte che ha materializzato un altro portale magico!',
+        'È in cucina. Vai a vedere che cos’è!',
+      ]),
+      portrait(),
+    );
+  };
+  // only once the house is up (not over the title screen): armLake() at the end of its start
+  store.subscribe(() => {
+    if (armed) queueMicrotask(check);
+  });
+  arm = () => {
+    armed = true;
+    check();
+  };
+}
+let armed = false;
+let arm = () => {};
+/** The house is ready (after the greetings of the start): the lake check may speak. */
+export function armLake(): void {
+  arm();
+}
+
+/** A at the water: one cast, maybe a fish, paid with quiz answers. */
+export async function goFishing(): Promise<void> {
+  const { hud, modals } = services();
+  if (castsLeft(store.state, now()) <= 0) {
+    await think(hud, modals, ['Per oggi i libri-pesce sono stanchi.', 'Torna domani: ci sono 20 lanci al giorno.']);
+    return;
+  }
+  const how = await openFishing(
+    hud,
+    modals,
+    () => {
+      const next = cast(store.state, now());
+      if (!next) return false;
+      store.set(next);
+      return true;
+    },
+    () => castsLeft(store.state, now()),
+  );
+  if (how === null) return;
+  if (how !== 'bite') {
+    logEvent('fish', how);
+    sfx.cancel();
+    await think(hud, modals, [how === 'early' ? 'Troppo presto: il pesce si è spaventato.' : 'Troppo tardi: è scappato!']);
+    return;
+  }
+  const kind = drawFish(Math.random);
+  logEvent('fish', `bite ${kind}`);
+  const need = FISH[kind].quizzes;
+  const allowed = FISH[kind].mistakes;
+  await think(hud, modals, [`${FISH_NAME[kind]} ha abboccato!`, `Per tirarlo su: ${need} risposte giuste${allowed ? ` (puoi sbagliarne ${allowed})` : ''}.`]);
+  const bank = await loadBank().catch(() => null);
+  if (!bank) {
+    await think(hud, modals, ['Le domande non si caricano…', 'La prima volta serve internet: poi funziona anche offline.']);
+    return;
+  }
+  const review = statsView(store.state, now(), bank.chapters).review.map((t) => t.chapter);
+  const questions = buildMixed(bank, review, Math.random, need, Math.ceil(need / 2));
+  let got = false;
+  const grade = await runQuiz(hud, modals, {
+    mode: 'practice',
+    title: 'Lago delle ricette',
+    subtitle: `${FISH_NAME[kind]}: ${need} risposte giuste per tirarlo su.`,
+    questions,
+    onFinish: (g) => {
+      // the answers count like any other quiz of the day, caught or not
+      let s = addQuizAnswers(recordAnswers(store.state, g.byChapter, now()), questions.length);
+      const answers = questions.map((_, i) => i >= g.errors);
+      got = landed(kind, answers);
+      if (got) {
+        const r = catchFish(s, kind, Math.random);
+        s = r.state;
+        lastCatch = r;
+      }
+      store.set(s);
+      return got ? 'Preso!' : 'Il pesce è scappato…';
+    },
+  });
+  if (!grade) return;
+  if (!got || !lastCatch) {
+    logEvent('fish', `escaped ${kind}`);
+    await think(hud, modals, ['La lenza si è spezzata: il pesce è scappato.', 'Riprova, i libri-pesce non vanno lontano.']);
+    return;
+  }
+  const r = lastCatch;
+  lastCatch = null;
+  logEvent('fish', `caught ${kind} ${r.got.length}`);
+  const fresh = r.got.filter((g) => !g.duplicate);
+  const bookTitle = (piece: string) => BOOKS.find((b) => piece.startsWith(`${b.id}:`))?.title ?? '';
+  const note = [
+    fresh.length ? `${fresh.length === 1 ? 'Un pezzo nuovo' : `${fresh.length} pezzi nuovi`}: ${[...new Set(fresh.map((g) => bookTitle(g.piece)))].join(', ')}.` : '',
+    r.coins ? `Pezzi che avevi già: +${r.coins} monetine.` : '',
+  ].filter(Boolean).join(' ');
+  await unbox(hud, modals, { name: `${FISH_NAME[kind]}!`, image: spriteUrl('ui', `fish-${kind}`), note, aura: AURA[kind] });
+  const title = (id: string) => ALL_RECIPES.find((x) => x.id === id)?.title ?? id;
+  for (const recipe of r.pages) await unbox(hud, modals, { name: `Pagina completa: ${title(recipe)}!`, image: spriteUrl('dishes', recipe), note: 'Una ricetta nuova nel Ricettario: gli ingredienti si ordinano con la spesa.' });
+  for (const id of r.books) {
+    const b = BOOKS.find((x) => x.id === id);
+    if (b) await unbox(hud, modals, { name: `${b.title}: libro completo!`, image: spriteUrl('ui', `book-${id}`), note: 'Nello zaino c’è un regalo a tema: lo metti dove vuoi con Arreda.', aura: 'leggendaria' });
+  }
+}
+
+let lastCatch: ReturnType<typeof catchFish> | null = null;

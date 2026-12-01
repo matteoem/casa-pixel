@@ -6,7 +6,9 @@
  * the rarer the fish, the more answers, the more pieces.
  */
 import type { PieceSprite } from '../art/furniture';
-import { markNew, newUid, receivePiece, registerPiece } from './catalog';
+import { ROOMS } from '../world/rooms';
+import { markNew, newUid, placeNear, receivePiece, registerPiece } from './catalog';
+import { homeOf } from './home';
 import type { GameState } from './state';
 import { dayKey } from './time';
 
@@ -37,6 +39,11 @@ registerPiece('gen:indianLantern', 'Lanterna indiana', { light: { r: 26, cx: 8, 
 registerPiece('gen:pinata', 'Piñata', {});
 registerPiece('gen:luckyCat', 'Gatto portafortuna', { layer: 'surface' });
 registerPiece('gen:beerMug', 'Boccale di birra', { layer: 'surface' });
+
+/** The portal to the lake: it appears in the kitchen once every normal recipe is open. */
+export const LAKE_PORTAL: PieceSprite = 'gen:portalLake';
+registerPiece(LAKE_PORTAL, 'Portale del lago', { w: 2, interact: 'portaleLago', light: { r: 30, cx: 16, cy: 20 } });
+export const LAKE_PORTAL_SPOT = { room: 'cucina', x: 2, y: 3 } as const;
 
 export const PIECES_PER_PAGE = 3;
 export const CASTS_PER_DAY = 20;
@@ -200,3 +207,11 @@ export function booksView(state: GameState): BookView[] {
 }
 
 export const bookById = bookOf;
+
+/** The lake just opened: its portal in the kitchen (once; wherever she moves it later, it stays). */
+export function withLakePortal(state: GameState, normal: readonly { readonly id: string; readonly unlock: number }[], level: number): GameState {
+  if (!lakeOpen(state, normal, level)) return state;
+  const home = homeOf(state.home, ROOMS);
+  if ([...home.placed, ...home.backpack, ...state.parcels].some((p) => p.sprite === LAKE_PORTAL)) return state;
+  return placeNear(state, { uid: `${LAKE_PORTAL}#1`, sprite: LAKE_PORTAL }, LAKE_PORTAL_SPOT);
+}

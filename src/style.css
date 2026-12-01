@@ -4397,3 +4397,80 @@ body.arranging .tutorial-goal {
   color: var(--wood-dark);
   line-height: 1.3;
 }
+
+/* ---- the magic lake: the fishing screen ---------------------------------------------------- */
+.veil-fishing {
+  background: rgba(10, 18, 28, 0.9) !important;
+  z-index: 7;
+}
+.fishing-scene {
+  position: relative;
+  width: min(92vw, calc(86vh * 1.5));
+  aspect-ratio: 3 / 2;
+  cursor: pointer;
+}
+.fishing-bg {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  display: block;
+}
+.fishing-bobber {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 5%;
+  image-rendering: pixelated;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.fishing-scene.waiting .fishing-bobber,
+.fishing-scene.bite .fishing-bobber {
+  opacity: 1;
+  animation: bob 1.2s ease-in-out infinite;
+}
+.fishing-scene.bite .fishing-bobber {
+  animation: dip 0.25s ease-in-out infinite;
+}
+@keyframes bob {
+  50% { transform: translate(-50%, -38%); }
+}
+@keyframes dip {
+  50% { transform: translate(-50%, -10%); }
+}
+.fishing-bang {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  font-size: 9vh;
+  font-weight: bold;
+  color: #ffe36e;
+  text-shadow: 0 3px 0 #6b3b12;
+  display: none;
+}
+.fishing-scene.bite .fishing-bang {
+  display: block;
+  animation: pop 0.3s ease-out;
+}
+.fishing-hint,
+.fishing-count {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(20, 16, 34, 0.72);
+  color: #fdf3dc;
+  white-space: nowrap;
+  font-size: 2.6vh;
+}
+.fishing-hint {
+  bottom: 4%;
+}
+.fishing-count {
+  top: 4%;
+  font-size: 2.2vh;
+}

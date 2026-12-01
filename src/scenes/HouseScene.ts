@@ -1,3 +1,6 @@
+import { LAKE_PORTAL, LAKE_PORTAL_SPOT } from '../core/books';
+import { armLake, lakeWelcomeIfDue } from '../game/fishing';
+import { LAKE_ARRIVE } from '../world/rooms';
 import { logEvent } from '../game/log';
 import * as Phaser from 'phaser';
 import { PLAYER_SHEET_KEY, furnitureTexture } from '../art/textures';
@@ -181,7 +184,11 @@ export class HouseScene extends Phaser.Scene {
         if (!store.state.tutorialDone) void runTutorial();
         // then, in December, his welcome to Christmas (once): it guides her to the advent calendar
         // the bell first: the Christmas welcome waits for her to open the phone
-        else void this.withBusy(checkIn().then(() => greet())).then(() => maybeVisit()).then(() => christmasWelcomeIfDue());
+        else void this.withBusy(checkIn().then(() => greet())).then(() => maybeVisit()).then(() => {
+            // the lake may speak now; the Christmas welcome waits for her to open the phone
+            armLake();
+            return christmasWelcomeIfDue();
+          });
       });
     // the cooking minigame runs as its own scene while the house waits, paused
     setKitchenLauncher(
@@ -581,18 +588,17 @@ export class HouseScene extends Phaser.Scene {
     const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
     if (!id) return;
     if (id === 'portale') return this.teleport('grotta', HALL_ARRIVE.x, HALL_ARRIVE.y, 'down');
-    if (id === 'portaleRitorno') {
-      // back home, in front of the portal (wherever she moved it)
-      const home = homeOf(store.state.home, ROOMS);
-      const portal = home.placed.find((p) => p.sprite === PORTAL);
-      const room = (portal?.room ?? PORTAL_SPOT.room) as RoomId;
-      const def = composeRoom(ROOMS[room] as RoomDef, home, ROOMS);
-      const px = portal?.x ?? PORTAL_SPOT.x;
-      const py = portal?.y ?? PORTAL_SPOT.y;
-      const near = [[px, py + 1], [px + 1, py + 1], [px - 1, py], [px + 2, py], [px, py - 1]].find(([x, y]) => isWalkable(def, x!, y!));
-      const at = near ?? [def.doors[0]!.x, def.doors[0]!.y];
-      return this.teleport(room, at[0]!, at[1]!, 'down');
+    if (id === 'portaleRitorno') return this.backThrough(PORTAL, PORTAL_SPOT);
+    if (id === 'portaleLago') {
+      this.teleport('lago', LAKE_ARRIVE.x, LAKE_ARRIVE.y, 'up');
+      // the first time: he explains the lake, once she is there
+      this.time.delayedCall(900, () => {
+        this.busy = true;
+        void lakeWelcomeIfDue().finally(() => (this.busy = false));
+      });
+      return;
     }
+    if (id === 'portaleLagoRitorno') return this.backThrough(LAKE_PORTAL, LAKE_PORTAL_SPOT);
     this.busy = true;
     void interact(id)
       .then(() => emit('interacted'))
@@ -644,6 +650,19 @@ export class HouseScene extends Phaser.Scene {
   }
 
   /** Through the magic portal: a flash, and she is in the other room. */
+  /** Back home through a portal: in front of it, wherever she moved it. */
+  private backThrough(sprite: string, spot: { readonly room: string; readonly x: number; readonly y: number }): void {
+    const home = homeOf(store.state.home, ROOMS);
+    const portal = home.placed.find((p) => p.sprite === sprite);
+    const room = (portal?.room ?? spot.room) as RoomId;
+    const def = composeRoom(ROOMS[room] as RoomDef, home, ROOMS);
+    const px = portal?.x ?? spot.x;
+    const py = portal?.y ?? spot.y;
+    const near = [[px, py + 1], [px + 1, py + 1], [px - 1, py], [px + 2, py], [px, py - 1]].find(([x, y]) => isWalkable(def, x!, y!));
+    const at = near ?? [def.doors[0]!.x, def.doors[0]!.y];
+    this.teleport(room, at[0]!, at[1]!, 'down');
+  }
+
   private teleport(to: RoomId, x: number, y: number, facing: Dir): void {
     const target = ROOMS[to];
     if (!target || this.sliding) return;
@@ -1250,6 +1269,8 @@ export class HouseScene extends Phaser.Scene {
   }
 
   private floorFor(def: RoomDef, x: number, y: number): TileKey {
+    const w = def.water;
+    if (w && x >= w.x0 && x < w.x1 && y >= w.y0 && y < w.y1) return y === w.y0 ? 'waterShore' : (['water0', 'water1', 'water2'] as const)[(x * 5 + y * 3) % 3] ?? 'water0';
     const variants = def.floor;
     return variants[(x * 7 + y * 13) % variants.length] ?? 'floorCotto0';
   }

@@ -2,7 +2,7 @@ import type { PieceSprite } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Dir } from '../input/input';
 
-export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro';
+export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro' | 'lago';
 
 /** Key into the flavour/interaction texts (src/content). */
 export type InteractionId = string;
@@ -27,6 +27,9 @@ export interface RoomDef {
   readonly descent?: { readonly x0: number; readonly x1: number; readonly y: number };
   /** what she examines when facing the walls (default: 'muro') */
   readonly wallInteract?: InteractionId;
+  /** a rectangle of water (x1, y1 excluded): not walkable, A facing it is `waterInteract` */
+  readonly water?: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+  readonly waterInteract?: InteractionId;
 }
 
 /**
@@ -58,6 +61,8 @@ export interface Placement {
   readonly retired?: boolean;
   /** A wall piece that hangs OVER the others (Christmas lights over a picture, a window): only one per stretch. */
   readonly overlay?: boolean;
+  /** a floor piece you can walk on over the water (a pier) */
+  readonly bridge?: boolean;
   /** Blocks movement (default: true for objects, false for floor/wall). */
   readonly solid?: boolean;
   readonly interact?: InteractionId;

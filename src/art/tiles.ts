@@ -289,6 +289,27 @@ const caveTop = cg((x, y) => (y < 2 ? 'k' : rock(x, y, 41)));
 const caveMid = cg((x, y) => rock(x, y + 16, 41));
 const caveBottom = cg((x, y) => (y > 12 ? (y === 13 ? 'b' : 'k') : rock(x, y + 32, 41)));
 
+// ---- the magic lake of the recipe books: a dark meadow with glowing flowers, teal water ---------
+const LAKE = { k: '#0f2a2a', g: '#24533b', h: '#2e6a45', d: '#1b4030', f: '#bdf3ff', y: '#ffe9a6', w: '#14505e', v: '#1a6573', r: '#3fa3a8', s: '#9fe6e0' };
+const lg = (fn: (x: number, y: number) => string): Grid => ({ rows: build(fn), map: LAKE });
+function meadow(seed: number): Grid {
+  return lg((x, y) => {
+    const n = noise(x, y, seed);
+    if (n < 0.012) return noise(x, y, seed + 1) < 0.5 ? 'f' : 'y';
+    if (n < 0.08) return 'd';
+    return noise(x >> 2, y >> 2, seed + 2) < 0.4 ? 'h' : 'g';
+  });
+}
+function water(seed: number, shore = false): Grid {
+  return lg((x, y) => {
+    if (shore && y < 2) return y === 0 ? 'd' : 's';
+    // short horizontal ripples, a few bright glints
+    const ripple = noise(x >> 2, y, seed) < 0.12 && noise(x, y, seed + 1) < 0.7;
+    if (ripple) return noise(x, y, seed + 2) < 0.15 ? 's' : 'r';
+    return noise(x >> 3, y >> 2, seed + 3) < 0.45 ? 'v' : 'w';
+  });
+}
+
 const stoneForDoor = stone(3);
 
 export const TILES = {
@@ -301,6 +322,13 @@ export const TILES = {
   floorCave0: caveFloor(51),
   floorCave1: caveFloor(52),
   floorCave2: caveFloor(53),
+  floorMeadow0: meadow(61),
+  floorMeadow1: meadow(62),
+  floorMeadow2: meadow(63),
+  water0: water(71),
+  water1: water(72),
+  water2: water(73),
+  waterShore: water(74, true),
   hedgeTop,
   hedgeMid,
   hedgeBottom,

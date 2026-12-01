@@ -1,9 +1,8 @@
 import type { PieceSprite } from '../art/furniture';
 import { ROOMS } from '../world/rooms';
-import type { RoomDef } from '../world/types';
-import { markNew, registerPiece } from './catalog';
+import { placeNear, registerPiece } from './catalog';
 import { PASS_MAX_ERRORS } from './economy';
-import { homeOf, placeItem, placementProblem } from './home';
+import { homeOf } from './home';
 import type { GameState } from './state';
 import { streakOf } from './streak';
 import { dayKey } from './time';
@@ -82,16 +81,7 @@ export const PORTAL_SPOT = { room: 'corridoio', x: 7, y: 3 } as const;
 function withPortal(state: GameState): GameState {
   const home = homeOf(state.home, ROOMS);
   if ([...home.placed, ...home.backpack, ...state.parcels].some((p) => p.sprite === PORTAL)) return state;
-  const def = ROOMS[PORTAL_SPOT.room] as RoomDef;
-  const item = { uid: `${PORTAL}#1`, sprite: PORTAL };
-  const spots: { x: number; y: number }[] = [];
-  for (let y = 0; y < def.height; y++) for (let x = 0; x < def.width; x++) spots.push({ x, y });
-  const far = (p: { x: number; y: number }) => Math.abs(p.x - PORTAL_SPOT.x) + Math.abs(p.y - PORTAL_SPOT.y);
-  spots.sort((a, b) => far(a) - far(b));
-  const spot = spots.find((p) => placementProblem(def, home, item, p.x, p.y, ROOMS) === null);
-  // no room at all: it waits in the backpack
-  if (spot) return { ...state, home: placeItem(home, item, PORTAL_SPOT.room, spot.x, spot.y) };
-  return markNew({ ...state, home: { ...home, backpack: [...home.backpack, item] } }, item.uid);
+  return placeNear(state, { uid: `${PORTAL}#1`, sprite: PORTAL }, PORTAL_SPOT);
 }
 
 /** Adds the trophies won; `newly` lists them (to celebrate once). The first one opens the portal. */

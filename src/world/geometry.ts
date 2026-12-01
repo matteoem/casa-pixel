@@ -39,10 +39,17 @@ function blocks(p: Placement): boolean {
   return p.solid ?? (p.layer ?? 'object') === 'object';
 }
 
+/** Open water (a pier over it is not water). */
+export function isWater(room: RoomDef, x: number, y: number): boolean {
+  const w = room.water;
+  if (!w || x < w.x0 || x >= w.x1 || y < w.y0 || y >= w.y1) return false;
+  return !room.placements.some((p) => p.bridge && covers(p, x, y));
+}
+
 export function isWalkable(room: RoomDef, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= room.width || y >= room.height) return false;
   if (doorAt(room, x, y)) return true;
-  if (isBoundary(room, x, y)) return false;
+  if (isBoundary(room, x, y) || isWater(room, x, y)) return false;
   return !room.placements.some((p) => blocks(p) && covers(p, x, y));
 }
 
@@ -53,6 +60,7 @@ export function interactionAt(room: RoomDef, x: number, y: number): InteractionI
   const hit = hits.find((p) => p.layer === 'surface') ?? hits.find((p) => (p.layer ?? 'object') === 'object') ?? hits[0];
   if (hit?.interact) return hit.interact;
   if (isBackWall(y) && room.windows?.includes(x)) return 'finestra';
+  if (isWater(room, x, y)) return room.waterInteract ?? 'acqua';
   if (isBoundary(room, x, y) && !doorAt(room, x, y)) return room.wallInteract ?? 'muro';
   return undefined;
 }

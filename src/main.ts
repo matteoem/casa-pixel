@@ -1,3 +1,4 @@
+import { watchLake } from './game/fishing';
 import './game/pace';
 import '@fontsource/jersey-15/400.css';
 import { installErrorLog, logEvent, readLog } from './game/log';
@@ -14,7 +15,8 @@ import { loadSamples } from './audio/samples';
 import { sfx, unlockAudioOnGesture } from './audio/sfx';
 import { checkUnlocks, UNLOCKS } from './core/unlocks';
 import { checkTrophies, TROPHIES } from './core/trophies';
-import { RECIPE_BOOK } from './content/cookbook';
+import { ALL_RECIPES, RECIPE_BOOK } from './content/cookbook';
+import { cook } from './game/kitchen';
 import { now, store } from './game/store';
 import { bindKeyboard, input } from './input/input';
 import { BootScene } from './scenes/BootScene';
@@ -43,6 +45,7 @@ import { Phone } from './ui/phone';
 // every JavaScript error goes in the event log, from the very start
 installErrorLog();
 watchVisits();
+watchLake();
 
 const app = document.getElementById('app') as HTMLElement;
 const hud = document.createElement('div');
@@ -172,6 +175,11 @@ if (import.meta.env.DEV) {
     addContent: devAddContent,
     meet: meetGuest,
     ring: maybeVisit,
+    /** the cooking minigame on any recipe (also the books', closed or not): resolves with the stars */
+    cook: (id: string) => {
+      const recipe = ALL_RECIPES.find((r) => r.id === id);
+      return recipe ? cook(recipe) : Promise.resolve(null);
+    },
     /** what is holding the game (the monkey test): scene busy, a modal taking the keys, a dialog, the veils on screen */
     why: () => {
       const house = game.scene.getScene('House') as unknown as { busy?: boolean; moving?: boolean; sliding?: boolean } | null;

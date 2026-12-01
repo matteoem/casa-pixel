@@ -1,3 +1,4 @@
+import { goFishing } from './fishing';
 import { logEvent } from './log';
 import { TROPHIES } from '../core/trophies';
 import { content, line } from '../content/bundle';
@@ -107,6 +108,7 @@ export async function interact(id: string): Promise<void> {
     }
     return;
   }
+  if (id === 'lago') return goFishing();
   if (id === 'alberoAddobbo') {
     // the tree to decorate: its own screen
     const { hud, modals } = services();

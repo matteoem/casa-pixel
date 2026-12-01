@@ -40,7 +40,7 @@ type Rooms = Partial<Record<RoomId, RoomDef>>;
 export type Template = Omit<Placement, 'x' | 'y' | 'sprite'>;
 
 /** Things that must always be reachable from the doors: the house has to keep working. */
-export const ESSENTIAL = new Set(['letto', 'fornelli', 'lavandino', 'frigo', 'poltrona', 'doccia', 'lavandinoBagno', 'portale']);
+export const ESSENTIAL = new Set(['letto', 'fornelli', 'lavandino', 'frigo', 'poltrona', 'doccia', 'lavandinoBagno', 'portale', 'portaleLago']);
 
 /** Templates of pieces bought or received (filled by the catalog). */
 const extraTemplates = new Map<string, Template>();

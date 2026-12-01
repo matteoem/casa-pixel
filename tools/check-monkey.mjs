@@ -12,6 +12,7 @@ const SCENARIOS = [
   'sblocca&giornata&data=2026-12-05&stanza=salone',
   'sblocca&assente=2&stanza=camera',
   'sblocca&ospite=amica&stanza=cortile',
+  'sblocca&stanza=lago',
 ];
 
 /** mulberry32: the same seed, the same keys */

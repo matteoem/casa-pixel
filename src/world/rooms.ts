@@ -252,7 +252,35 @@ const alaOro: RoomDef = {
   ],
 };
 
-export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro };
+/** The magic lake of the recipe books: reached through the portal that appears in the kitchen once
+ *  every normal recipe is open. Books swim in it instead of fish: A facing the water to fish. */
+export const LAKE_ARRIVE = { x: 3, y: 7 } as const;
+const lago: RoomDef = {
+  id: 'lago',
+  name: 'Lago delle ricette',
+  width: 15,
+  height: 9,
+  floor: ['floorMeadow0', 'floorMeadow1', 'floorMeadow2'],
+  wall: 'hedge',
+  wallInteract: 'siepeLago',
+  water: { x0: 1, y0: 3, x1: 14, y1: 6 },
+  waterInteract: 'lago',
+  doors: [],
+  placements: [
+    { sprite: 'gen:lakePier', x: 6, y: 4, w: 3, h: 2, layer: 'floor', bridge: true, fixed: true },
+    { sprite: 'gen:portalLake', x: 1, y: 6, w: 2, interact: 'portaleLagoRitorno', fixed: true, light: { r: 34, cx: 16, cy: 20 } },
+    { sprite: 'gen:pageTree', x: 11, y: 6, w: 2, interact: 'alberoPagine', fixed: true },
+    { sprite: 'gen:lakeLantern', x: 5, y: 6, interact: 'lanternaLago', fixed: true, light: { r: 30, cx: 12, cy: 6 } },
+    { sprite: 'gen:lakeLantern', x: 9, y: 6, interact: 'lanternaLago', fixed: true, light: { r: 30, cx: 12, cy: 6 } },
+    { sprite: 'gen:lakeReeds', x: 13, y: 6, interact: 'canneLago', fixed: true },
+    { sprite: 'gen:paperBucket', x: 10, y: 7, interact: 'secchioLago', fixed: true },
+    { sprite: 'gen:lakeLily', x: 3, y: 4, layer: 'floor', fixed: true },
+    { sprite: 'gen:lakeLily', x: 11, y: 3, layer: 'floor', fixed: true },
+    { sprite: 'gen:lakeBoat', x: 11, y: 4, w: 2, layer: 'floor', fixed: true },
+  ],
+};
+
+export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro, lago };
 
 /** The middle of the kitchen: not in front of a door (one step back and she would be outside). */
 export const START = { room: 'cucina' as RoomId, x: 5, y: 6, facing: 'down' as const };
@@ -262,6 +290,7 @@ export function startPosition(search: string): { room: RoomId; x: number; y: num
   const wanted = new URLSearchParams(search).get('stanza') as RoomId | null;
   // the cave has no doors: it starts in front of its portal
   if (wanted === 'grotta') return { room: 'grotta', ...HALL_ARRIVE, facing: 'down' };
+  if (wanted === 'lago') return { room: 'lago', ...LAKE_ARRIVE, facing: 'up' };
   if (wanted && ROOMS[wanted]) {
     for (const r of Object.values(ROOMS)) {
       const door = r?.doors.find((d) => d.to === wanted);

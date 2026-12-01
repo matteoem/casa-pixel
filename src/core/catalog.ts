@@ -2,7 +2,8 @@ import { meets, requirementFor } from './gating';
 import type { PieceSprite } from '../art/furniture';
 import { tintOf, TINTS, type TintId } from '../art/tints';
 import { ROOMS } from '../world/rooms';
-import { addToBackpack, homeOf, registerTemplate, registerViews, type HomeItem, type Template } from './home';
+import { addToBackpack, homeOf, placeItem, placementProblem, registerTemplate, registerViews, type HomeItem, type Template } from './home';
+import type { RoomDef, RoomId } from '../world/types';
 import type { GameState } from './state';
 
 /**
@@ -200,6 +201,22 @@ export function receivePiece(state: GameState, item: HomeItem): GameState {
 }
 
 /** Something already in the backpack that just arrived: new too (a poster with no free wall, the portal). */
+/**
+ * A piece placed at a spot, or at the free spot closest to it that keeps the room working (the
+ * magic portals); no room at all: it waits in the backpack, marked new.
+ */
+export function placeNear(state: GameState, item: HomeItem, spot: { readonly room: RoomId; readonly x: number; readonly y: number }): GameState {
+  const home = homeOf(state.home, ROOMS);
+  const def = ROOMS[spot.room] as RoomDef;
+  const spots: { x: number; y: number }[] = [];
+  for (let y = 0; y < def.height; y++) for (let x = 0; x < def.width; x++) spots.push({ x, y });
+  const far = (p: { x: number; y: number }) => Math.abs(p.x - spot.x) + Math.abs(p.y - spot.y);
+  spots.sort((a, b) => far(a) - far(b));
+  const free = spots.find((p) => placementProblem(def, home, item, p.x, p.y, ROOMS) === null);
+  if (free) return { ...state, home: placeItem(home, item, spot.room, free.x, free.y) };
+  return markNew({ ...state, home: { ...home, backpack: [...home.backpack, item] } }, item.uid);
+}
+
 export function markNew(state: GameState, uid: string): GameState {
   return state.newPieces.includes(uid) ? state : { ...state, newPieces: [...state.newPieces, uid] };
 }
