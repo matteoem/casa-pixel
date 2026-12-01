@@ -33,6 +33,7 @@ export const UNLOCKS: readonly Unlock[] = [
   { id: 'statistiche', label: 'Statistiche', when: (s) => s.deliveriesTotal >= 1 },
   { id: 'scheda-gioco', label: 'Scheda d\'esame sulla poltrona', when: (s) => s.deliveriesTotal >= 3 },
   { id: 'negozio', label: 'Negozio', when: (s) => s.coins >= 30 || s.owned.length > 0 },
+  { id: 'bestiario', label: 'Bestiario', when: (s) => Object.keys(s.bestiary.fish).length > 0 },
   { id: 'arreda', label: 'Arreda', when: (s) => s.coins >= 30 || s.owned.length > 0 || s.parcels.length > 0 },
 ];
 

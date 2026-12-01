@@ -3,7 +3,8 @@
  * A full page opens its recipe; a full book gives a themed piece of furniture. Christmas comes
  * whole from the advent calendar on the 24th; the other books are fished, piece by piece, in the
  * magic lake that opens once every normal recipe is open. Each fish is paid with quiz answers:
- * the rarer the fish, the more answers, the more pieces.
+ * the rarer the fish, the more answers; each one brings a single piece in its mouth (the rarity is for
+ * the Bestiario, core/bestiary.ts).
  */
 import type { PieceSprite } from '../art/furniture';
 import { ROOMS } from '../world/rooms';
@@ -48,16 +49,16 @@ export const LAKE_PORTAL_SPOT = { room: 'cortile', x: 7, y: 3 } as const;
 export const PIECES_PER_PAGE = 3;
 export const CASTS_PER_DAY = 20;
 /** a piece she does not have yet comes this often; otherwise a duplicate */
-export const NEW_PIECE_CHANCE = 1 / 3;
+export const NEW_PIECE_CHANCE = 1 / 5;
 export const DUPLICATE_COINS = 3;
 
 export type FishKind = 'comune' | 'noncomune' | 'raro' | 'leggendario';
-export const FISH: Readonly<Record<FishKind, { readonly quizzes: number; readonly pieces: number; readonly weight: number; readonly mistakes: number }>> = {
-  comune: { quizzes: 2, pieces: 1, weight: 60, mistakes: 0 },
-  noncomune: { quizzes: 3, pieces: 2, weight: 25, mistakes: 0 },
-  raro: { quizzes: 5, pieces: 3, weight: 12, mistakes: 0 },
-  // a whole page she is missing
-  leggendario: { quizzes: 10, pieces: PIECES_PER_PAGE, weight: 3, mistakes: 1 },
+/** The rarity is for the collection (the Bestiario): it costs answers, every fish brings one piece. */
+export const FISH: Readonly<Record<FishKind, { readonly quizzes: number; readonly weight: number; readonly mistakes: number }>> = {
+  comune: { quizzes: 2, weight: 60, mistakes: 0 },
+  noncomune: { quizzes: 3, weight: 25, mistakes: 0 },
+  raro: { quizzes: 5, weight: 12, mistakes: 0 },
+  leggendario: { quizzes: 10, weight: 3, mistakes: 1 },
 };
 const KINDS = Object.keys(FISH) as FishKind[];
 
@@ -130,27 +131,13 @@ const pick = <T>(list: readonly T[], rng: () => number): T => list[Math.min(list
 const pageKey = (piece: string) => piece.split(':').slice(0, 2).join(':');
 
 /** The pieces a landed fish brings, applied: new ones kept, duplicates paid in coins. */
-export function catchFish(state: GameState, kind: FishKind, rng: () => number): Catch {
+export function catchFish(state: GameState, rng: () => number): Catch {
   const lake = BOOKS.filter((b) => b.lake).flatMap((b) => pieceIds(b.id));
-  const have = new Set(state.books.pieces);
-  const got: { piece: string; duplicate: boolean }[] = [];
-  if (kind === 'leggendario') {
-    // a page she is missing (the pieces of it she lacks); everything found: coins
-    const pages = [...new Set(lake.filter((p) => !have.has(p)).map(pageKey))];
-    if (pages.length) {
-      const page = pick(pages, rng);
-      for (const p of lake) if (pageKey(p) === page && !have.has(p)) got.push({ piece: p, duplicate: false });
-    } else for (let i = 0; i < FISH.leggendario.pieces; i++) got.push({ piece: pick(lake, rng), duplicate: true });
-  } else {
-    for (let i = 0; i < FISH[kind].pieces; i++) {
-      const owned = [...have];
-      const missing = lake.filter((p) => !have.has(p));
-      const fresh = missing.length > 0 && (owned.length === 0 || rng() < NEW_PIECE_CHANCE);
-      const piece = fresh ? pick(missing, rng) : pick(owned.length ? owned : lake, rng);
-      got.push({ piece, duplicate: !fresh });
-      if (fresh) have.add(piece);
-    }
-  }
+  const owned = state.books.pieces.filter((p) => lake.includes(p));
+  const missing = lake.filter((p) => !state.books.pieces.includes(p));
+  // the piece in its mouth: new now and then (always the first one), otherwise one she has
+  const fresh = missing.length > 0 && (owned.length === 0 || rng() < NEW_PIECE_CHANCE);
+  const got = [{ piece: fresh ? pick(missing, rng) : pick(owned.length ? owned : lake, rng), duplicate: !fresh }];
   const coins = got.filter((g) => g.duplicate).length * DUPLICATE_COINS;
   const r = addPieces({ ...state, coins: state.coins + coins }, got.filter((g) => !g.duplicate).map((g) => g.piece));
   return { ...r, got, coins };

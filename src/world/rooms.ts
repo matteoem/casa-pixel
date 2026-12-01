@@ -203,6 +203,8 @@ const cortile: RoomDef = {
 export const HALL_PEDESTALS: readonly { x: number; y: number }[] = [
   { x: 2, y: 5 }, { x: 4, y: 5 }, { x: 10, y: 5 }, { x: 12, y: 5 },
   { x: 2, y: 7 }, { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 8, y: 7 }, { x: 10, y: 7 }, { x: 12, y: 7 },
+  // the lake's trophies (added later: the first ten keep their places)
+  { x: 6, y: 5 }, { x: 8, y: 5 }, { x: 2, y: 3 }, { x: 12, y: 3 },
 ];
 export const HALL_ARRIVE = { x: 7, y: 4 } as const;
 const grotta: RoomDef = {
@@ -231,6 +233,8 @@ const grotta: RoomDef = {
 export const GOLD_PEDESTALS: readonly { x: number; y: number }[] = [
   { x: 3, y: 4 }, { x: 5, y: 4 }, { x: 7, y: 4 }, { x: 9, y: 4 },
   { x: 3, y: 6 }, { x: 5, y: 6 }, { x: 7, y: 6 }, { x: 9, y: 6 },
+  // the lake's hard trophies (added later: the first eight keep their places)
+  { x: 11, y: 4 }, { x: 11, y: 6 }, { x: 8, y: 3 },
 ];
 const alaOro: RoomDef = {
   id: 'alaOro',
@@ -246,14 +250,14 @@ const alaOro: RoomDef = {
     { sprite: 'gen:banner', x: 9, y: 0, dy: 4, layer: 'wall', interact: 'stendardo', fixed: true },
     { sprite: 'gen:brazier', x: 6, y: 3, interact: 'braciere', fixed: true, light: { r: 44, cx: 8, cy: 8 } },
     { sprite: 'gen:crystalBig', x: 1, y: 3, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
-    { sprite: 'gen:crystalBig', x: 11, y: 3, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
-    { sprite: 'gen:crystalBig', x: 11, y: 7, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
+    { sprite: 'gen:crystalBig', x: 10, y: 3, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
+    { sprite: 'gen:crystalBig', x: 1, y: 7, interact: 'cristallo', fixed: true, light: { r: 30, cx: 8, cy: 10 } },
     ...GOLD_PEDESTALS.map((p, i) => ({ sprite: 'gen:pedestalGold' as const, x: p.x, y: p.y, interact: `piedistalloOro:${i}`, fixed: true, surface: { dy: -16 }, light: { r: 18, cx: 8, cy: 12 } })),
   ],
 };
 
 /** The magic lake of the recipe books: reached through the portal that appears in the garden once
- *  every normal recipe is open. Books swim in it instead of fish: A facing the water to fish. */
+ *  every normal recipe is open. Its creatures carry pieces of recipe pages: A facing the water to fish. */
 export const LAKE_ARRIVE = { x: 3, y: 7 } as const;
 const lago: RoomDef = {
   id: 'lago',

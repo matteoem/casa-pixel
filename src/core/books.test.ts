@@ -10,6 +10,7 @@ import {
   cast,
   castsLeft,
   catchFish,
+  NEW_PIECE_CHANCE,
   drawFish,
   giveBook,
   lakeOpen,
@@ -70,9 +71,8 @@ describe('the lake', () => {
 });
 
 describe('the fish', () => {
-  it('rarer fish want more quizzes and give more', () => {
+  it('rarer fish want more quizzes (the rarity is for the collection: every fish brings one piece)', () => {
     expect([FISH.comune.quizzes, FISH.noncomune.quizzes, FISH.raro.quizzes, FISH.leggendario.quizzes]).toEqual([2, 3, 5, 10]);
-    expect([FISH.comune.pieces, FISH.noncomune.pieces, FISH.raro.pieces]).toEqual([1, 2, 3]);
   });
 
   it('drawn by weight: mostly common, legendary rare', () => {
@@ -95,15 +95,17 @@ describe('the fish', () => {
 
 describe('a catch', () => {
   it('a common fish: one new piece when the dice say new', () => {
-    const r = catchFish(newState(), 'comune', seq(0, 0));
+    const r = catchFish(newState(), seq(0, 0));
     expect(r.got).toEqual([{ piece: allLakePieces[0], duplicate: false }]);
     expect(r.state.books.pieces).toEqual([allLakePieces[0]]);
     expect(r.coins).toBe(0);
   });
 
-  it('a duplicate (2 times out of 3) becomes coins', () => {
+  it('the piece is new 1 time out of 5: otherwise a duplicate, that becomes coins', () => {
+    expect(NEW_PIECE_CHANCE).toBe(1 / 5);
     const s = withPieces([allLakePieces[5] as string]);
-    const r = catchFish(s, 'comune', seq(0.9, 0));
+    expect(catchFish(s, seq(0.19, 0)).got[0]?.duplicate).toBe(false);
+    const r = catchFish(s, seq(0.2, 0));
     expect(r.got).toEqual([{ piece: allLakePieces[5], duplicate: true }]);
     expect(r.coins).toBe(DUPLICATE_COINS);
     expect(r.state.coins).toBe(s.coins + DUPLICATE_COINS);
@@ -111,44 +113,35 @@ describe('a catch', () => {
   });
 
   it('nothing owned yet: never a duplicate', () => {
-    const r = catchFish(newState(), 'comune', seq(0.9, 0));
+    const r = catchFish(newState(), seq(0.9, 0));
     expect(r.got[0]?.duplicate).toBe(false);
   });
 
   it('a full page opens its recipe; the full book gives its prize to the backpack, marked new', () => {
     const india = pieceIds('india');
     let s = withPieces(india.slice(0, 2));
-    let r = catchFish(s, 'comune', seq(0, 0)); // a new piece, the first one missing: india:0:2
+    let r = catchFish(s, seq(0, 0)); // a new piece, the first one missing: india:0:2
     expect(r.state.books.pieces).toContain('india:0:2');
     expect(r.pages).toEqual(['curry-ceci']);
     expect(r.state.bonusRecipes).toContain('curry-ceci');
     // the whole book but one piece
     s = withPieces(india.slice(0, 11));
-    r = catchFish(s, 'comune', seq(0, 0));
+    r = catchFish(s, seq(0, 0));
     expect(r.books).toEqual(['india']);
     expect(r.state.home?.backpack.some((b) => b.sprite === 'gen:indianLantern')).toBe(true);
     expect(r.state.newPieces.length).toBe(s.newPieces.length + 1);
   });
 
-  it('the legendary fish: a whole page she is missing', () => {
-    const r = catchFish(newState(), 'leggendario', seq(0));
-    expect(r.got.every((g) => !g.duplicate)).toBe(true);
-    expect(r.pages).toHaveLength(1);
-    expect(r.got).toHaveLength(3);
-  });
-
-  it('the legendary fish with a half page: completes it, no duplicates', () => {
-    const s = withPieces(['india:0:0', 'india:0:1', ...pieceIds('messico'), ...pieceIds('giappone'), ...pieceIds('praga'), ...pieceIds('india').slice(3)]);
-    const r = catchFish(s, 'leggendario', seq(0));
-    expect(r.got).toEqual([{ piece: 'india:0:2', duplicate: false }]);
-    expect(r.books).toEqual(['india']);
+  it('one piece per fish, whatever its rarity', () => {
+    const r = catchFish(newState(), seq(0, 0));
+    expect(r.got).toHaveLength(1);
   });
 
   it('everything found: all duplicates, all coins', () => {
     const s = withPieces(allLakePieces);
-    const r = catchFish(s, 'raro', seq(0, 0, 0, 0, 0, 0));
-    expect(r.got.every((g) => g.duplicate)).toBe(true);
-    expect(r.coins).toBe(3 * DUPLICATE_COINS);
+    const r = catchFish(s, seq(0, 0));
+    expect(r.got).toEqual([{ piece: allLakePieces[0], duplicate: true }]);
+    expect(r.coins).toBe(DUPLICATE_COINS);
   });
 });
 

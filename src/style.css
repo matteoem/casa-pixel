@@ -3330,6 +3330,43 @@ body.arranging .tutorial-goal {
   animation: none;
 }
 
+/* a fish that spits out what it had in its mouth: it wriggles, then the thing jumps out of its
+   mouth (on its right) and rises to the middle */
+.unbox.spit .unbox-name {
+  bottom: 23%;
+  font-size: calc(var(--px) * 8);
+  line-height: 1.15;
+  padding: 0 14%;
+}
+.unbox.spit .unbox-parcel {
+  top: 44%;
+  height: calc(var(--px) * 26);
+}
+.unbox.spit.open .unbox-parcel {
+  animation: unbox-gulp 0.35s ease-out;
+}
+.unbox.spit.open .unbox-prize {
+  animation: unbox-spit 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+}
+@keyframes unbox-gulp {
+  50% {
+    transform: translate(-50%, 0) scale(1.08, 0.92);
+  }
+}
+@keyframes unbox-spit {
+  0% {
+    transform: translate(calc(-50% + var(--px) * 30), calc(var(--px) * 14)) scale(0.15) rotate(-40deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -90%) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
 @keyframes unbox-wobble-c {
   0%,
   100% {
@@ -3528,6 +3565,20 @@ body.arranging .tutorial-goal {
   filter: grayscale(1) opacity(0.4);
 }
 .trophy-cell.locked .trophy-name {
+  color: var(--wood);
+}
+.bestiary-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.bestiary-cell.won {
+  background: #e3f4f1;
+  border-color: #3f8c8a;
+}
+/* a fish never caught: only its shape, dark */
+.bestiary-cell.unknown .trophy-pic {
+  filter: brightness(0) opacity(0.35);
+}
+.bestiary-cell.unknown .trophy-name {
   color: var(--wood);
 }
 
@@ -4110,6 +4161,17 @@ body.arranging .tutorial-goal {
 
 .unbox.aura-leggendaria .unbox-prize {
   animation: aura-gold 1.6s ease-in-out infinite;
+}
+/* the gold glow must not replace the rise out of the box (same weight, later in the file): both */
+.unbox.open.aura-leggendaria .unbox-prize {
+  animation:
+    unbox-rise 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) forwards,
+    aura-gold 1.6s ease-in-out infinite;
+}
+.unbox.spit.open.aura-leggendaria .unbox-prize {
+  animation:
+    unbox-spit 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) forwards,
+    aura-gold 1.6s ease-in-out infinite;
 }
 
 .memory-img {

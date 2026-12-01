@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ROOMS } from '../world/rooms';
 import { homeOf } from './home';
 import { newState, type GameState } from './state';
+import { FISH_SPECIES } from '../content/fish';
+import { GOLD_PEDESTALS, HALL_PEDESTALS } from '../world/rooms';
+import { BOOKS, pieceIds } from './books';
 import { checkTrophies, QUIZ_CHAPTERS, TROPHIES } from './trophies';
 
 const now = new Date(2026, 11, 3, 18);
@@ -38,11 +41,15 @@ describe('trophies', () => {
     const again = check({ ...s, quizTotal: 600 }).state;
     expect(homeOf(again.home, ROOMS).placed.filter((p) => p.sprite === 'gen:portal0')).toHaveLength(1);
   });
-  it('ten everyday trophies, each with its own drawing, and eight hard ones', () => {
+  it('fourteen everyday trophies, each with its own drawing, and eleven hard ones: a pedestal each', () => {
     const easy = TROPHIES.filter((t) => !t.hard);
-    expect(easy).toHaveLength(10);
-    expect(new Set(easy.map((t) => t.sprite)).size).toBe(10);
-    expect(TROPHIES.filter((t) => t.hard)).toHaveLength(8);
+    expect(easy).toHaveLength(14);
+    expect(new Set(easy.map((t) => t.sprite)).size).toBe(14);
+    const hard = TROPHIES.filter((t) => t.hard);
+    expect(hard).toHaveLength(11);
+    expect(new Set(hard.map((t) => t.sprite)).size).toBe(11);
+    expect(HALL_PEDESTALS).toHaveLength(easy.length);
+    expect(GOLD_PEDESTALS).toHaveLength(hard.length);
   });
   it('the chapters counted by the encyclopedia are the ones of the quiz listing', () => {
     const bank = Object.values(import.meta.glob('../../public/quiz/bank.json', { eager: true, import: 'default' }))[0] as { chapters: unknown[] };
@@ -85,5 +92,35 @@ describe('the hard trophies (the golden wing)', () => {
     const chores = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`2026-10-${String(i + 1).padStart(2, '0')}`, ['pulire']]));
     expect(only({ ...newState(), chores: { ...chores, '2026-10-30': ['letto'] } })).toEqual([]);
     expect(only({ ...newState(), chores })).toEqual(['casa-splendente']);
+  });
+});
+
+describe('the lake trophies', () => {
+  const fished = (fish: Record<string, number>, pieces: string[] = []): GameState => ({ ...newState(), bestiary: { fish }, books: { pieces, casts: null, seen: [] } });
+  const won = (s: GameState) => check(s).newly;
+  const ids = (n: number) => FISH_SPECIES.filter((f) => f.kind !== 'leggendario').slice(0, n).map((f) => f.id);
+  const lake = BOOKS.filter((b) => b.lake);
+  it('the first creature of the lake', () => {
+    expect(won(fished({ loafFish: 1 }))).toEqual(['primo-pesce']);
+  });
+  it('a page completed at the lake (Christmas, given whole, does not count)', () => {
+    const india = pieceIds('india');
+    expect(won(fished({}, india.slice(0, 2)))).toEqual([]);
+    expect(won(fished({}, india.slice(0, 3)))).toEqual(['pagina-lago']);
+    expect(won(fished({}, pieceIds('natale')))).toEqual([]);
+  });
+  it('twenty different creatures; a legendary one', () => {
+    expect(won(fished(Object.fromEntries(ids(19).map((i) => [i, 1]))))).toEqual(['primo-pesce']);
+    expect(won(fished(Object.fromEntries(ids(20).map((i) => [i, 1]))))).toEqual(['primo-pesce', 'mezzo-bestiario']);
+    expect(won(fished({ grandChef: 1 }))).toEqual(['primo-pesce', 'leggendario']);
+  });
+  it('hard: the whole Bestiario, every lake book, 200 catches in all', () => {
+    const all = Object.fromEntries(FISH_SPECIES.map((f) => [f.id, 1]));
+    expect(won(fished(all))).toContain('bestiario-completo');
+    expect(won(fished({ loafFish: 199 }))).not.toContain('pescatrice');
+    expect(won(fished({ loafFish: 150, sushiKoi: 50 }))).toContain('pescatrice');
+    const books = lake.flatMap((b) => pieceIds(b.id));
+    expect(won(fished({}, books.slice(1)))).not.toContain('biblioteca-lago');
+    expect(won(fished({}, books))).toContain('biblioteca-lago');
   });
 });

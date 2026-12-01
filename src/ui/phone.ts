@@ -1,3 +1,5 @@
+import { bestiaryView } from '../core/bestiary';
+import { fishImage } from '../game/fishing';
 import { openBook } from './bookViewer';
 import { booksView, lakeOpen } from '../core/books';
 import { services } from '../services';
@@ -58,7 +60,7 @@ import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMem
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'rubrica' | 'profilo' | 'impostazioni';
+type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'bestiario' | 'delivery' | 'chiama' | 'rubrica' | 'profilo' | 'impostazioni';
 
 type ShopTab = 'poster' | 'musica' | 'mobili' | 'tinte' | 'miei';
 const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'miei'];
@@ -73,6 +75,7 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'messaggi', label: 'Messaggi', icon: '💬', color: '#4f8a63' },
   { id: 'rubrica', label: 'Rubrica', icon: '📒', color: '#c0577a' },
   { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
+  { id: 'bestiario', label: 'Bestiario', icon: '🐟', color: '#3f8c8a' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
   { id: 'arreda', label: 'Arreda', icon: '🛋️', color: '#7a5a8c' },
   { id: 'trofei', label: 'Trofei', icon: '🏆', color: '#6a4fa3' },
@@ -86,6 +89,7 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
 /** Apps that appear only once unlocked (the others are there from the start). */
 const GATED: Partial<Record<AppId, string>> = {
   ricettario: 'ricettario',
+  bestiario: 'bestiario',
   delivery: 'delivery',
   cartelli: 'allenamento',
   statistiche: 'statistiche',
@@ -143,6 +147,7 @@ function stampMark(fresh = false): HTMLElement {
 
 /** columns of the trophy grid (the arrows move on it) */
 const TROPHY_COLS = 5;
+const BESTIARY_COLS = 4;
 
 /** true while a gift is opening: taps and keys wait (the show is not skipped) */
 let unwrapping = false;
@@ -378,8 +383,8 @@ export class Phone implements Modal {
       if (k === 'a') this.items[this.sel]?.click();
       return this.highlight();
     }
-    if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery' || this.view === 'trofei') {
-      const cols = this.view === 'galleria' ? 5 : this.view === 'trofei' ? TROPHY_COLS : this.view === 'negozio' ? 2 : 1;
+    if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery' || this.view === 'trofei' || this.view === 'bestiario') {
+      const cols = this.view === 'galleria' ? 5 : this.view === 'trofei' ? TROPHY_COLS : this.view === 'bestiario' ? BESTIARY_COLS : this.view === 'negozio' ? 2 : 1;
       const n = this.items.length;
       if (n === 0) return;
       if (k === 'left') this.sel = Math.max(0, this.sel - 1);
@@ -403,7 +408,7 @@ export class Phone implements Modal {
     if (this.view === 'home') this.homeSel = this.sel;
     if (view === 'home') this.sel = this.homeSel;
     if (view === 'calendario' && this.view !== 'calendario') this.calMonth = null;
-    else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche' || view === 'delivery' || view === 'trofei') this.sel = 0;
+    else if ((view === 'galleria' && this.view !== 'foto') || (view === 'negozio' && this.view !== 'negozio') || view === 'cartelli' || view === 'statistiche' || view === 'delivery' || view === 'trofei' || view === 'bestiario') this.sel = 0;
     this.view = view;
     this.items = [];
     this.screen.replaceChildren();
@@ -421,6 +426,7 @@ export class Phone implements Modal {
     else if (view === 'arreda') this.renderArreda();
     else if (view === 'avvento') this.renderAvvento();
     else if (view === 'trofei') this.renderTrofei();
+    else if (view === 'bestiario') this.renderBestiario();
     else if (view === 'calendario') this.renderCalendario();
     else if (view === 'impostazioni') this.renderImpostazioni();
     else this.renderFoto();
@@ -1151,6 +1157,31 @@ export class Phone implements Modal {
       body.append(grid);
     }
     this.screen.append(this.header('Trofei'), body);
+    this.highlight();
+  }
+
+  /** The Bestiario: every fish of the lake by rarity, a dark silhouette until she catches it. */
+  private renderBestiario(): void {
+    const all = bestiaryView(store.state);
+    const body = h('div', 'app-body');
+    body.append(h('div', 'app-sub', `Creature del lago: ${all.filter((f) => f.caught).length}/${all.length}. Tutte quante: un regalo.`));
+    for (const [kind, title] of [['comune', 'Comuni'], ['noncomune', 'Non comuni'], ['raro', 'Rari ✦'], ['leggendario', 'Leggendari ✦✦✦']] as const) {
+      const list = all.filter((f) => f.kind === kind);
+      body.append(h('div', 'quest-title', `${title} (${list.filter((f) => f.caught).length}/${list.length})`));
+      const grid = h('div', 'trophy-grid bestiary-grid');
+      for (const f of list) {
+        const ok = f.caught > 0;
+        const cell = h('button', `trophy-cell bestiary-cell${ok ? ' won' : ' unknown'}`, undefined, [
+          h('span', 'trophy-frame', undefined, [Object.assign(h('img', 'trophy-pic'), { src: fishImage(f.id, f.kind), alt: '' })]),
+          h('span', 'trophy-name', ok ? f.name : '???'),
+        ]);
+        cell.onclick = () => void think(this.hud, this.modals, ok ? [f.name, f.note, `Pescato ${f.caught === 1 ? 'una volta' : `${f.caught} volte`}.`] : ['???', 'Un pesce che non hai ancora pescato. Chissà cosa nuota nel lago…']);
+        this.items.push(cell);
+        grid.append(cell);
+      }
+      body.append(grid);
+    }
+    this.screen.append(this.header('Bestiario'), body);
     this.highlight();
   }
 

@@ -2,7 +2,9 @@ import { spriteUrl } from '../art/sprites';
 import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { ALL_RECIPES, RECIPE_BOOK } from '../content/cookbook';
-import { BOOKS, FISH, cast, castsLeft, catchFish, drawFish, landed, withLakePortal, type FishKind } from '../core/books';
+import { FISH_SPECIES } from '../content/fish';
+import { drawSpecies, recordCatch } from '../core/bestiary';
+import { BOOKS, DUPLICATE_COINS, FISH, PIECES_PER_PAGE, cast, castsLeft, catchFish, drawFish, landed, withLakePortal, type FishKind } from '../core/books';
 import { addQuizAnswers } from '../core/calendar';
 import { cookLevelFor } from '../core/cooking';
 import { buildMixed } from '../core/exam';
@@ -16,7 +18,7 @@ import { unbox } from '../ui/unbox';
 import { logEvent } from './log';
 import { now, store } from './store';
 
-const FISH_NAME: Record<FishKind, string> = { comune: 'Un libro-pesce comune', noncomune: 'Un libro-pesce non comune', raro: 'Un libro-pesce raro ✦', leggendario: 'Un libro-pesce leggendario ✦✦✦' };
+const FISH_NAME: Record<FishKind, string> = { comune: 'Un pesce comune', noncomune: 'Un pesce non comune', raro: 'Un pesce raro ✦', leggendario: 'Un pesce leggendario ✦✦✦' };
 const AURA: Record<FishKind, string | undefined> = { comune: undefined, noncomune: 'rara', raro: 'epica', leggendario: 'leggendaria' };
 const portrait = () => content().portraits?.['lui-normale'];
 
@@ -31,11 +33,12 @@ export async function lakeWelcomeIfDue(): Promise<void> {
     modals,
     line('lago.benvenuto', [
       'Wow, incredibile! Guarda: hai scoperto un altro mondo!',
-      'Ho dato un’occhiata in giro: qui non ci sono pesci… nuotano libri di ricette!',
+      'Ho dato un’occhiata in giro: in questo lago nuotano creature di tutti i tipi. Pesci, granchi, polpi… e qualcuna è rarissima!',
+      'E guarda bene: ognuna ha in bocca un pezzo di pagina di un ricettario.',
       'Mettiti sulla riva o sul molo, guarda l’acqua e premi A per lanciare la lenza.',
-      'Quando compare il "!", premi A: ha abboccato! Per tirarlo su servono delle risposte giuste ai quiz.',
-      'Più il pesce è raro, più quiz servono, ma porta più pezzi di pagina.',
-      'Tre pezzi fanno una pagina, cioè una ricetta nuova. Quattro pagine, un libro intero.',
+      'Quando compare il "!", premi A: ha abboccato! Per tirarla su servono delle risposte giuste ai quiz. Più è rara, più quiz servono.',
+      'Tre pezzi fanno una pagina, cioè una ricetta nuova. Quattro pagine, un libro intero: li trovi nel Ricettario, sullo scaffale dei libri.',
+      'E ogni creatura che peschi finisce nel Bestiario, una nuova app sul telefono. Riuscirai a pescarle tutte?',
       'Proviamo a pescare?',
     ]),
     portrait(),
@@ -94,7 +97,7 @@ export function armLake(free: () => boolean): void {
 export async function goFishing(): Promise<void> {
   const { hud, modals } = services();
   if (castsLeft(store.state, now()) <= 0) {
-    await think(hud, modals, ['Per oggi i libri-pesce sono stanchi.', 'Torna domani: ci sono 20 lanci al giorno.']);
+    await think(hud, modals, ['Per oggi i pesci sono stanchi.', 'Torna domani: ci sono 20 lanci al giorno.']);
     return;
   }
   const how = await openFishing(
@@ -118,7 +121,10 @@ export async function goFishing(): Promise<void> {
   // dev: ?pesce=<rarità> the fish that bites, ?preso it is always caught
   const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
   const forced = dev?.get('pesce') as FishKind | null | undefined;
-  const kind = forced && forced in FISH ? forced : drawFish(Math.random);
+  // ?specie=<id> that species (and its rarity)
+  const species0 = FISH_SPECIES.find((x) => x.id === dev?.get('specie'));
+  const kind = species0?.kind ?? (forced && forced in FISH ? forced : drawFish(Math.random));
+  const species = species0?.id ?? drawSpecies(kind, Math.random);
   logEvent('fish', `bite ${kind}`);
   const need = FISH[kind].quizzes;
   const allowed = FISH[kind].mistakes;
@@ -142,9 +148,10 @@ export async function goFishing(): Promise<void> {
       const answers = questions.map((_, i) => i >= g.errors);
       got = landed(kind, answers) || Boolean(dev?.has('preso'));
       if (got) {
-        const r = catchFish(s, kind, Math.random);
-        s = r.state;
-        lastCatch = r;
+        const r = catchFish(s, Math.random);
+        const b = recordCatch(r.state, species);
+        s = b.state;
+        lastCatch = { ...r, first: b.first, complete: b.complete };
       }
       store.set(s);
       return got ? 'Preso!' : 'Il pesce è scappato…';
@@ -153,19 +160,29 @@ export async function goFishing(): Promise<void> {
   if (!grade) return;
   if (!got || !lastCatch) {
     logEvent('fish', `escaped ${kind}`);
-    await think(hud, modals, ['La lenza si è spezzata: il pesce è scappato.', 'Riprova, i libri-pesce non vanno lontano.']);
+    await think(hud, modals, ['La lenza si è spezzata: il pesce è scappato.', 'Riprova, i pesci non vanno lontano.']);
     return;
   }
   const r = lastCatch;
   lastCatch = null;
-  logEvent('fish', `caught ${kind} ${r.got.length}`);
-  const fresh = r.got.filter((g) => !g.duplicate);
-  const bookTitle = (piece: string) => BOOKS.find((b) => piece.startsWith(`${b.id}:`))?.title ?? '';
-  const note = [
-    fresh.length ? `${fresh.length === 1 ? 'Un pezzo nuovo' : `${fresh.length} pezzi nuovi`}: ${[...new Set(fresh.map((g) => bookTitle(g.piece)))].join(', ')}.` : '',
-    r.coins ? `Pezzi che avevi già: +${r.coins} monetine.` : '',
-  ].filter(Boolean).join(' ');
-  await unbox(hud, modals, { name: `${FISH_NAME[kind]}!`, image: spriteUrl('ui', `fish-${kind}`), note, aura: AURA[kind] });
+  logEvent('fish', `caught ${kind} ${species} ${r.got.length}`);
+  const sp = FISH_SPECIES.find((x) => x.id === species);
+  const name = sp?.name ?? FISH_NAME[kind];
+  // two collections caught together: first the fish...
+  await unbox(hud, modals, { name: r.first ? `Nuovo! ${name}` : `${name}!`, image: fishImage(species, kind), note: 'Ha qualcosa in bocca…', aura: AURA[kind] });
+  if (r.first && sp) await think(hud, modals, [sp.note, 'L’ho segnato nel Bestiario.']);
+  // ...then what it had in its mouth: each piece its own moment, sparkling when it is new
+  const mine = store.state.books.pieces;
+  const mouth = { closed: fishImage(species, kind), open: fishImage(species, kind) };
+  for (const g of r.got) {
+    const [book, page] = g.piece.split(':');
+    const b = BOOKS.find((x) => x.id === book);
+    const have = mine.filter((p) => p.startsWith(`${book}:${page}:`)).length;
+    const where = `${b?.title ?? ''} · pagina ${Number(page) + 1}`;
+    if (g.duplicate) await unbox(hud, modals, { name: 'Il pesce aveva in bocca un pezzo di pagina che avevi già…', image: spriteUrl('ui', 'bookFragment'), box: mouth, spit: true, note: `${where}. Peccato! +${DUPLICATE_COINS} monetine.` });
+    else await unbox(hud, modals, { name: 'Sembra che il pesce avesse in bocca un pezzo nuovo del ricettario!', image: spriteUrl('ui', 'bookFragment'), box: mouth, spit: true, note: `${where}: ${have}/${PIECES_PER_PAGE} pezzi.`, aura: 'rara' });
+  }
+  if (r.complete) await unbox(hud, modals, { name: 'Bestiario completo!', image: spriteUrl('furniture', 'lakeAquarium') || fishImage(species, kind), note: 'Hai pescato tutti i pesci del lago! Nello zaino c’è un acquario: lo metti dove vuoi con Arreda.', aura: 'leggendaria' });
   const title = (id: string) => ALL_RECIPES.find((x) => x.id === id)?.title ?? id;
   for (const recipe of r.pages) await unbox(hud, modals, { name: `Pagina completa: ${title(recipe)}!`, image: spriteUrl('dishes', recipe), note: 'Una ricetta nuova nel Ricettario: gli ingredienti si ordinano con la spesa.' });
   for (const id of r.books) {
@@ -174,4 +191,9 @@ export async function goFishing(): Promise<void> {
   }
 }
 
-let lastCatch: ReturnType<typeof catchFish> | null = null;
+let lastCatch: (ReturnType<typeof catchFish> & { first: boolean; complete: boolean }) | null = null;
+
+/** The drawing of a species, or the one of its rarity until it has its own. */
+export function fishImage(species: string, kind: FishKind): string {
+  return spriteUrl('fish', species) || spriteUrl('ui', `fish-${kind}`);
+}

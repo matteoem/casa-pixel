@@ -7,6 +7,8 @@ import type { GameState } from './state';
 import { streakOf } from './streak';
 import { dayKey } from './time';
 import { hasSprite } from '../art/sprites';
+import { FISH_SPECIES } from '../content/fish';
+import { booksView } from './books';
 
 /**
  * Trophies: the road to the licence, told by what she did. Mostly the quizzes (the heart of the
@@ -41,6 +43,11 @@ function passedInARow(s: GameState): number {
   return best;
 }
 
+/** The lake: species caught (the Bestiario), catches in all, pages and books fished. */
+const speciesCaught = (s: GameState) => FISH_SPECIES.filter((f) => (s.bestiary.fish[f.id] ?? 0) > 0);
+const catchesInAll = (s: GameState) => Object.values(s.bestiary.fish).reduce((n, x) => n + x, 0);
+const lakeBooks = (s: GameState) => booksView(s).filter((b) => b.lake);
+
 /** All 24 advent boxes opened in the same December. */
 function fullAdvent(s: GameState): boolean {
   const years = new Map<string, number>();
@@ -59,6 +66,11 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'tre-stelle', name: 'Tre stelle in cucina', how: 'Cucina un piatto con 3 stelle.', sprite: 'gen:medal', when: (s) => Object.values(s.cookBook).some((r) => r.best >= 3) },
   { id: 'dieci-piatti', name: 'Dieci piatti', how: 'Cucina 10 piatti.', sprite: 'gen:trophySilver', when: (s) => Object.values(s.cookBook).reduce((n, r) => n + r.times, 0) >= 10 },
   { id: 'tutte-ricette', name: 'Chef di casa', how: 'Tutte le ricette con 3 stelle.', sprite: 'gen:tSignCup', when: (s, _t, recipes) => recipes.length > 0 && recipes.every((id) => (s.cookBook[id]?.best ?? 0) >= 3) },
+  // the lake (each with its drawing once it is there: a gold cup until then)
+  { id: 'primo-pesce', name: 'Primo pesce', how: 'Pesca la tua prima creatura del lago.', sprite: art('tFirstFish'), when: (s) => catchesInAll(s) > 0 },
+  { id: 'pagina-lago', name: 'Pagina dal lago', how: 'Completa una pagina di ricetta pescando al lago.', sprite: art('tLakePage'), when: (s) => lakeBooks(s).some((b) => b.pages.some((p) => p.open)) },
+  { id: 'mezzo-bestiario', name: 'Mezzo Bestiario', how: 'Pesca 20 creature diverse.', sprite: art('tHalfBestiary'), when: (s) => speciesCaught(s).length >= 20 },
+  { id: 'leggendario', name: 'Leggendario!', how: 'Pesca una creatura leggendaria.', sprite: art('tLegendFish'), when: (s) => speciesCaught(s).some((f) => f.kind === 'leggendario') },
   // the hard ones: completism and endgame (rewards to come: for now the statue)
   { id: 'mille-quiz', hard: true, name: 'Mille quiz', how: 'Rispondi a 1000 quiz in tutto.', sprite: art('tThousand'), when: (s) => (s.quizTotal ?? 0) >= 1000 },
   { id: 'esame-perfetto', hard: true, name: 'Esame perfetto', how: 'Un esame simulato senza nessun errore.', sprite: art('tPerfectExam'), when: (s) => s.exams.some((x) => x.errors === 0) },
@@ -68,6 +80,9 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'corriere', hard: true, name: 'Corriere instancabile', how: 'Consegna 50 ordini di Patentino Delivery.', sprite: art('tCourier'), when: (s) => s.deliveriesTotal >= 50 },
   { id: 'avvento-completo', hard: true, name: 'Avvento completo', how: "Apri tutte le 24 caselle dell'Avvento nello stesso dicembre.", sprite: art('tAdvent'), when: fullAdvent },
   { id: 'casa-splendente', hard: true, name: 'Casa splendente', how: "Passa l'aspirapolvere in 30 giorni diversi.", sprite: art('tSparkle'), when: (s) => Object.values(s.chores).filter((ids) => ids.includes('pulire')).length >= 30 },
+  { id: 'bestiario-completo', hard: true, name: 'Bestiario completo', how: `Pesca tutte le ${FISH_SPECIES.length} creature del lago.`, sprite: art('tFullBestiary'), when: (s) => speciesCaught(s).length === FISH_SPECIES.length },
+  { id: 'biblioteca-lago', hard: true, name: 'Biblioteca del lago', how: 'Completa tutti i libri di ricette del lago.', sprite: art('tLakeLibrary'), when: (s) => lakeBooks(s).every((b) => b.complete) },
+  { id: 'pescatrice', hard: true, name: 'Pescatrice instancabile', how: 'Pesca 200 creature in tutto, doppioni compresi.', sprite: art('tAngler'), when: (s) => catchesInAll(s) >= 200 },
 ];
 
 for (const t of TROPHIES) registerPiece(t.sprite, t.name, { layer: 'surface', interact: `trofeo:${t.id}` });

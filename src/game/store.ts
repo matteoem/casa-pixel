@@ -1,3 +1,4 @@
+import { FISH_SPECIES } from '../content/fish';
 import { BOOKS, CASTS_PER_DAY, giveBook, givePieces, pieceIds } from '../core/books';
 import { gameNowOf } from '../core/calendar';
 import { activeSlot, browserStore, loadSlot, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
@@ -119,6 +120,13 @@ class Store {
       if (lanci && /^\d+$/.test(lanci)) {
         const s = this.current;
         this.current = { ...s, books: { ...s.books, casts: { day: dayKey(now()), count: Math.max(0, CASTS_PER_DAY - Number(lanci)) } } };
+      }
+      // ?pescati=<id o nome>,<id o nome>|tutti: those fish already in the Bestiario (once each), without fishing them
+      const pescati = q.get('pescati');
+      if (pescati) {
+        const ids = pescati === 'tutti' ? FISH_SPECIES.map((f) => f.id) : pescati.split(',').map((x) => FISH_SPECIES.find((f) => f.id === x.trim() || f.name.toLowerCase() === x.trim().toLowerCase())?.id).filter((x): x is string => Boolean(x));
+        const s = this.current;
+        this.current = { ...s, bestiary: { ...s.bestiary, fish: { ...Object.fromEntries(ids.map((id) => [id, 1])), ...s.bestiary.fish } } };
       }
       // ?natale: the Christmas book now, without waiting for the 24th
       if (q.has('natale')) this.current = giveBook(this.current, 'natale');

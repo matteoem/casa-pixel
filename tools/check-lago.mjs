@@ -126,6 +126,54 @@ const okLake = await d.finish();
   await r.run('key B');
   await r.page.waitForTimeout(400);
   check(r, (await has(r.page, '.book-open')) === 0, 'B chiude il libro');
-  const okShelf = await r.finish();
-  process.exit(okLake && okShelf ? 0 : 1);
+  var okShelf = await r.finish();
+}
+
+// 5) a species caught for sure (?preso&specie=): new in the Bestiario, the app shows it among 24
+{
+  const b = await boot('sblocca&stanza=lago&preso&specie=readingAngler', { outDir: 'tools/_shots' });
+  const p = b.page;
+  await b.run('clear');
+  void p.evaluate(() => void window.__casa.interact('lago'));
+  for (let i = 0; i < 20 && !(await has(p, '.fishing-scene')); i++) await p.waitForTimeout(150);
+  await b.autoStrike();
+  await p.keyboard.press('KeyZ', { delay: 60 });
+  await p.waitForFunction(() => window.__casa.log().some((e) => e.k === 'fish' && e.d.startsWith('bite')), null, { timeout: 8000 }).catch(() => {});
+  for (let i = 0; i < 40 && !(await has(p, '.veil-quiz')); i++) {
+    await p.keyboard.press('KeyZ', { delay: 50 });
+    await p.waitForTimeout(150);
+  }
+  for (let i = 0; i < 300 && (await has(p, '.veil-quiz')); i++) {
+    if (await has(p, '.quiz-start .picker-ok')) await p.locator('.quiz-start .picker-ok').click();
+    else if ((await has(p, '.quiz-answer')) && !(await has(p, '.quiz-answer.chosen'))) await p.locator('.quiz-answer.vero').first().click();
+    else if (await has(p, '.quiz-submit')) await p.locator('.quiz-submit').click();
+    else await p.keyboard.press('KeyZ', { delay: 50 });
+    await p.waitForTimeout(120);
+  }
+  await b.run('shot lago-specie');
+  await b.run('clear');
+  const fish = await p.evaluate(() => window.__casa.store.state.bestiary.fish);
+  check(b, fish.readingAngler === 1, `specie nel Bestiario: ${JSON.stringify(fish)}`);
+  await b.run('app bestiario');
+  check(b, (await has(p, '.bestiary-cell')) === 40, 'Bestiario: 40 creature');
+  check(b, (await has(p, '.bestiary-cell.won')) === 1, 'Bestiario: uno pescato, gli altri sagome');
+  await b.run('shot lago-bestiario');
+  // a legendary gift rises out of its box like the others (its gold glow once replaced the rise)
+  await b.run('clear');
+  await p.evaluate(async () => {
+    const { unbox } = await import('/src/ui/unbox.ts');
+    const { spriteUrl } = await import('/src/art/sprites.ts');
+    const { services } = await import('/src/services.ts');
+    const { hud, modals } = services();
+    void unbox(hud, modals, { name: 'prova', image: spriteUrl('fish', 'recipeLeviathan'), note: '', aura: 'leggendaria' });
+  });
+  await p.waitForTimeout(1600);
+  const legend = await p.evaluate(() => {
+    const r = document.querySelector('.unbox-prize')?.getBoundingClientRect();
+    const box = document.querySelector('.unbox-parcel')?.getBoundingClientRect();
+    return r && box ? { h: r.height, above: r.bottom <= box.top + 4 } : null;
+  });
+  check(b, Boolean(legend && legend.h > 60 && legend.above), `regalo leggendario fuori dalla scatola: ${JSON.stringify(legend)}`);
+  const okBest = await b.finish();
+  process.exit(okLake && okShelf && okBest ? 0 : 1);
 }
