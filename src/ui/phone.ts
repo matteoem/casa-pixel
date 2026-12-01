@@ -1213,16 +1213,18 @@ export class Phone implements Modal {
     if (store.state.parcels.length) body.append(h('div', 'app-sub', `📦 ${store.state.parcels.length} ${store.state.parcels.length === 1 ? 'pacco' : 'pacchi'} da aprire in cortile, vicino al cancello.`));
     body.append(h('div', 'quest-title', `Nello zaino (${home.backpack.length})`));
     if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco in cortile); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));
-    // the pieces she never had before come first, marked new (the dot on the app goes away)
-    const fresh = new Set(store.state.newPieces);
-    const bag = [...home.backpack.filter((it) => fresh.has(it.sprite)), ...home.backpack.filter((it) => !fresh.has(it.sprite))];
-    if (fresh.size) {
+    // what just arrived comes first, marked new (the dot on the app goes away)
+    // new: by the single piece (older saves marked the kind)
+    const newSet = new Set(store.state.newPieces);
+    const isNew = (it: { uid: string; sprite: string }) => newSet.has(it.uid) || newSet.has(it.sprite);
+    const bag = [...home.backpack.filter(isNew), ...home.backpack.filter((it) => !isNew(it))];
+    if (newSet.size) {
       store.set(seenNewPieces(store.state));
-      logEvent('seen', `new pieces ${[...fresh].join(',')}`);
+      logEvent('seen', `new pieces ${[...newSet].join(',')}`);
     }
     for (const it of bag) {
       body.append(
-        this.row(...this.pieceLook(it), fresh.has(it.sprite) ? '✨ Nuovo! Posalo in questa stanza' : 'Posalo in questa stanza', fresh.has(it.sprite) ? 'fresh' : '', () => {
+        this.row(...this.pieceLook(it), isNew(it) ? '✨ Nuovo! Posalo in questa stanza' : 'Posalo in questa stanza', isNew(it) ? 'fresh' : '', () => {
           this.close();
           void arrange(it);
         }),

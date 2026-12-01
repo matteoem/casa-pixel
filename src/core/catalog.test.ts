@@ -1,3 +1,4 @@
+import { givePoster } from './shop';
 import { describe, expect, it } from 'vitest';
 import { FURNITURE } from '../art/furniture';
 import { hasSprite } from '../art/sprites';
@@ -80,22 +81,27 @@ describe('chairs share their colours', () => {
 });
 
 describe('new pieces in the backpack (the dot on Arreda)', () => {
-  const parcel = (sprite: string) => ({ uid: `${sprite}#p`, sprite }) as never;
-  it('a piece she never had is new until she opens Arreda; a second one of the same kind is not', () => {
-    let s: GameState = { ...newState(), parcels: [parcel('gen:crystalSmall'), parcel('gen:crystalSmall')] };
+  const parcel = (sprite: string, n = 1) => ({ uid: `${sprite}#p${n}`, sprite }) as never;
+  it('every piece that arrives is new until she opens Arreda, even a second one of the same kind', () => {
+    let s: GameState = { ...newState(), parcels: [parcel('gen:crystalSmall', 1), parcel('gen:crystalSmall', 2)] };
     const a = openParcel(s);
     if (!a) throw new Error('should open');
-    expect(a.state.newPieces).toEqual(['gen:crystalSmall']);
+    expect(a.state.newPieces).toEqual(['gen:crystalSmall#p1']);
     const b = openParcel(a.state);
-    expect(b?.state.newPieces).toEqual(['gen:crystalSmall']);
+    expect(b?.state.newPieces).toEqual(['gen:crystalSmall#p1', 'gen:crystalSmall#p2']);
     s = seenNewPieces(b?.state ?? s);
     expect(s.newPieces).toEqual([]);
   });
 
-  it('a piece already in the house (the default furniture) is not new', () => {
+  it('a kind already in the house (the default furniture) is new too, when one more arrives', () => {
     const bed = homeOf(null, ROOMS).placed[0];
     if (!bed) throw new Error('no furniture');
     const r = openParcel({ ...newState(), parcels: [parcel(bed.sprite)] });
-    expect(r?.state.newPieces).toEqual([]);
+    expect(r?.state.newPieces).toEqual([`${bed.sprite}#p1`]);
+  });
+
+  it('a present (a framed photo, his poster) is new in the backpack too', () => {
+    const r = givePoster(newState(), 'foto');
+    expect(r.state.newPieces).toEqual(['poster:foto']);
   });
 });

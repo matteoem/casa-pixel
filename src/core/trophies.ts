@@ -1,7 +1,7 @@
 import type { PieceSprite } from '../art/furniture';
 import { ROOMS } from '../world/rooms';
 import type { RoomDef } from '../world/types';
-import { registerPiece } from './catalog';
+import { markNew, registerPiece } from './catalog';
 import { PASS_MAX_ERRORS } from './economy';
 import { homeOf, placeItem, placementProblem } from './home';
 import type { GameState } from './state';
@@ -90,8 +90,8 @@ function withPortal(state: GameState): GameState {
   spots.sort((a, b) => far(a) - far(b));
   const spot = spots.find((p) => placementProblem(def, home, item, p.x, p.y, ROOMS) === null);
   // no room at all: it waits in the backpack
-  const next = spot ? placeItem(home, item, PORTAL_SPOT.room, spot.x, spot.y) : { ...home, backpack: [...home.backpack, item] };
-  return { ...state, home: next };
+  if (spot) return { ...state, home: placeItem(home, item, PORTAL_SPOT.room, spot.x, spot.y) };
+  return markNew({ ...state, home: { ...home, backpack: [...home.backpack, item] } }, item.uid);
 }
 
 /** Adds the trophies won; `newly` lists them (to celebrate once). The first one opens the portal. */

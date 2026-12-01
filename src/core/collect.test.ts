@@ -22,7 +22,7 @@ describe('the streak prizes wait to be collected', () => {
     // straight into the backpack (opened with the big show on the Calendar), new: the dot on Arreda
     expect(r.state.parcels).toEqual([]);
     expect(homeOf(r.state.home, ROOMS).backpack.map((p) => p.sprite)).toEqual([STREAK_REWARDS[0]?.sprite]);
-    expect(r.state.newPieces).toEqual([STREAK_REWARDS[0]?.sprite]);
+    expect(r.state.newPieces).toEqual(homeOf(r.state.home, ROOMS).backpack.map((p) => p.uid));
     expect(dueStreakRewards(r.state, t)).toEqual([5]);
     expect(claimStreakReward(r.state, 2, t)).toBeNull();
   });

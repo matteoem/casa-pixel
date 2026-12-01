@@ -3,6 +3,7 @@ import type { RoomDef, RoomId } from '../world/types';
 import { homeOf, placeItem, placementProblem, registerTemplate, type HomeItem, type HomeState } from './home';
 import type { GameState } from './state';
 import { meets, requirementFor } from './gating';
+import { markNew, receivePiece } from './catalog';
 
 /**
  * The shop sells posters (made from their stickers) and music. A bought poster is a picture
@@ -70,8 +71,7 @@ export function posterWhere(state: GameState, id: string): { room: RoomId; x: nu
 /** A poster given (his present, a friend's framed photo): hers, in the backpack; she hangs it where she likes. */
 export function givePoster(state: GameState, id: string): { state: GameState } {
   if (state.owned.includes(id)) return { state };
-  const home = homeOf(state.home, ROOMS);
-  return { state: { ...state, owned: [...state.owned, id], home: { ...home, backpack: [...home.backpack, posterItem(id)] } } };
+  return { state: receivePiece({ ...state, owned: [...state.owned, id] }, posterItem(id)) };
 }
 
 export function buy(state: GameState, item: { readonly id: string; readonly price: number }): BuyResult {
@@ -81,7 +81,9 @@ export function buy(state: GameState, item: { readonly id: string; readonly pric
   const paid = { ...state, coins: state.coins - item.price, owned: [...state.owned, item.id] };
   if (isMusic(item.id)) return { ok: true, where: '', state: paid };
   const h = hang(homeOf(state.home, ROOMS), item.id);
-  return { ok: true, where: h.where, state: { ...paid, home: h.home } };
+  // no free wall: it waits in the backpack, new
+  const bought = { ...paid, home: h.home };
+  return { ok: true, where: h.where, state: h.where ? bought : markNew(bought, posterItem(item.id).uid) };
 }
 
 /**

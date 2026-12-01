@@ -185,14 +185,22 @@ export function openParcel(state: GameState): { state: GameState; item: HomeItem
 }
 
 /**
- * A piece goes into the backpack (a parcel opened, a prize collected). A kind of piece she never
- * had is new: the dot on Arreda until she looks.
+ * A piece goes into the backpack (a parcel opened, a prize collected, a present): every piece that
+ * arrives is new (by its uid, also a second one of the same kind), the dot on Arreda until she looks.
  */
 export function receivePiece(state: GameState, item: HomeItem): GameState {
   const home = homeOf(state.home, ROOMS);
-  const had = state.seenPieces.includes(item.sprite) || [...home.placed, ...home.backpack].some((p) => p.sprite === item.sprite);
-  const next: GameState = { ...state, home: addToBackpack(home, item) };
-  return had ? next : { ...next, seenPieces: [...state.seenPieces, item.sprite], newPieces: [...state.newPieces, item.sprite] };
+  return {
+    ...state,
+    home: addToBackpack(home, item),
+    seenPieces: state.seenPieces.includes(item.sprite) ? state.seenPieces : [...state.seenPieces, item.sprite],
+    newPieces: state.newPieces.includes(item.uid) ? state.newPieces : [...state.newPieces, item.uid],
+  };
+}
+
+/** Something already in the backpack that just arrived: new too (a poster with no free wall, the portal). */
+export function markNew(state: GameState, uid: string): GameState {
+  return state.newPieces.includes(uid) ? state : { ...state, newPieces: [...state.newPieces, uid] };
 }
 
 /** She opened Arreda: the new pieces are seen. */
