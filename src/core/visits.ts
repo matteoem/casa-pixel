@@ -135,6 +135,16 @@ export function heartsOf(state: GameState, who: ContactId): number {
   return Math.min(6, halves) / 2;
 }
 
+/** Where a friendship stands (the address book): hearts, the bar to the next half heart, the gift. */
+export function friendshipView(state: GameState, who: ContactId): { hearts: number; into: number; of: number; max: boolean; nextGift: boolean } {
+  const points = state.friends[who]?.points ?? 0;
+  const hearts = heartsOf(state, who);
+  const max = hearts >= 3;
+  // the next full heart brings a gift (each one once)
+  const nextGift = !max && (state.friends[who]?.gifts ?? 0) < FRIEND_GIFTS[who].length;
+  return { hearts, into: max ? POINTS.half : points % POINTS.half, of: POINTS.half, max, nextGift };
+}
+
 /** A full heart reached and its gift not brought yet. */
 export function giftDue(state: GameState, who: ContactId): boolean {
   const gifts = state.friends[who]?.gifts ?? 0;

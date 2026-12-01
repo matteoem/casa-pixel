@@ -47,7 +47,7 @@ import { QUIZ_GOAL } from '../core/state';
 import { askPassphrase, choose, think, viewImage } from './overlays';
 import { unbox } from './unbox';
 import { markThreadRead, threadsView, type ContactId, type Thread } from '../core/contacts';
-import { callFriend, chatReply, heartsOf } from '../core/visits';
+import { callFriend, chatReply, friendshipView, heartsOf } from '../core/visits';
 import type { MessagePool } from '../core/messages';
 import { claimSpecial, claimTree, ornamentOf, specialOn, specialsView, TREE_SPRITE, type SpecialsView } from '../core/ornaments';
 import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMemory } from './treeScreen';
@@ -56,7 +56,7 @@ import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMem
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'profilo' | 'impostazioni';
+type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'delivery' | 'chiama' | 'rubrica' | 'profilo' | 'impostazioni';
 
 type ShopTab = 'poster' | 'musica' | 'mobili' | 'tinte' | 'miei';
 const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'miei'];
@@ -70,6 +70,7 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'cartelli', label: 'Allenamento', icon: '🚸', color: '#c8282a' },
   { id: 'messaggi', label: 'Messaggi', icon: '💬', color: '#4f8a63' },
   { id: 'chiama', label: 'Chiamata', icon: '📞', color: '#4f8a63' },
+  { id: 'rubrica', label: 'Rubrica', icon: '📒', color: '#c0577a' },
   { id: 'ricettario', label: 'Ricettario', icon: '📖', color: '#b86f50' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
   { id: 'arreda', label: 'Arreda', icon: '🛋️', color: '#7a5a8c' },
@@ -368,6 +369,7 @@ export class Phone implements Modal {
   private go(view: AppId | 'home' | 'foto'): void {
     logEvent('app', view);
     if (view !== 'messaggi') this.chatWith = null;
+    if (view !== 'rubrica') this.contactOpen = null;
     if (view === 'avvento') emit('adventOpened');
     if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
@@ -388,6 +390,7 @@ export class Phone implements Modal {
     else if (view === 'ricettario') this.renderRicettario();
     else if (view === 'delivery') this.renderDelivery();
     else if (view === 'chiama') void this.renderChiama();
+    else if (view === 'rubrica') this.renderRubrica();
     else if (view === 'arreda') this.renderArreda();
     else if (view === 'avvento') this.renderAvvento();
     else if (view === 'trofei') this.renderTrofei();
@@ -1353,6 +1356,10 @@ export class Phone implements Modal {
       this.chatWith = null;
       return this.go('messaggi');
     }
+    if (this.view === 'rubrica' && this.contactOpen) {
+      this.contactOpen = null;
+      return this.go('rubrica');
+    }
     this.go(this.view === 'foto' ? 'galleria' : 'home');
   }
 
@@ -1570,6 +1577,66 @@ export class Phone implements Modal {
       t.classList.add('show');
       window.setTimeout(() => t.classList.remove('show'), 1600);
     }
+  }
+
+  /** the person open in Rubrica (null: the list) */
+  private contactOpen: ContactId | null = null;
+
+  /** Rubrica: the people on her phone; each one's card shows where the friendship stands. */
+  private renderRubrica(): void {
+    if (this.contactOpen) return this.renderContact(this.contactOpen);
+    const body = h('div', 'app-body chat-list');
+    this.screen.append(this.header('Rubrica'), body);
+    for (const t of this.threads()) {
+      const c = t.contact;
+      const v = friendshipView(store.state, c);
+      const face = content().portraits?.[`${c}-normale`];
+      const avatar = face ? Object.assign(h('img', 'chat-avatar'), { src: face, alt: '' }) : h('span', 'chat-avatar empty', '👤');
+      const bar = h('span', 'friend-bar small', undefined, [h('span', 'friend-fill')]);
+      (bar.firstChild as HTMLElement).style.width = `${Math.round((v.into / v.of) * 100)}%`;
+      const row = h('button', 'chat-row', undefined, [
+        avatar,
+        h('span', 'chat-row-text', undefined, [h('span', 'chat-row-name', `${this.contactName(c)} `, [h('span', 'hearts', heartsText(v.hearts) || '♡')]), bar]),
+      ]);
+      row.onclick = () => {
+        this.contactOpen = c;
+        sfx.page();
+        this.go('rubrica');
+      };
+      this.items.push(row);
+      body.append(row);
+    }
+    this.highlight();
+  }
+
+  /** A card: the portrait, the hearts, the bar to the next half heart, the next gift, how it grows. */
+  private renderContact(c: ContactId): void {
+    const v = friendshipView(store.state, c);
+    const face = content().portraits?.[`${c}-normale`];
+    const pic = face ? Object.assign(h('img', 'friend-face'), { src: face, alt: '' }) : h('div', 'friend-face empty', '👤');
+    const bar = h('div', 'friend-bar', undefined, [h('div', 'friend-fill')]);
+    (bar.firstChild as HTMLElement).style.width = `${Math.round((v.into / v.of) * 100)}%`;
+    const special: Record<ContactId, string> = { lui: 'cucinare insieme', cugina: 'un tè sul divano', amica: 'tre quiz insieme' };
+    const write = h('button', 'picker-ok', '💬 Scrivi');
+    write.onclick = () => {
+      this.chatWith = c;
+      this.go('messaggi');
+    };
+    const call = h('button', 'picker-cancel', '📞 Chiama');
+    call.onclick = () => this.go('chiama');
+    this.items.push(write, call);
+    const info = h('div', 'friend-info', undefined, [
+      h('div', 'friend-name', this.contactName(c)),
+      // three places: full, half, empty
+      h('div', 'friend-hearts', undefined, [0, 1, 2].map((i) => h('span', `heart-slot ${v.hearts >= i + 1 ? 'full' : v.hearts >= i + 0.5 ? 'half' : 'off'}`, '♥'))),
+      bar,
+      h('div', 'app-sub', v.max ? 'Al massimo! ❤️' : `${v.into}/${v.of} verso il prossimo mezzo cuore`),
+      ...(v.nextGift ? [h('div', 'app-sub', '🎁 Al prossimo cuore pieno arriva un regalo')] : []),
+      h('div', 'friend-how', `Cresce aprendo la porta quando passa, con due chiacchiere, con ${special[c]} e sentendovi ogni giorno (chat o chiamata). Solo nei giorni in cui hai fatto la scheda.`),
+      h('div', 'panel-buttons', undefined, [write, call]),
+    ]);
+    this.screen.append(this.header('Rubrica'), h('div', 'app-body friend-card', undefined, [pic, info]));
+    this.highlight();
   }
 
   /** Chiamata: who she can call (him, and the friends on her phone), in the afternoon. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { homeOf } from './home';
 import { newState, type GameState } from './state';
 import { ROOMS } from '../world/rooms';
-import { callFriend, chatReply, endVisit, FRIEND_GIFTS, giftDue, heartsOf, POINTS, startVisit, takeGift, talkTo, visitDue, welcome, specialDone } from './visits';
+import { callFriend, chatReply, endVisit, friendshipView, FRIEND_GIFTS, giftDue, heartsOf, POINTS, startVisit, takeGift, talkTo, visitDue, welcome, specialDone } from './visits';
 
 const GUESTS = ['lui', 'cugina', 'amica'] as const;
 const at = (h = 15) => new Date(2026, 11, 2, h);
@@ -150,5 +150,30 @@ describe('calling them', () => {
   it('the next game day she can call again', () => {
     const r = callFriend(day3(newState()), 'cugina', at())!;
     expect(callFriend(onDay(r, 4), 'cugina', at())).not.toBeNull();
+  });
+});
+
+describe('the address book: where each friendship stands', () => {
+  const pts = (points: number, gifts = 0) => ({ ...newState(), friends: { amica: { points, gifts } } });
+
+  it('the hearts, and how far to the next half heart', () => {
+    const v = friendshipView(pts(POINTS.half * 3 + 4), 'amica');
+    expect(v.hearts).toBe(1.5);
+    expect(v.into).toBe(4);
+    expect(v.of).toBe(POINTS.half);
+    expect(v.max).toBe(false);
+  });
+
+  it('the gift waits at the next full heart; at three hearts, the top', () => {
+    expect(friendshipView(pts(POINTS.half * 3 + 4), 'amica').nextGift).toBe(true);
+    expect(friendshipView(pts(POINTS.half * 2 + 4, 1), 'amica').nextGift).toBe(true);
+    const top = friendshipView(pts(POINTS.half * 9, 3), 'amica');
+    expect(top.max).toBe(true);
+    expect(top.hearts).toBe(3);
+    expect(top.into).toBe(POINTS.half);
+  });
+
+  it('nobody yet: zero, at the start of the bar', () => {
+    expect(friendshipView(newState(), 'cugina')).toMatchObject({ hearts: 0, into: 0, max: false });
   });
 });

@@ -4276,3 +4276,96 @@ body.arranging .tutorial-goal {
 .chat-badge {
   position: static;
 }
+
+
+/* ---- Rubrica: where each friendship stands ------------------------------------------------- */
+
+.friend-bar {
+  height: calc(var(--px) * 4);
+  border-radius: calc(var(--px) * 2);
+  background: rgba(115, 62, 57, 0.25);
+  overflow: hidden;
+}
+
+.friend-bar.small {
+  display: block;
+  width: 70%;
+  height: calc(var(--px) * 2.4);
+  margin-top: calc(var(--px) * 1);
+}
+
+.friend-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f28bb4, #e0476b);
+}
+
+.app-body.friend-card {
+  display: flex;
+  flex-direction: row;
+  gap: calc(var(--px) * 8);
+  align-items: center;
+}
+
+.friend-face {
+  flex: none;
+  height: calc(var(--px) * 86);
+  max-height: 52vh;
+  aspect-ratio: 43 / 64;
+  image-rendering: pixelated;
+  border: calc(var(--px) * 1.2) solid var(--wood);
+  outline: calc(var(--px) * 0.8) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 1.5);
+}
+
+.friend-face.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--px) * 20);
+  background: var(--paper);
+}
+
+.friend-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 3);
+}
+
+.friend-name {
+  font-size: calc(var(--px) * 10);
+}
+
+.friend-hearts {
+  display: flex;
+  gap: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 13);
+  line-height: 1;
+}
+
+.heart-slot {
+  position: relative;
+  color: rgba(115, 62, 57, 0.25);
+}
+
+.heart-slot.full {
+  color: #e0476b;
+}
+
+/* half: the left half coloured */
+.heart-slot.half::after {
+  content: '♥';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 50%;
+  overflow: hidden;
+  color: #e0476b;
+}
+
+.friend-how {
+  font-size: calc(var(--px) * 5);
+  color: var(--wood-dark);
+  line-height: 1.3;
+}
