@@ -4281,6 +4281,8 @@ body.arranging .tutorial-goal {
 /* ---- Rubrica: where each friendship stands ------------------------------------------------- */
 
 .friend-bar {
+  position: relative;
+  display: block;
   height: calc(var(--px) * 4);
   border-radius: calc(var(--px) * 2);
   background: rgba(115, 62, 57, 0.25);
@@ -4294,6 +4296,31 @@ body.arranging .tutorial-goal {
   margin-top: calc(var(--px) * 1);
 }
 
+/* the points waiting for today's scheda: striped, lighter */
+.friend-wait {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: repeating-linear-gradient(45deg, rgba(224, 71, 107, 0.55) 0 calc(var(--px) * 2), rgba(242, 139, 180, 0.35) calc(var(--px) * 2) calc(var(--px) * 4));
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.friend-pending {
+  font-size: calc(var(--px) * 4.8);
+  color: #b0305a;
+  background: rgba(242, 139, 180, 0.18);
+  border: calc(var(--px) * 0.6) dashed rgba(224, 71, 107, 0.6);
+  border-radius: calc(var(--px) * 2);
+  padding: calc(var(--px) * 2) calc(var(--px) * 3);
+  line-height: 1.3;
+}
+
 .friend-fill {
   display: block;
   height: 100%;
@@ -4304,7 +4331,8 @@ body.arranging .tutorial-goal {
   display: flex;
   flex-direction: row;
   gap: calc(var(--px) * 8);
-  align-items: center;
+  /* from the top: a long card scrolls instead of losing its name */
+  align-items: flex-start;
 }
 
 .friend-face {
@@ -4330,7 +4358,7 @@ body.arranging .tutorial-goal {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--px) * 3);
+  gap: calc(var(--px) * 2.2);
 }
 
 .friend-name {
@@ -4365,7 +4393,7 @@ body.arranging .tutorial-goal {
 }
 
 .friend-how {
-  font-size: calc(var(--px) * 5);
+  font-size: calc(var(--px) * 4.5);
   color: var(--wood-dark);
   line-height: 1.3;
 }

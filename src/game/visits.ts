@@ -5,7 +5,7 @@ import { content, line } from '../content/bundle';
 import { addChatEntry } from '../core/chat';
 import { CONTACTS, type ContactId } from '../core/contacts';
 import { schedeToday } from '../core/state';
-import { endVisit, FRIEND_GIFTS, giftDue, heartsOf, specialDone, startVisit, takeGift, talkTo, visitDue, welcome } from '../core/visits';
+import { endVisit, FRIEND_GIFTS, friendshipView, giftDue, heartsOf, specialDone, startVisit, takeGift, talkTo, visitDue, welcome } from '../core/visits';
 import { itemName } from '../core/catalog';
 import { services } from '../services';
 import { choose, fade, think } from '../ui/overlays';
@@ -133,9 +133,14 @@ async function afterGain(who: ContactId, before: number): Promise<void> {
   if (h > before) {
     sfx.sparkle();
     toast(`${guestName(who)} ${HEART(h)}`);
-  } else if (schedeToday(store.state, now()) === 0 && !store.state.tipsSeen.includes('cuori-scheda')) {
-    store.set({ ...store.state, tipsSeen: [...store.state.tipsSeen, 'cuori-scheda'] });
-    await think(hud, modals, ['I cuori crescono nei giorni in cui ho fatto la scheda.', 'Prima lo studio, poi le chiacchiere!']);
+  } else if (schedeToday(store.state, now()) === 0) {
+    // the points wait for today's scheda: say it every time, and the first time explain it
+    const wait = friendshipView(store.state, who, now()).pending;
+    if (wait) toast(`♡ +${wait} in attesa della scheda di oggi`);
+    if (!store.state.tipsSeen.includes('cuori-scheda')) {
+      store.set({ ...store.state, tipsSeen: [...store.state.tipsSeen, 'cuori-scheda'] });
+      await think(hud, modals, ['I cuori crescono quando registro la scheda di oggi.', 'Quello che faccio prima resta in attesa: appena la registro, arriva tutto.']);
+    }
   }
   // their gift, once its drawing exists (until then it waits for the next visit)
   const next = FRIEND_GIFTS[who][store.state.friends[who]?.gifts ?? 0];

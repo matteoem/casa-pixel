@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { homeOf } from './home';
 import { newState, type GameState } from './state';
 import { ROOMS } from '../world/rooms';
-import { callFriend, chatReply, endVisit, friendshipView, FRIEND_GIFTS, giftDue, heartsOf, POINTS, startVisit, takeGift, talkTo, visitDue, welcome, specialDone } from './visits';
+import { callFriend, chatReply, endVisit, friendshipView, releasePending, FRIEND_GIFTS, giftDue, heartsOf, POINTS, startVisit, takeGift, talkTo, visitDue, welcome, specialDone } from './visits';
 
 const GUESTS = ['lui', 'cugina', 'amica'] as const;
 const at = (h = 15) => new Date(2026, 11, 2, h);
@@ -70,10 +70,32 @@ describe('the visit and the hearts', () => {
     expect(s.friends.amica?.points).toBe(POINTS.welcome + POINTS.talk + POINTS.special);
   });
 
-  it('without the scheda of the day she still comes, but the visit gives no hearts', () => {
+  it('without the scheda of the day the points wait: they reach the hearts when she registers it', () => {
     let s = welcome(visiting(onDay(newState(), 5)), at());
     s = specialDone(talkTo(s, at()), at());
+    const earned = POINTS.welcome + POINTS.talk + POINTS.special;
     expect(s.friends.amica?.points ?? 0).toBe(0);
+    expect(friendshipView(s, 'amica', at()).pending).toBe(earned);
+    const r = releasePending(withScheda(s), at());
+    expect(r.state.friends.amica?.points).toBe(earned);
+    expect(friendshipView(r.state, 'amica', at()).pending).toBe(0);
+    expect(r.released).toEqual([{ who: 'amica', points: earned }]);
+    // nothing more to release
+    expect(releasePending(r.state, at()).released).toEqual([]);
+  });
+
+  it('points waiting from a day that ended without the scheda are gone', () => {
+    const s = talkTo(welcome(visiting(onDay(newState(), 5)), at()), at());
+    const tomorrow = new Date(2026, 11, 3, 15);
+    expect(friendshipView(s, 'amica', tomorrow).pending).toBe(0);
+    const t = { ...s, schede: [{ day: '2026-12-03', errors: 0, at: tomorrow.toISOString() }] };
+    expect(releasePending(t, tomorrow).state.friends.amica?.points ?? 0).toBe(0);
+  });
+
+  it('a chat reply or a call without the scheda waits too (still one a day)', () => {
+    const s = chatReply(onDay(newState(), 5), 'cugina', at());
+    expect(friendshipView(s, 'cugina', at()).pending).toBe(POINTS.chat);
+    expect(friendshipView(chatReply(s, 'cugina', at()), 'cugina', at()).pending).toBe(POINTS.chat);
   });
 
   it('hearts from 0 to 3, by halves; they never go down', () => {
@@ -157,7 +179,7 @@ describe('the address book: where each friendship stands', () => {
   const pts = (points: number, gifts = 0) => ({ ...newState(), friends: { amica: { points, gifts } } });
 
   it('the hearts, and how far to the next half heart', () => {
-    const v = friendshipView(pts(POINTS.half * 3 + 4), 'amica');
+    const v = friendshipView(pts(POINTS.half * 3 + 4), 'amica', at());
     expect(v.hearts).toBe(1.5);
     expect(v.into).toBe(4);
     expect(v.of).toBe(POINTS.half);
@@ -165,15 +187,15 @@ describe('the address book: where each friendship stands', () => {
   });
 
   it('the gift waits at the next full heart; at three hearts, the top', () => {
-    expect(friendshipView(pts(POINTS.half * 3 + 4), 'amica').nextGift).toBe(true);
-    expect(friendshipView(pts(POINTS.half * 2 + 4, 1), 'amica').nextGift).toBe(true);
-    const top = friendshipView(pts(POINTS.half * 9, 3), 'amica');
+    expect(friendshipView(pts(POINTS.half * 3 + 4), 'amica', at()).nextGift).toBe(true);
+    expect(friendshipView(pts(POINTS.half * 2 + 4, 1), 'amica', at()).nextGift).toBe(true);
+    const top = friendshipView(pts(POINTS.half * 9, 3), 'amica', at());
     expect(top.max).toBe(true);
     expect(top.hearts).toBe(3);
     expect(top.into).toBe(POINTS.half);
   });
 
   it('nobody yet: zero, at the start of the bar', () => {
-    expect(friendshipView(newState(), 'cugina')).toMatchObject({ hearts: 0, into: 0, max: false });
+    expect(friendshipView(newState(), 'cugina', at())).toMatchObject({ hearts: 0, into: 0, max: false });
   });
 });

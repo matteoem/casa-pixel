@@ -113,6 +113,17 @@ function seasonYear(): string {
   const k = dayKey(now());
   return k.slice(5, 7) === '01' ? String(Number(k.slice(0, 4)) - 1) : k.slice(0, 4);
 }
+/** The bar of a friendship: the points in this half heart, then (striped) the ones waiting for today's scheda. */
+function friendBar(v: { into: number; of: number; pending: number }, size = ''): HTMLElement {
+  const pct = (n: number) => `${Math.round(Math.min(1, n / v.of) * 100)}%`;
+  const fill = h('span', 'friend-fill');
+  fill.style.width = pct(v.into);
+  const wait = h('span', 'friend-wait');
+  wait.style.left = pct(v.into);
+  wait.style.width = pct(Math.min(v.pending, v.of - v.into));
+  return h('span', `friend-bar${size ? ` ${size}` : ''}`, undefined, [fill, wait]);
+}
+
 /** Hearts as she sees them: ♥ full, ♡ half (0 to 3). */
 const heartsText = (h: number): string => '♥'.repeat(Math.floor(h)) + (h % 1 ? '♡' : '');
 /** The things of the advent app (its box, the tree, the star): collected there, not on the Calendar. */
@@ -1589,11 +1600,10 @@ export class Phone implements Modal {
     this.screen.append(this.header('Rubrica'), body);
     for (const t of this.threads()) {
       const c = t.contact;
-      const v = friendshipView(store.state, c);
+      const v = friendshipView(store.state, c, now());
       const face = content().portraits?.[`${c}-normale`];
       const avatar = face ? Object.assign(h('img', 'chat-avatar'), { src: face, alt: '' }) : h('span', 'chat-avatar empty', '👤');
-      const bar = h('span', 'friend-bar small', undefined, [h('span', 'friend-fill')]);
-      (bar.firstChild as HTMLElement).style.width = `${Math.round((v.into / v.of) * 100)}%`;
+      const bar = friendBar(v, 'small');
       const row = h('button', 'chat-row', undefined, [
         avatar,
         h('span', 'chat-row-text', undefined, [h('span', 'chat-row-name', `${this.contactName(c)} `, [h('span', 'hearts', heartsText(v.hearts) || '♡')]), bar]),
@@ -1611,11 +1621,10 @@ export class Phone implements Modal {
 
   /** A card: the portrait, the hearts, the bar to the next half heart, the next gift, how it grows. */
   private renderContact(c: ContactId): void {
-    const v = friendshipView(store.state, c);
+    const v = friendshipView(store.state, c, now());
     const face = content().portraits?.[`${c}-normale`];
     const pic = face ? Object.assign(h('img', 'friend-face'), { src: face, alt: '' }) : h('div', 'friend-face empty', '👤');
-    const bar = h('div', 'friend-bar', undefined, [h('div', 'friend-fill')]);
-    (bar.firstChild as HTMLElement).style.width = `${Math.round((v.into / v.of) * 100)}%`;
+    const bar = friendBar(v);
     const special: Record<ContactId, string> = { lui: 'cucinare insieme', cugina: 'un tè sul divano', amica: 'tre quiz insieme' };
     const write = h('button', 'picker-ok', '💬 Scrivi');
     write.onclick = () => {
@@ -1630,9 +1639,13 @@ export class Phone implements Modal {
       // three places: full, half, empty
       h('div', 'friend-hearts', undefined, [0, 1, 2].map((i) => h('span', `heart-slot ${v.hearts >= i + 1 ? 'full' : v.hearts >= i + 0.5 ? 'half' : 'off'}`, '♥'))),
       bar,
-      h('div', 'app-sub', v.max ? 'Al massimo! ❤️' : `${v.into}/${v.of} verso il prossimo mezzo cuore`),
+      h('div', 'app-sub', v.max ? 'Al massimo! ❤️' : `${v.into}/${v.of} verso il prossimo mezzo cuore${v.pending ? ` · +${v.pending} in attesa` : ''}`),
+      // what is waiting, in plain words
+      ...(v.pending
+        ? [h('div', 'friend-pending', `✏️ Hai ${v.pending} ${v.pending === 1 ? 'punto' : 'punti'} in attesa (la parte a strisce): registra la scheda di oggi sulla poltrona e passano ai cuori. Se la giornata finisce senza scheda, si perdono.`)]
+        : []),
       ...(v.nextGift ? [h('div', 'app-sub', '🎁 Al prossimo cuore pieno arriva un regalo')] : []),
-      h('div', 'friend-how', `Cresce aprendo la porta quando passa, con due chiacchiere, con ${special[c]} e sentendovi ogni giorno (chat o chiamata). Solo nei giorni in cui hai fatto la scheda.`),
+      h('div', 'friend-how', `Cresce aprendo la porta quando passa, con due chiacchiere, con ${special[c]} e sentendovi ogni giorno (chat o chiamata). I punti contano quando registri la scheda del giorno.`),
       h('div', 'panel-buttons', undefined, [write, call]),
     ]);
     this.screen.append(this.header('Rubrica'), h('div', 'app-body friend-card', undefined, [pic, info]));

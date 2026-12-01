@@ -9,7 +9,8 @@ import { dayKey } from './time';
  * somebody yesterday: one chance in two), never the same person twice in a row. The bell rings,
  * she welcomes them in the garden, they wander around the house; she can chat, and each one has a
  * special thing to do together. That is how the hearts grow (0 to 3, by halves, never down), but
- * only on a day with the scheda done: they come anyway, the hearts wait for the studying.
+ * only on a day with the scheda done: what she earns before it waits, and reaches the hearts as soon
+ * as she registers the scheda of that day (gone if the day ends without it).
  * At every full heart they bring her a piece of their own for the house.
  */
 export interface Visit {
@@ -32,6 +33,10 @@ export interface Friendship {
   readonly lastSeen?: number;
   /** the game day she last called them */
   readonly lastCall?: number;
+  /** points earned on a day without the scheda: they reach the hearts when she registers it */
+  readonly pending?: number;
+  /** the real day those points belong to (gone if the day ends without the scheda) */
+  readonly pendingDay?: string;
 }
 
 // tuned so that playing a lot (every visit, a reply a day in each chat) fills the three hearts in
@@ -75,11 +80,27 @@ export function startVisit(state: GameState, guest: ContactId): GameState {
   return { ...state, friends: { ...state.friends, [guest]: { ...f, lastSeen: day } }, visit: { day, guest, stage: 'door', talked: false, special: false } };
 }
 
-/** Points for the guest of the visit, only on a day with the scheda done. */
+/** Points for someone: to the hearts with today's scheda done, otherwise waiting for it. */
 function gain(state: GameState, guest: ContactId, n: number, now: Date): GameState {
-  if (schedeToday(state, now) === 0) return state;
   const f = state.friends[guest] ?? { points: 0, gifts: 0 };
-  return { ...state, friends: { ...state.friends, [guest]: { ...f, points: f.points + n } } };
+  if (schedeToday(state, now) > 0) return { ...state, friends: { ...state.friends, [guest]: { ...f, points: f.points + n } } };
+  const day = dayKey(now);
+  const waiting = f.pendingDay === day ? (f.pending ?? 0) : 0;
+  return { ...state, friends: { ...state.friends, [guest]: { ...f, pending: waiting + n, pendingDay: day } } };
+}
+
+/** The scheda of the day is registered: the points waiting for it reach the hearts. */
+export function releasePending(state: GameState, now: Date): { state: GameState; released: { who: ContactId; points: number }[] } {
+  if (schedeToday(state, now) === 0) return { state, released: [] };
+  const day = dayKey(now);
+  const released: { who: ContactId; points: number }[] = [];
+  const friends = { ...state.friends };
+  for (const [who, f] of Object.entries(state.friends) as [ContactId, Friendship][]) {
+    if (f.pendingDay !== day || !f.pending) continue;
+    released.push({ who, points: f.pending });
+    friends[who] = { ...f, points: f.points + f.pending, pending: 0 };
+  }
+  return released.length ? { state: { ...state, friends }, released } : { state, released };
 }
 
 /** She opened the door: they come in. */
@@ -108,7 +129,6 @@ export function chatReply(state: GameState, who: ContactId, now: Date): GameStat
   const day = dayKey(now);
   if (state.friends[who]?.lastChat === day) return state;
   const s = gain(state, who, POINTS.chat, now);
-  if (s === state) return state;
   const f = s.friends[who] ?? { points: 0, gifts: 0 };
   return { ...s, friends: { ...s.friends, [who]: { ...f, lastChat: day } } };
 }
@@ -136,13 +156,16 @@ export function heartsOf(state: GameState, who: ContactId): number {
 }
 
 /** Where a friendship stands (the address book): hearts, the bar to the next half heart, the gift. */
-export function friendshipView(state: GameState, who: ContactId): { hearts: number; into: number; of: number; max: boolean; nextGift: boolean } {
+export function friendshipView(state: GameState, who: ContactId, now: Date): { hearts: number; into: number; of: number; max: boolean; nextGift: boolean; pending: number } {
   const points = state.friends[who]?.points ?? 0;
+  // what she earned today without the scheda: shown apart, it is not in the hearts yet
+  const f = state.friends[who];
+  const pending = f?.pendingDay === dayKey(now) ? (f.pending ?? 0) : 0;
   const hearts = heartsOf(state, who);
   const max = hearts >= 3;
   // the next full heart brings a gift (each one once)
   const nextGift = !max && (state.friends[who]?.gifts ?? 0) < FRIEND_GIFTS[who].length;
-  return { hearts, into: max ? POINTS.half : points % POINTS.half, of: POINTS.half, max, nextGift };
+  return { hearts, into: max ? POINTS.half : points % POINTS.half, of: POINTS.half, max, nextGift, pending: max ? 0 : pending };
 }
 
 /** A full heart reached and its gift not brought yet. */

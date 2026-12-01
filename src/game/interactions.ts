@@ -21,6 +21,8 @@ import { itemName, openParcel } from '../core/catalog';
 import { furnitureDataUrl } from '../art/textures';
 import { unbox } from '../ui/unbox';
 import { openTree } from '../ui/treeScreen';
+import { releasePending } from '../core/visits';
+import { guestName } from './visits';
 import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames } from './delivery';
 import { tipOnce, TIPS } from './tips';
@@ -183,6 +185,13 @@ async function registerScheda(): Promise<void> {
   if (errors === null) return;
   const result = applyScheda(store.state, errors, t);
   store.set(result.state);
+  // what she earned with the guests and in the chats before the scheda: now to the hearts
+  const freed = releasePending(store.state, t);
+  if (freed.released.length) {
+    store.set(freed.state);
+    for (const r of freed.released) services().toast(`Scheda fatta! ${guestName(r.who)} +${r.points} ♥`);
+    logEvent('visit', `released ${freed.released.map((r) => `${r.who}+${r.points}`).join(',')}`);
+  }
   const { reward } = result;
   const lines = [
     ...(reward.passed ? line('scheda.passed', ['Promossa!']) : line('scheda.done', ['Fatta anche oggi.', 'Un passo in più verso la patente.'])),
