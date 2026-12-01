@@ -51,7 +51,8 @@ const isOpen = (r: Recipe, level: number, bonus: readonly string[]) => r.unlock 
 
 /** The next recipe to unlock: the lowest level still closed. */
 export function nextLockedRecipe(book: readonly Recipe[], level: number, bonus: readonly string[] = []): Recipe | null {
-  return [...book].filter((r) => !isOpen(r, level, bonus)).sort((x, y) => x.unlock - y.unlock)[0] ?? null;
+  // book recipes (unlock Infinity) open only from their book, never as the next level's
+  return [...book].filter((r) => Number.isFinite(r.unlock) && !isOpen(r, level, bonus)).sort((x, y) => x.unlock - y.unlock)[0] ?? null;
 }
 
 /**

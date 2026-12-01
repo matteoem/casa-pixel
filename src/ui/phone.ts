@@ -31,7 +31,7 @@ import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames, payOrder, QUIZ_PER_ORDER } from '../game/delivery';
 import { tipOnce } from '../game/tips';
 import { cookLevelFor, cookXpForLevel } from '../core/cooking';
-import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
+import { ALL_RECIPES, INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { runPracticeFlow } from '../game/quizFlows';
 import { loadBank } from '../quiz/bank';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
@@ -587,7 +587,8 @@ export class Phone implements Modal {
     const bar = h('div', 'xp-bar', undefined, [h('div', 'xp-fill')]);
     (bar.firstChild as HTMLElement).style.width = `${Math.round(((s.cookXp - from) / (to - from)) * 100)}%`;
     const next = nextLockedRecipe(RECIPE_BOOK, level, s.bonusRecipes);
-    const rows = RECIPE_BOOK.map((r) => {
+    // the books' recipes show up here once a page opens them (until then: the shelf of books)
+    const rows = ALL_RECIPES.filter((r) => Number.isFinite(r.unlock) || s.bonusRecipes.includes(r.id)).map((r) => {
       const mine = s.cookBook[r.id];
       if (r.unlock > level && !s.bonusRecipes.includes(r.id)) {
         return h('div', 'recipe locked', undefined, [
@@ -633,7 +634,7 @@ export class Phone implements Modal {
     emit('deliveryOpened');
     const s = store.state;
     const level = cookLevelFor(s.cookXp);
-    const book = unlockedRecipes(RECIPE_BOOK, level, s.bonusRecipes).filter((r) => missingFor(r, {}).length > 0);
+    const book = unlockedRecipes(ALL_RECIPES, level, s.bonusRecipes).filter((r) => missingFor(r, {}).length > 0);
     // what she can't cook right now comes first: that's what she needs to order
     book.sort((a, b) => Number(missingFor(b, s.pantry).length > 0) - Number(missingFor(a, s.pantry).length > 0));
     this.items = book.map((r) => {
@@ -671,7 +672,7 @@ export class Phone implements Modal {
   }
 
   private async order(recipeId: string): Promise<void> {
-    const recipe = RECIPE_BOOK.find((r) => r.id === recipeId);
+    const recipe = ALL_RECIPES.find((r) => r.id === recipeId);
     if (!recipe) return;
     const done = await payOrder(recipe);
     if (!this.isOpen) return;
@@ -694,7 +695,7 @@ export class Phone implements Modal {
         ...(done.basket.bonusRecipe
           ? [
               h('div', 'quest-title', 'Tutte giuste!'),
-              h('div', 'receipt-line receipt-bonus', `Ricetta sbloccata: ${RECIPE_BOOK.find((r) => r.id === done.basket.bonusRecipe)?.title ?? ''}. I suoi ingredienti ora si possono ordinare.`),
+              h('div', 'receipt-line receipt-bonus', `Ricetta sbloccata: ${ALL_RECIPES.find((r) => r.id === done.basket.bonusRecipe)?.title ?? ''}. I suoi ingredienti ora si possono ordinare.`),
             ]
           : []),
         h('div', 'app-sub', done.basket.kit.length ? 'È nel frigo, in corridoio.' : 'Il rider è ripartito con le buste…'),
@@ -1741,7 +1742,7 @@ export class Phone implements Modal {
     const dishes = cooked.reduce((n, [, r]) => n + r.times, 0);
     const perfect = cooked.filter(([, r]) => r.best === 3).length;
     const favourite = [...cooked].sort((a, b) => b[1].times - a[1].times)[0];
-    const favTitle = favourite ? RECIPE_BOOK.find((r) => r.id === favourite[0])?.title : null;
+    const favTitle = favourite ? ALL_RECIPES.find((r) => r.id === favourite[0])?.title : null;
     const open = unlockedRecipes(RECIPE_BOOK, cookLevelFor(s.cookXp), s.bonusRecipes).length;
     const cooking: [string, string][] = [
       ['Livello di cucina', String(cookLevelFor(s.cookXp))],

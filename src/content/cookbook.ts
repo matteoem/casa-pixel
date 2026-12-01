@@ -78,6 +78,43 @@ export const INGREDIENTS: Readonly<Record<string, { readonly name: string; reado
   honey: { name: 'Miele', packaged: true },
   cinnamon: { name: 'Cannella' },
   vanilla: { name: 'Vaniglia' },
+  // the recipe books (core/books.ts)
+  turkey: { name: "Tacchino" },
+  rosemary: { name: "Rosmarino" },
+  lasagnaSheets: { name: "Sfoglie per lasagne", packaged: true },
+  bechamel: { name: "Besciamella", packaged: true },
+  sprinkles: { name: "Codette colorate", packaged: true },
+  cotechino: { name: "Cotechino" },
+  lentils: { name: "Lenticchie", packaged: true },
+  curryPowder: { name: "Curry", packaged: true },
+  coconutMilk: { name: "Latte di cocco", packaged: true },
+  peas: { name: "Piselli" },
+  yogurt: { name: "Yogurt" },
+  ginger: { name: "Zenzero" },
+  tortillas: { name: "Tortillas" },
+  avocado: { name: "Avocado" },
+  blackBeans: { name: "Fagioli neri", packaged: true },
+  lime: { name: "Lime" },
+  cheddar: { name: "Cheddar" },
+  nachos: { name: "Nachos", packaged: true },
+  cilantro: { name: "Coriandolo" },
+  salmon: { name: "Salmone" },
+  gyozaWrappers: { name: "Dischi per gyoza", packaged: true },
+  cabbage: { name: "Cavolo verza" },
+  panko: { name: "Panko", packaged: true },
+  curryRoux: { name: "Curry giapponese", packaged: true },
+  porkCutlet: { name: "Lonza di maiale" },
+  riceFlour: { name: "Farina di riso", packaged: true },
+  redBeanPaste: { name: "Pasta di fagioli rossi", packaged: true },
+  pastrami: { name: "Pastrami" },
+  ryeBread: { name: "Pane di segale" },
+  mustard: { name: "Senape", packaged: true },
+  pickles: { name: "Cetriolini", packaged: true },
+  beefChunks: { name: "Spezzatino di manzo" },
+  paprika: { name: "Paprika", packaged: true },
+  duckLeg: { name: "Coscia d'anatra" },
+  redCabbage: { name: "Cavolo rosso" },
+  dill: { name: "Aneto" },
 };
 
 /**
@@ -88,6 +125,8 @@ export const SPOILS_AFTER: Readonly<Record<string, 2 | 3>> = {
   steak: 2, mince: 2, chashu: 2, ramenEgg: 2, vegBurger: 2, mozzarella: 2, milk: 2, cream: 2,
   tomato: 3, springOnion: 3, carrot: 3, zucchini: 3, broccoli: 3, lettuce: 3, eggplant: 3, bellPepper: 3, mushrooms: 3,
   parsley: 3, basil: 3, strawberries: 3, banana: 3, blueberries: 3, egg: 3, butter: 3, guanciale: 3, bread: 3, noodles: 3,
+  turkey: 2, salmon: 2, porkCutlet: 2, beefChunks: 2, duckLeg: 2, pastrami: 2, yogurt: 2,
+  avocado: 3, lime: 3, cilantro: 3, dill: 3, cabbage: 3, redCabbage: 3, ginger: 3, tortillas: 3, rosemary: 3, peas: 3, ryeBread: 3,
 };
 
 export const RECIPE_BOOK: readonly Recipe[] = [
@@ -384,3 +423,255 @@ export const RECIPE_BOOK: readonly Recipe[] = [
     ],
   },
 ];
+
+/**
+ * The recipes of the books (core/books.ts): never opened by the cooking level (unlock Infinity),
+ * only by a full page of their book. Kept apart from RECIPE_BOOK, which stays the normal recipes
+ * (the "every recipe with 3 stars" trophy counts those).
+ */
+const BOOK = Infinity;
+export const BOOK_RECIPES: readonly Recipe[] = [
+  // Natale (the 24th of the advent calendar): the roast turkey is the hard one
+  {
+    id: 'tacchino', title: 'Tacchino arrosto con patate', unlock: BOOK, color: '#c9842e',
+    ingredients: ['turkey', 'potato', 'rosemary', 'oil'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'potato', cuts: 4 },
+      { kind: 'season', ingredient: 'salt', taps: 3 },
+      { kind: 'pour', ingredient: 'oil', target: 0.3, stage: 'tacchino-crudo' },
+      { kind: 'brown', ingredient: 'turkey', label: 'Arrostisci il tacchino in forno', bake: true, stage: 'tacchino-forno' },
+      { kind: 'cut', ingredient: 'turkey', cuts: 4 },
+      { kind: 'garnish', ingredients: ['rosemary'], pieces: 6, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'lasagne', title: 'Lasagne', unlock: BOOK, color: '#b5482f',
+    ingredients: ['lasagnaSheets', 'mince', 'passata', 'bechamel', 'parmesan'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'brown', ingredient: 'mince', label: 'Rosola il macinato' },
+      { kind: 'pour', ingredient: 'passata', target: 0.6 },
+      { kind: 'combine', label: 'Alterna sfoglia, ragù e besciamella', turns: 3, stage: 'lasagne' },
+      { kind: 'grate', ingredient: 'parmesan', strokes: 5 },
+      { kind: 'heat', seconds: 6, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'struffoli', title: 'Struffoli', unlock: BOOK, color: '#e0a53a',
+    ingredients: ['flour', 'egg', 'sugar', 'honey', 'sprinkles'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'crack', eggs: 2 },
+      { kind: 'combine', label: 'Impasta farina, uova e zucchero', turns: 3 },
+      { kind: 'shape', count: 6, label: 'Forma le palline', stage: 'struffoli' },
+      { kind: 'heat', seconds: 4 },
+      { kind: 'pour', ingredient: 'honey', target: 0.4 },
+      { kind: 'garnish', ingredients: ['sprinkles'], pieces: 8, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'cotechino', title: 'Cotechino e lenticchie', unlock: BOOK, color: '#7a4a2c',
+    ingredients: ['cotechino', 'lentils', 'onion'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'onion', cuts: 3 },
+      { kind: 'pour', ingredient: 'water', target: 0.7 },
+      { kind: 'heat', seconds: 5, stage: 'cotechino' },
+      { kind: 'cut', ingredient: 'cotechino', cuts: 4 },
+      { kind: 'heat', seconds: 3, stage: 'dish' },
+    ],
+  },
+  // India
+  {
+    id: 'curry-ceci', title: 'Curry di ceci', unlock: BOOK, color: '#d9822b',
+    ingredients: ['chickpeas', 'coconutMilk', 'curryPowder', 'onion', 'rice', 'cilantro'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'onion', cuts: 3 },
+      { kind: 'season', ingredient: 'curryPowder', taps: 4 },
+      { kind: 'pour', ingredient: 'coconutMilk', target: 0.6 },
+      { kind: 'stir', turns: 3, stage: 'curry-ceci' },
+      { kind: 'garnish', ingredients: ['cilantro'], pieces: 6, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'dal', title: 'Dal di lenticchie', unlock: BOOK, color: '#e3b23c',
+    ingredients: ['lentils', 'ginger', 'garlic', 'curryPowder', 'cilantro'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'ginger', cuts: 3 },
+      { kind: 'pour', ingredient: 'water', target: 0.7 },
+      { kind: 'heat', seconds: 5, stage: 'dal' },
+      { kind: 'season', ingredient: 'curryPowder', taps: 3 },
+      { kind: 'garnish', ingredients: ['cilantro'], pieces: 5, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'riso-basmati', title: 'Riso basmati coi piselli', unlock: BOOK, color: '#efe3b8',
+    ingredients: ['rice', 'peas', 'curryPowder', 'butter'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'pour', ingredient: 'water', target: 0.6 },
+      { kind: 'heat', seconds: 5 },
+      { kind: 'combine', label: 'Unisci i piselli', turns: 2, stage: 'riso-basmati' },
+      { kind: 'season', ingredient: 'curryPowder', taps: 2, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'naan', title: 'Naan', unlock: BOOK, color: '#e8c27a',
+    ingredients: ['flour', 'yogurt', 'yeast', 'butter'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'combine', label: 'Impasta con lo yogurt', turns: 3 },
+      { kind: 'roll', stage: 'naan' },
+      { kind: 'heat', seconds: 4, stage: 'dish' },
+    ],
+  },
+  // Messico
+  {
+    id: 'tacos', title: 'Tacos', unlock: BOOK, color: '#c0702f',
+    ingredients: ['tortillas', 'mince', 'lettuce', 'tomato', 'cheddar'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'brown', ingredient: 'mince', label: 'Rosola la carne', stage: 'tacos' },
+      { kind: 'cut', ingredient: 'lettuce', cuts: 3 },
+      { kind: 'cut', ingredient: 'tomato', cuts: 3 },
+      { kind: 'garnish', ingredients: ['tomato', 'cheddar'], pieces: 8, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'guacamole', title: 'Guacamole e nachos', unlock: BOOK, color: '#7fae3e',
+    ingredients: ['avocado', 'lime', 'tomato', 'onion', 'nachos'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'avocado', cuts: 2 },
+      { kind: 'whisk', turns: 3, label: "Schiaccia l'avocado", stage: 'guacamole' },
+      { kind: 'cut', ingredient: 'tomato', cuts: 3 },
+      { kind: 'season', ingredient: 'salt', taps: 2 },
+      { kind: 'garnish', ingredients: ['tomato', 'lime'], pieces: 6, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'burrito', title: 'Burrito', unlock: BOOK, color: '#b9793c',
+    ingredients: ['tortillas', 'rice', 'blackBeans', 'mince', 'cheddar'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'pour', ingredient: 'water', target: 0.5 },
+      { kind: 'heat', seconds: 4 },
+      { kind: 'brown', ingredient: 'mince', label: 'Rosola la carne' },
+      { kind: 'combine', label: 'Riempi la tortilla', turns: 2, stage: 'burrito' },
+      { kind: 'combine', label: 'Arrotola il burrito', turns: 2, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'quesadilla', title: 'Quesadilla', unlock: BOOK, color: '#e2a93b',
+    ingredients: ['tortillas', 'cheddar', 'bellPepper', 'butter'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'bellPepper', cuts: 3 },
+      { kind: 'grate', ingredient: 'cheddar', strokes: 5, stage: 'quesadilla' },
+      { kind: 'brown', ingredient: 'tortillas', label: 'Scalda la quesadilla in padella', stage: 'dish' },
+    ],
+  },
+  // Giappone
+  {
+    id: 'onigiri', title: 'Onigiri', unlock: BOOK, color: '#f1ede2',
+    ingredients: ['rice', 'nori', 'salmon'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'pour', ingredient: 'water', target: 0.6 },
+      { kind: 'heat', seconds: 4 },
+      { kind: 'season', ingredient: 'salt', taps: 2 },
+      { kind: 'shape', count: 2, label: 'Forma gli onigiri', stage: 'onigiri' },
+      { kind: 'garnish', ingredients: ['nori'], pieces: 2, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'gyoza', title: 'Gyoza', unlock: BOOK, color: '#d8b27a',
+    ingredients: ['gyozaWrappers', 'mince', 'cabbage', 'garlic', 'soySauce'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'cabbage', cuts: 4 },
+      { kind: 'combine', label: 'Mescola il ripieno', turns: 3 },
+      { kind: 'shape', count: 5, label: 'Chiudi i ravioli', stage: 'gyoza' },
+      { kind: 'brown', ingredient: 'gyozaWrappers', label: 'Rosola i gyoza', stage: 'dish' },
+    ],
+  },
+  {
+    id: 'katsu-curry', title: 'Katsu curry', unlock: BOOK, color: '#8a5a2b',
+    ingredients: ['porkCutlet', 'panko', 'egg', 'rice', 'curryRoux'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'crack', eggs: 1 },
+      { kind: 'brown', ingredient: 'porkCutlet', label: 'Friggi la cotoletta', stage: 'katsu-curry' },
+      { kind: 'pour', ingredient: 'water', target: 0.5 },
+      { kind: 'stir', turns: 3 },
+      { kind: 'cut', ingredient: 'porkCutlet', cuts: 4, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'mochi', title: 'Mochi', unlock: BOOK, color: '#f3d6dc',
+    ingredients: ['riceFlour', 'sugar', 'redBeanPaste'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'pour', ingredient: 'water', target: 0.4 },
+      { kind: 'whisk', turns: 3, label: 'Impasta la farina di riso' },
+      { kind: 'shape', count: 3, label: 'Avvolgi la pasta di fagioli', stage: 'mochi' },
+      { kind: 'heat', seconds: 3, stage: 'dish' },
+    ],
+  },
+  // Praga
+  {
+    id: 'pastrami', title: 'Panino al pastrami', unlock: BOOK, color: '#a3473a',
+    ingredients: ['pastrami', 'ryeBread', 'mustard', 'pickles'],
+    steps: [
+      { kind: 'pick', stage: 'pastrami' },
+      { kind: 'cut', ingredient: 'pastrami', cuts: 5 },
+      { kind: 'cut', ingredient: 'pickles', cuts: 2 },
+      { kind: 'season', ingredient: 'mustard', taps: 3 },
+      { kind: 'combine', label: 'Componi il panino', turns: 2, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'gulasch', title: 'Gulasch con knedlíky', unlock: BOOK, color: '#7c2f1f',
+    ingredients: ['beefChunks', 'onion', 'paprika', 'bread'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'onion', cuts: 3 },
+      { kind: 'brown', ingredient: 'beefChunks', label: 'Rosola la carne' },
+      { kind: 'season', ingredient: 'paprika', taps: 4 },
+      { kind: 'pour', ingredient: 'water', target: 0.6 },
+      { kind: 'heat', seconds: 5, stage: 'gulasch' },
+      { kind: 'cut', ingredient: 'bread', cuts: 4, stage: 'dish' },
+    ],
+  },
+  {
+    id: 'anatra', title: 'Anatra con cavolo rosso', unlock: BOOK, color: '#6b2f4f',
+    ingredients: ['duckLeg', 'redCabbage', 'potato', 'flour'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'season', ingredient: 'salt', taps: 3, stage: 'anatra' },
+      { kind: 'brown', ingredient: 'duckLeg', label: "Arrostisci la coscia d'anatra", bake: true },
+      { kind: 'cut', ingredient: 'redCabbage', cuts: 4 },
+      { kind: 'heat', seconds: 4 },
+      { kind: 'shape', count: 2, label: 'Forma i knedlíky di patate', stage: 'dish' },
+    ],
+  },
+  {
+    id: 'kulajda', title: 'Kulajda', unlock: BOOK, color: '#e9e1c8',
+    ingredients: ['potato', 'mushrooms', 'cream', 'egg', 'dill'],
+    steps: [
+      { kind: 'pick' },
+      { kind: 'cut', ingredient: 'potato', cuts: 4 },
+      { kind: 'cut', ingredient: 'mushrooms', cuts: 3 },
+      { kind: 'pour', ingredient: 'water', target: 0.6 },
+      { kind: 'heat', seconds: 5, stage: 'kulajda' },
+      { kind: 'pour', ingredient: 'cream', target: 0.4 },
+      { kind: 'crack', eggs: 1, stage: 'dish' },
+    ],
+  },
+];
+
+/** Every recipe she can cook once open: the normal ones and the books'. */
+export const ALL_RECIPES: readonly Recipe[] = [...RECIPE_BOOK, ...BOOK_RECIPES];

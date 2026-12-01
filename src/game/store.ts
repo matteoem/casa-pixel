@@ -1,7 +1,7 @@
 import { gameNowOf } from '../core/calendar';
 import { activeSlot, browserStore, loadSlot, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
 import type { GameState } from '../core/state';
-import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
+import { ALL_RECIPES, INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { unlockEverything } from '../core/debug';
 import { claimTree, ORNAMENTS } from '../core/ornaments';
 import { POINTS } from '../core/visits';
@@ -34,7 +34,7 @@ class Store {
       const coins = new URLSearchParams(window.location.search).get('monetine');
       if (coins && /^\d+$/.test(coins)) this.current = { ...this.current, coins: Number(coins) };
       // ?sblocca: every recipe, app and ingredient, to test the cooking and the sounds directly
-      if (new URLSearchParams(window.location.search).has('sblocca')) this.current = unlockEverything(this.current, RECIPE_BOOK, Object.keys(INGREDIENTS));
+      if (new URLSearchParams(window.location.search).has('sblocca')) this.current = unlockEverything(this.current, ALL_RECIPES, Object.keys(INGREDIENTS));
       // ?trofei: everything a trophy asks for, and 30 days in a row (the portal comes by itself, the streak prizes wait on the Calendar)
       if (new URLSearchParams(window.location.search).has('trofei')) {
         const day = (i: number) => new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);

@@ -179,3 +179,27 @@ describe('the save', () => {
     expect(newState().books).toEqual({ pieces: [], casts: null });
   });
 });
+
+describe('the book recipes', () => {
+  it('every page has its recipe, with every sprite drawn', async () => {
+    const { BOOK_RECIPES, INGREDIENTS, RECIPE_BOOK } = await import('../content/cookbook');
+    const { BASE_INGREDIENTS, nextLockedRecipe } = await import('./pantry');
+    const ids = BOOK_RECIPES.map((r) => r.id);
+    expect(ids.sort()).toEqual(bookRecipeIds().sort());
+    const files = Object.keys(import.meta.glob('../assets/sprites/*/*.png'));
+    const art = (group: string, name: string) => files.includes(`../assets/sprites/${group}/${name}.png`);
+    for (const r of BOOK_RECIPES) {
+      expect(art('dishes', r.id), r.id).toBe(true);
+      for (const i of r.ingredients) expect(i in INGREDIENTS || BASE_INGREDIENTS.includes(i), `${r.id}: ${i}`).toBe(true);
+      for (const step of r.steps) {
+        if (step.stage && step.stage !== 'dish') expect(art('stages', step.stage), `${r.id}: ${step.stage}`).toBe(true);
+        if (step.kind === 'garnish') for (const g of step.ingredients) expect(art('pieces', g), `${r.id}: ${g}`).toBe(true);
+        if ('ingredient' in step && step.ingredient) expect(art('ingredients', step.ingredient) || BASE_INGREDIENTS.includes(step.ingredient), `${r.id}: ${step.ingredient}`).toBe(true);
+      }
+      expect(Number.isFinite(r.unlock)).toBe(false);
+    }
+    for (const i of Object.keys(INGREDIENTS)) expect(art('ingredients', i), i).toBe(true);
+    // all normal recipes open: the next one by level is none, never a book recipe
+    expect(nextLockedRecipe([...RECIPE_BOOK, ...BOOK_RECIPES], 99)).toBeNull();
+  });
+});

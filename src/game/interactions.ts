@@ -3,7 +3,7 @@ import { TROPHIES } from '../core/trophies';
 import { content, line } from '../content/bundle';
 import { vacuumHolder } from './vacuum';
 import { FLAVOR } from '../content/flavor';
-import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
+import { ALL_RECIPES, INGREDIENTS } from '../content/cookbook';
 import { applyCooking, cookLevelFor, stepsToPlay, unlockedRecipes } from '../core/cooking';
 import { mealDue, PHASE_LABEL, quickMeal, sleep, type Meal } from '../core/calendar';
 import { sfx } from '../audio/sfx';
@@ -48,7 +48,7 @@ const CHORE_OF: Record<string, string> = {
 
 /** Recipes she can cook: cooking level + the ones unlocked early by perfect deliveries. */
 export function openRecipes() {
-  return unlockedRecipes(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.bonusRecipes);
+  return unlockedRecipes(ALL_RECIPES, cookLevelFor(store.state.cookXp), store.state.bonusRecipes);
 }
 
 /** Objects (interaction ids) that still have something to do today: they sparkle in the house. */
@@ -210,7 +210,7 @@ async function registerScheda(): Promise<void> {
   }
   // the groceries come with the first scheda of the day only (more would fill the fridge for free)
   if (isUnlocked(store.state, 'delivery') && reward.firstOfDay) {
-    const bag = schedaGroceries(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.pantry, store.state.bonusRecipes);
+    const bag = schedaGroceries(ALL_RECIPES, cookLevelFor(store.state.cookXp), store.state.pantry, store.state.bonusRecipes);
     if (bag.length) {
       store.set({ ...store.state, pantry: addToPantry(store.state.pantry, bag) });
       sfx.door();
@@ -344,7 +344,7 @@ async function openFridge(): Promise<void> {
   // his line about the fridge (one of the variants) as a note on top of the inventory
   const note = variantLines('frigo', FLAVOR.frigo ?? []).slice(1).join(' ');
   await openPantry(hud, modals, {
-    view: pantryView(store.state.pantry, RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.bonusRecipes),
+    view: pantryView(store.state.pantry, ALL_RECIPES, cookLevelFor(store.state.cookXp), store.state.bonusRecipes),
     note,
     hint: delivery ? `La spesa si ordina su ${DELIVERY_NAME}, dal telefono.` : 'Si cucina ai fornelli, in cucina.',
   });

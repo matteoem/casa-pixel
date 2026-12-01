@@ -1,4 +1,4 @@
-import { RECIPE_BOOK } from '../content/cookbook';
+import { ALL_RECIPES } from '../content/cookbook';
 import { cookLevelFor, unlockedRecipes } from '../core/cooking';
 import { missedDays } from '../core/daily';
 import { composeRoom, homeOf } from '../core/home';
@@ -33,7 +33,7 @@ const missed = () => missedDays(store.state, now());
 
 /** Ingredients that may have rolled under the furniture: the fresh ones of her recipes. */
 function strayIngredients(): string[] {
-  const open = unlockedRecipes(RECIPE_BOOK, cookLevelFor(store.state.cookXp), store.state.bonusRecipes);
+  const open = unlockedRecipes(ALL_RECIPES, cookLevelFor(store.state.cookXp), store.state.bonusRecipes);
   return [...new Set(open.flatMap((r) => r.ingredients).filter((i) => !BASE_INGREDIENTS.includes(i)))];
 }
 

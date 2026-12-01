@@ -1,5 +1,5 @@
 import { sfx } from '../audio/sfx';
-import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
+import { ALL_RECIPES, INGREDIENTS } from '../content/cookbook';
 import { cookLevelFor, type Recipe } from '../core/cooking';
 import { addQuizAnswers } from '../core/calendar';
 import { buildMixed } from '../core/exam';
@@ -52,7 +52,7 @@ export async function payOrder(recipe: Recipe): Promise<Order | null> {
     questions,
     onFinish: (g) => {
       const correct = questions.length - g.errors;
-      const basket = deliveryBasket(recipe, correct, questions.length, RECIPE_BOOK, cookLevelFor(store.state.cookXp), Math.random, store.state.bonusRecipes);
+      const basket = deliveryBasket(recipe, correct, questions.length, ALL_RECIPES, cookLevelFor(store.state.cookXp), Math.random, store.state.bonusRecipes);
       const r = applyDelivery(recordAnswers(store.state, g.byChapter, now()), basket, correct, now());
       store.set(addQuizAnswers(r.state, questions.length));
       order = { basket, correct, reward: r.reward };
