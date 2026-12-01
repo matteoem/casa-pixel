@@ -137,6 +137,11 @@ const near = (a: Point, b: Point, r: number) => Math.hypot(a[0] - b[0], (a[1] - 
 
 export function openTree(hud: HTMLElement, modals: ModalStack): Promise<void> {
   logEvent('tree', 'open');
+  // development: ?albero also puts the photo balls in the box (they are known only once the content is open)
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('albero')) {
+    const missing = photoIds().map((id) => `foto:${id}`).filter((id) => !store.state.tree.owned.includes(id));
+    if (missing.length) store.set({ ...store.state, tree: { ...store.state.tree, owned: [...store.state.tree.owned, ...missing] } });
+  }
   const treeSrc = spriteUrl('furniture', 'decoTreeBig');
   loadMask(treeSrc);
   for (const o of inBox(store.state).map(ornamentOf)) if (o && !o.photo) spriteSize(ornamentSprite(o.id).slice(4));
