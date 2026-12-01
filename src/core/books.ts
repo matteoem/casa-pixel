@@ -66,6 +66,8 @@ export interface BooksState {
   readonly pieces: readonly string[];
   /** casts of the day */
   readonly casts: { readonly day: string; readonly count: number } | null;
+  /** pieces she already saw fill in their book (the new ones fill with a little animation, once) */
+  readonly seen: readonly string[];
 }
 
 const bookOf = (id: BookId): BookDef => BOOKS.find((b) => b.id === id) as BookDef;
@@ -219,4 +221,17 @@ export function withLakePortal(state: GameState, normal: readonly { readonly id:
   const home = homeOf(state.home, ROOMS);
   if ([...home.placed, ...home.backpack, ...state.parcels].some((p) => p.sprite === LAKE_PORTAL)) return state;
   return placeNear(state, { uid: `${LAKE_PORTAL}#1`, sprite: LAKE_PORTAL }, LAKE_PORTAL_SPOT);
+}
+
+/** Pieces of a book she found but has not seen fill yet. */
+export function freshPieces(state: GameState, id: BookId): string[] {
+  const seen = new Set(state.books.seen ?? []);
+  return state.books.pieces.filter((p) => p.startsWith(`${id}:`) && !seen.has(p));
+}
+
+/** She opened the book: its pieces are seen. */
+export function markSeen(state: GameState, id: BookId): GameState {
+  const fresh = freshPieces(state, id);
+  if (!fresh.length) return state;
+  return { ...state, books: { ...state.books, seen: [...(state.books.seen ?? []), ...fresh] } };
 }

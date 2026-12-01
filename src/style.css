@@ -4474,3 +4474,151 @@ body.arranging .tutorial-goal {
   top: 4%;
   font-size: 2.2vh;
 }
+
+/* ---- the recipe books: the shelf in the Ricettario and a book open ------------------------- */
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 6px 0 12px;
+}
+.book-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--card, #fff7e6);
+  box-shadow: 0 2px 0 rgba(90, 50, 30, 0.25);
+  cursor: pointer;
+  font: inherit;
+}
+.book-cover img {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+.book-cover.selected {
+  outline: 3px solid #f0a030;
+}
+.book-cover-title {
+  font-weight: bold;
+  font-size: 0.85em;
+  text-align: center;
+}
+.book-cover-sub {
+  font-size: 0.72em;
+  color: #b86f50;
+  text-align: center;
+}
+.veil-book {
+  background: rgba(24, 20, 37, 0.8) !important;
+  z-index: 7;
+  perspective: 900px;
+}
+.book-open {
+  width: min(460px, 86%);
+  max-height: 88%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 10px;
+  border-radius: 6px 12px 12px 6px;
+  background: linear-gradient(90deg, #e9d8b4 0, #fbf1dc 8%, #fbf1dc 100%);
+  border-left: 10px solid #8a4b2c;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  transform-origin: left center;
+  animation: book-open 0.45s ease-out;
+}
+.book-open.closing {
+  animation: book-close 0.18s ease-in forwards;
+}
+@keyframes book-open {
+  from { transform: rotateY(-75deg) scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes book-close {
+  to { transform: scale(0.7); opacity: 0; }
+}
+.book-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: bold;
+}
+.book-head-cover {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+.book-page {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 40vh;
+  padding: 6px 2px;
+}
+.book-dish {
+  width: 34vh;
+  height: 34vh;
+  image-rendering: pixelated;
+}
+.torn-paper {
+  position: relative;
+  width: 34vh;
+  height: 34vh;
+  flex: none;
+}
+.torn-seg {
+  position: absolute;
+  top: 0;
+  width: 33.4%;
+  height: 100%;
+  background-color: #b9b2a6;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+.torn-seg:not(.have) {
+  background-image: repeating-linear-gradient(0deg, #b9b2a6 0 10px, #aea69a 10px 11px);
+  opacity: 0.75;
+}
+.torn-seg.have {
+  background-color: #fbf1dc;
+}
+.torn-paper {
+  filter: drop-shadow(0 2px 0 rgba(90, 60, 40, 0.35));
+}
+.torn-seg.fresh {
+  animation: piece-in 0.9s ease-out;
+}
+@keyframes piece-in {
+  0% { filter: brightness(2.2); transform: scale(1.12); }
+  100% { filter: none; transform: none; }
+}
+.book-recipe-title {
+  font-weight: bold;
+  font-size: 1.15em;
+}
+.book-recipe-sub {
+  color: #8a5a40;
+  font-size: 0.85em;
+  margin-top: 4px;
+}
+.book-foot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+.book-nav {
+  border: 0;
+  background: none;
+  font-size: 1.3em;
+  color: #8a4b2c;
+  cursor: pointer;
+}
+.book-nav:disabled {
+  opacity: 0.25;
+}

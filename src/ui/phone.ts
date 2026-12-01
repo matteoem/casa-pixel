@@ -1,3 +1,4 @@
+import { openBook } from './bookViewer';
 import { booksView, lakeOpen } from '../core/books';
 import { services } from '../services';
 import { logEvent, logText } from '../game/log';
@@ -361,6 +362,22 @@ export class Phone implements Modal {
       if (k === 'a') this.items[this.sel]?.click();
       return this.highlight();
     }
+    if (this.view === 'ricettario' && this.items.length) {
+      const n = this.items.length;
+      const list = this.screen.querySelector('.app-body');
+      if (k === 'left') this.sel = Math.max(0, this.sel - 1);
+      if (k === 'right') this.sel = Math.min(n - 1, this.sel + 1);
+      if (k === 'up') {
+        if (list && list.scrollTop > 0 && this.sel < 3) list.scrollBy({ top: -40 });
+        else this.sel = Math.max(0, this.sel - 3);
+      }
+      if (k === 'down') {
+        if (this.sel + 3 < n) this.sel += 3;
+        else list?.scrollBy({ top: 40 });
+      }
+      if (k === 'a') this.items[this.sel]?.click();
+      return this.highlight();
+    }
     if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery' || this.view === 'trofei') {
       const cols = this.view === 'galleria' ? 5 : this.view === 'trofei' ? TROPHY_COLS : this.view === 'negozio' ? 2 : 1;
       const n = this.items.length;
@@ -635,24 +652,26 @@ export class Phone implements Modal {
   private bookShelf(level: number): HTMLElement[] {
     const s = store.state;
     const lake = lakeOpen(s, RECIPE_BOOK, level);
-    const title = (id: string) => ALL_RECIPES.find((r) => r.id === id)?.title ?? id;
-    const rows = booksView(s).map((b) => {
+    const covers = booksView(s).map((b) => {
       const pages = b.pages.filter((p) => p.open).length;
+      // a book shows itself with its first piece (Christmas: on the 24th, whole)
       const started = b.pages.some((p) => p.have > 0);
-      const cover = Object.assign(h('img', 'recipe-pic'), { src: spriteUrl('ui', started ? `book-${b.id}` : 'book-locked'), alt: '' });
-      const sub = b.complete
-        ? `Completo ✓ · ${b.pages.map((p) => title(p.recipe)).join(' · ')}`
-        : !b.lake
-          ? 'Un regalo per il 24 dicembre'
-          : !lake
-            ? 'Si trova oltre un portale… quando avrai aperto tutte le ricette.'
-            : `${pages}/4 pagine · pezzi ${b.pages.map((p) => `${p.have}/3`).join(' · ')}`;
-      return h('div', 'recipe', undefined, [
-        cover,
-        h('div', 'recipe-info', undefined, [h('div', 'recipe-title', started || !b.lake ? b.title : '???'), h('div', 'recipe-sub', sub)]),
+      const sub = b.complete ? 'Completo ✓' : started ? `${pages}/4 pagine` : !b.lake ? 'Il 24 dicembre' : lake ? 'Al lago…' : '???';
+      const cover = h('button', 'book-cover', undefined, [
+        Object.assign(h('img', ''), { src: spriteUrl('ui', started ? `book-${b.id}` : 'book-locked'), alt: '' }),
+        h('div', 'book-cover-title', started ? b.title : '???'),
+        h('div', 'book-cover-sub', sub),
       ]);
+      cover.onclick = () => {
+        if (started) return void openBook(this.hud, this.modals, b.id).then(() => this.isOpen && this.view === 'ricettario' && this.go('ricettario'));
+        sfx.cancel();
+        void think(this.hud, this.modals, [!b.lake ? 'Questo libro arriva il 24 dicembre, con il calendario dell\'Avvento.' : lake ? 'Ancora da scoprire: i suoi pezzi si pescano al lago.' : 'Ancora da scoprire… si trova oltre un portale, quando avrai aperto tutte le ricette.']);
+      };
+      return cover;
     });
-    return [h('div', 'quest-title', 'Libri di ricette'), ...rows];
+    this.items = covers;
+    this.sel = Math.min(this.sel, covers.length - 1);
+    return [h('div', 'quest-title', 'Libri di ricette'), h('div', 'book-grid', undefined, covers)];
   }
 
   // ---- Patentino Delivery: groceries paid with quiz answers -------------------------------

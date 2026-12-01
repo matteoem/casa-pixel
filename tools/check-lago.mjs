@@ -107,4 +107,25 @@ await d.run('clear');
 const early = await today();
 const log2 = await st(() => window.__casa.log().filter((e) => e.k === 'fish').map((e) => e.d));
 check(d, log2.includes('early') && early.casts === after.casts + 1, 'troppo presto: scappato, lancio contato');
-process.exit((await d.finish()) ? 0 : 1);
+const okLake = await d.finish();
+
+// 4) the shelf: a book with pieces opens, its pieces are then seen (they fill on screen only once)
+{
+  const r = await boot('lago&quasi=india&stanza=salone', { outDir: 'tools/_shots' });
+  await r.page.waitForTimeout(1500);
+  await r.run('clear');
+  await r.run('app ricettario');
+  check(r, (await has(r.page, '.book-cover')) === 5, 'scaffale: 5 libri');
+  await r.page.locator('.book-cover').nth(1).click();
+  await r.page.waitForTimeout(600);
+  check(r, (await has(r.page, '.book-open')) > 0, 'libro aperto');
+  const seen = await r.page.evaluate(() => window.__casa.store.state.books.seen.length);
+  check(r, seen === 11, `pezzi visti dopo averlo aperto: ${seen}`);
+  await r.run('key R');
+  await r.run('shot lago-libro');
+  await r.run('key B');
+  await r.page.waitForTimeout(400);
+  check(r, (await has(r.page, '.book-open')) === 0, 'B chiude il libro');
+  const okShelf = await r.finish();
+  process.exit(okLake && okShelf ? 0 : 1);
+}

@@ -176,7 +176,7 @@ describe('the shelf', () => {
 
 describe('the save', () => {
   it('a new game has empty books', () => {
-    expect(newState().books).toEqual({ pieces: [], casts: null });
+    expect(newState().books).toEqual({ pieces: [], casts: null, seen: [] });
   });
 });
 
@@ -214,5 +214,23 @@ describe('the lake portal', () => {
     expect(placed).toHaveLength(1);
     expect(placed[0]?.room).toBe('cortile');
     expect(withLakePortal(s, normal, 1)).toBe(s);
+  });
+});
+
+describe('pieces seen in the book', () => {
+  it('a piece just found fills on screen once: then it is seen', async () => {
+    const { freshPieces, markSeen } = await import('./books');
+    const s = withPieces(['india:0:0', 'india:1:2', 'messico:0:0']);
+    expect(freshPieces(s, 'india')).toEqual(['india:0:0', 'india:1:2']);
+    const seen = markSeen(s, 'india');
+    expect(freshPieces(seen, 'india')).toEqual([]);
+    expect(freshPieces(seen, 'messico')).toEqual(['messico:0:0']);
+    expect(markSeen(seen, 'india')).toBe(seen);
+  });
+
+  it('an old save without the list: nothing to animate is lost, all its pieces are fresh once', async () => {
+    const { freshPieces } = await import('./books');
+    const old = { ...newState(), books: { pieces: ['praga:0:0'], casts: null } } as unknown as GameState;
+    expect(freshPieces(old, 'praga')).toEqual(['praga:0:0']);
   });
 });
