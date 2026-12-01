@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { newState, type GameState } from './state';
+import {
+  BOOKS,
+  CASTS_PER_DAY,
+  DUPLICATE_COINS,
+  FISH,
+  bookRecipeIds,
+  booksView,
+  cast,
+  castsLeft,
+  catchFish,
+  drawFish,
+  giveBook,
+  lakeOpen,
+  landed,
+  pieceIds,
+} from './books';
+
+const day = (d: number, h = 16) => new Date(2027, 0, d, h);
+/** a fixed sequence of "random" numbers, then repeats the last */
+const seq = (...xs: number[]) => {
+  let i = 0;
+  return () => xs[Math.min(i++, xs.length - 1)] as number;
+};
+const lakeBooks = BOOKS.filter((b) => b.lake);
+const allLakePieces = lakeBooks.flatMap((b) => pieceIds(b.id));
+const withPieces = (pieces: string[], s: GameState = newState()): GameState => ({ ...s, books: { ...s.books, pieces } });
+
+describe('the books', () => {
+  it('five books of four recipes; Christmas is not fished', () => {
+    expect(BOOKS.map((b) => b.id)).toEqual(['natale', 'india', 'messico', 'giappone', 'praga']);
+    for (const b of BOOKS) expect(b.recipes).toHaveLength(4);
+    expect(BOOKS.find((b) => b.id === 'natale')?.lake).toBe(false);
+    expect(lakeBooks).toHaveLength(4);
+  });
+
+  it('every page has three pieces', () => {
+    expect(pieceIds('india')).toHaveLength(12);
+    expect(pieceIds('india')[0]).toBe('india:0:0');
+    expect(allLakePieces).toHaveLength(48);
+  });
+
+  it('the book recipes are known to the book (to keep them out of the level unlocks)', () => {
+    expect(bookRecipeIds()).toContain('pastrami');
+    expect(bookRecipeIds()).toContain('tacchino');
+    expect(bookRecipeIds()).toHaveLength(20);
+  });
+});
+
+describe('the lake', () => {
+  it('opens when every normal recipe is open', () => {
+    const normal = [{ id: 'a', unlock: 1 }, { id: 'b', unlock: 6 }];
+    expect(lakeOpen(newState(), normal, 1)).toBe(false);
+    expect(lakeOpen({ ...newState(), bonusRecipes: ['b'] }, normal, 1)).toBe(true);
+    expect(lakeOpen(newState(), normal, 6)).toBe(true);
+    expect(lakeOpen(newState(), normal, 5)).toBe(false);
+  });
+
+  it(`${CASTS_PER_DAY} casts a day, counted on the cast (an escaped fish counts too)`, () => {
+    let s = newState();
+    expect(castsLeft(s, day(3))).toBe(CASTS_PER_DAY);
+    for (let i = 0; i < CASTS_PER_DAY; i++) s = cast(s, day(3)) as GameState;
+    expect(castsLeft(s, day(3))).toBe(0);
+    expect(cast(s, day(3))).toBeNull();
+    // a new day, new casts
+    expect(castsLeft(s, day(4))).toBe(CASTS_PER_DAY);
+    expect(cast(s, day(4))).not.toBeNull();
+  });
+});
+
+describe('the fish', () => {
+  it('rarer fish want more quizzes and give more', () => {
+    expect([FISH.comune.quizzes, FISH.noncomune.quizzes, FISH.raro.quizzes, FISH.leggendario.quizzes]).toEqual([2, 3, 5, 10]);
+    expect([FISH.comune.pieces, FISH.noncomune.pieces, FISH.raro.pieces]).toEqual([1, 2, 3]);
+  });
+
+  it('drawn by weight: mostly common, legendary rare', () => {
+    expect(drawFish(() => 0)).toBe('comune');
+    expect(drawFish(() => 0.7)).toBe('noncomune');
+    expect(drawFish(() => 0.9)).toBe('raro');
+    expect(drawFish(() => 0.99)).toBe('leggendario');
+  });
+
+  it('landed only with the right answers: one mistake allowed for the legendary only', () => {
+    expect(landed('comune', [true, true])).toBe(true);
+    expect(landed('comune', [true, false])).toBe(false);
+    expect(landed('raro', [true, true, true, true])).toBe(false); // not finished
+    const ten = Array(10).fill(true);
+    expect(landed('leggendario', ten)).toBe(true);
+    expect(landed('leggendario', [false, ...ten.slice(1)])).toBe(true);
+    expect(landed('leggendario', [false, false, ...ten.slice(2)])).toBe(false);
+  });
+});
+
+describe('a catch', () => {
+  it('a common fish: one new piece when the dice say new', () => {
+    const r = catchFish(newState(), 'comune', seq(0, 0));
+    expect(r.got).toEqual([{ piece: allLakePieces[0], duplicate: false }]);
+    expect(r.state.books.pieces).toEqual([allLakePieces[0]]);
+    expect(r.coins).toBe(0);
+  });
+
+  it('a duplicate (2 times out of 3) becomes coins', () => {
+    const s = withPieces([allLakePieces[5] as string]);
+    const r = catchFish(s, 'comune', seq(0.9, 0));
+    expect(r.got).toEqual([{ piece: allLakePieces[5], duplicate: true }]);
+    expect(r.coins).toBe(DUPLICATE_COINS);
+    expect(r.state.coins).toBe(s.coins + DUPLICATE_COINS);
+    expect(r.state.books.pieces).toEqual(s.books.pieces);
+  });
+
+  it('nothing owned yet: never a duplicate', () => {
+    const r = catchFish(newState(), 'comune', seq(0.9, 0));
+    expect(r.got[0]?.duplicate).toBe(false);
+  });
+
+  it('a full page opens its recipe; the full book gives its prize to the backpack, marked new', () => {
+    const india = pieceIds('india');
+    let s = withPieces(india.slice(0, 2));
+    let r = catchFish(s, 'comune', seq(0, 0)); // a new piece, the first one missing: india:0:2
+    expect(r.state.books.pieces).toContain('india:0:2');
+    expect(r.pages).toEqual(['curry-ceci']);
+    expect(r.state.bonusRecipes).toContain('curry-ceci');
+    // the whole book but one piece
+    s = withPieces(india.slice(0, 11));
+    r = catchFish(s, 'comune', seq(0, 0));
+    expect(r.books).toEqual(['india']);
+    expect(r.state.home?.backpack.some((b) => b.sprite === 'gen:indianLantern')).toBe(true);
+    expect(r.state.newPieces.length).toBe(s.newPieces.length + 1);
+  });
+
+  it('the legendary fish: a whole page she is missing', () => {
+    const r = catchFish(newState(), 'leggendario', seq(0));
+    expect(r.got.every((g) => !g.duplicate)).toBe(true);
+    expect(r.pages).toHaveLength(1);
+    expect(r.got).toHaveLength(3);
+  });
+
+  it('the legendary fish with a half page: completes it, no duplicates', () => {
+    const s = withPieces(['india:0:0', 'india:0:1', ...pieceIds('messico'), ...pieceIds('giappone'), ...pieceIds('praga'), ...pieceIds('india').slice(3)]);
+    const r = catchFish(s, 'leggendario', seq(0));
+    expect(r.got).toEqual([{ piece: 'india:0:2', duplicate: false }]);
+    expect(r.books).toEqual(['india']);
+  });
+
+  it('everything found: all duplicates, all coins', () => {
+    const s = withPieces(allLakePieces);
+    const r = catchFish(s, 'raro', seq(0, 0, 0, 0, 0, 0));
+    expect(r.got.every((g) => g.duplicate)).toBe(true);
+    expect(r.coins).toBe(3 * DUPLICATE_COINS);
+  });
+});
+
+describe('Christmas', () => {
+  it('the book comes whole: four recipes open, the prize in the backpack', () => {
+    const s = giveBook(newState(), 'natale');
+    expect(s.books.pieces).toEqual(expect.arrayContaining(pieceIds('natale')));
+    expect(s.bonusRecipes).toEqual(expect.arrayContaining(['tacchino', 'lasagne', 'struffoli', 'cotechino']));
+    expect(s.home?.backpack.some((b) => b.sprite === 'gen:gingerHouse')).toBe(true);
+    // twice: nothing new
+    expect(giveBook(s, 'natale')).toBe(s);
+  });
+});
+
+describe('the shelf', () => {
+  it('per book: pieces of each page, the recipes open, complete or not', () => {
+    const s = withPieces(['india:0:0', 'india:0:1', 'india:0:2', 'india:1:0']);
+    const india = booksView(s).find((b) => b.id === 'india');
+    expect(india?.pages.map((p) => p.have)).toEqual([3, 1, 0, 0]);
+    expect(india?.pages[0]?.open).toBe(true);
+    expect(india?.complete).toBe(false);
+    expect(booksView(giveBook(newState(), 'natale')).find((b) => b.id === 'natale')?.complete).toBe(true);
+  });
+});
+
+describe('the save', () => {
+  it('a new game has empty books', () => {
+    expect(newState().books).toEqual({ pieces: [], casts: null });
+  });
+});
