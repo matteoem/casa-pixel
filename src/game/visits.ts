@@ -165,6 +165,22 @@ export async function meetGuest(): Promise<void> {
     store.set(welcome(store.state, now()));
     logEvent('visit', `welcome ${who}`);
     sfx.door();
+    // the very first visit: how it works (once, whoever comes first)
+    if (!store.state.tipsSeen.includes('visite')) {
+      store.set({ ...store.state, tipsSeen: [...store.state.tipsSeen, 'visite'] });
+      const { hud: h2, modals: m2 } = services();
+      await think(
+        h2,
+        m2,
+        line(`visita.${who}.primaVolta`, [
+          'Da adesso passo a trovarti ogni tanto!',
+          'Più tempo passiamo insieme, più crescono i cuori ♥: e a ogni cuore pieno ti porto un regalo.',
+          'Nella Rubrica, sul telefono, vedi a che punto siamo.',
+          'E scrivimi o chiamami quando vuoi: nei Messaggi adesso ci siamo tutti.',
+        ]),
+        content().portraits?.[`${who}-normale`],
+      );
+    }
     return afterGain(who, before);
   }
   const opts = ['Chiacchiera', ...(v.special ? [] : [SPECIAL[who]]), 'Niente'];

@@ -194,6 +194,11 @@ export function openTree(hud: HTMLElement, modals: ModalStack): Promise<void> {
       logEvent('tree', `place ${id}`);
       sfx.confirm();
       hand = null;
+      // the first garland: it can be bent (otherwise she may never find out)
+      if (CHAIN_LENGTH[id] && !store.state.tipsSeen.includes('albero-catena')) {
+        store.set({ ...store.state, tipsSeen: [...store.state.tipsSeen, 'albero-catena'] });
+        void say(["Trascina le lampadine una per una per piegare il filo intorno all'albero!", 'Con la croce: A sopra una lampadina per prenderla, poi le frecce.']);
+      }
       return true;
     };
 
