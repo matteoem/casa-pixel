@@ -14,6 +14,8 @@ Se quel file non c'è, chiedi all'utente di clonare il repo privato in `referenc
 - `npm test`: Vitest sulla logica pura.
 - `check.bat`: typecheck + test + build. Lancialo prima di dichiarare finito un lavoro.
 - Da browser si gioca come un emulatore Game Boy: frecce = croce, **Z = A**, **X = B**, **Invio = Start** (telefono). Non aggiungere altre scorciatoie.
+- **Per provare il gioco usa il pilota**: `node tools/drive.mjs "<parametri>" "<comandi>"` (con `npm run dev` attivo). Avvio, parola segreta e slot li fa da solo, sempre con `?veloce` (animazioni e attese ridotte); i controlli si fanno sul **registro degli eventi** (`expect <tipo> [testo]`, `until <tipo>`, `no <tipo>`) invece che a occhio sugli screenshot (`shot <nome>` resta per la grafica, in `tools/_shots/`). Esce con 1 se un controllo fallisce o se c'è un errore JavaScript. Elenco dei comandi in testa al file; si usa anche come modulo (`boot()`), vedi `tools/check-dialog-queue.mjs`.
+- Registro degli eventi (`core/eventLog.ts`, `game/log.ts`): ultimi 300 eventi in `localStorage` (`casa:registro`): stanze, interazioni, dialoghi, app, pacchi, ricompense, ingresso, errori JS. Solo tipi e id, **mai i testi personali**. Lei lo copia da Impostazioni › Opzioni avanzate › "Copia registro"; in sviluppo `window.__casa.log()` e `window.__casa.idle()`. Per un evento nuovo: `logEvent('tipo', 'dettaglio')`.
 - `node tools/play.mjs <url> <outDir> "<script>"`: pilota il gioco in Edge headless e fa screenshot (token: U D L R A B P, w<ms>, s<nome>).
 - `node tools/check-rotate.mjs <url>`: regressione dell'avviso "Gira il telefono".
 - `node tools/check-dialog-queue.mjs [url]`: regressione del blocco "primo trofeo mentre la poltrona parla" (due dialoghi insieme: ora si mettono in coda).

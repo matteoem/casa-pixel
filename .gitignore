@@ -12,3 +12,6 @@ reference/
 .env
 .env.*
 __pycache__/
+
+# screenshots of the test pilot (tools/drive.mjs)
+tools/_shots/

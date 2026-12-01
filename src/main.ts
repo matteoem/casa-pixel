@@ -1,4 +1,6 @@
+import './game/pace';
 import '@fontsource/jersey-15/400.css';
+import { installErrorLog, logEvent, readLog } from './game/log';
 import * as Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config';
 import { content, fetchSealed, passphraseSkipped, savedPassphrase, skipPassphrase, unlock } from './content/bundle';
@@ -36,6 +38,9 @@ import { captureInstallPrompt, installGuideIfNeeded } from './ui/install';
 
 captureInstallPrompt();
 import { Phone } from './ui/phone';
+
+// every JavaScript error goes in the event log, from the very start
+installErrorLog();
 
 const app = document.getElementById('app') as HTMLElement;
 const hud = document.createElement('div');
@@ -87,6 +92,7 @@ provideServices({
   ready: initContent().finally(() => document.body.classList.add('ready')),
 });
 
+logEvent('boot', `slot ${store.slot}${store.loaded.source !== 'slot' ? ` (${store.loaded.source})` : ''} ${location.search}`);
 mountBadge(hud, (l) => store.subscribe(l));
 mountGiftButton(hud, (l) => store.subscribe(l));
 mountQuestHud(hud, (l) => store.subscribe(l), () => services().phone.openApp('promemoria'));
@@ -110,6 +116,7 @@ function announceTrophies(): void {
   void (async () => {
     for (const id of t.newly) {
       const trophy = TROPHIES.find((x) => x.id === id);
+      logEvent('trophy', id);
       if (trophy) await celebrate(`Trofeo: ${trophy.name}!`, 'Ti aspetta nella Hall of Fame');
     }
     if (first) {
@@ -121,6 +128,7 @@ function announceUnlocks(): void {
   const r = checkUnlocks(store.state);
   if (!r.newly.length) return;
   store.set(r.state);
+  logEvent('unlock', r.newly.join(','));
   const labels = UNLOCKS.filter((u) => r.newly.includes(u.id)).map((u) => u.label);
   sfx.sparkle();
   services().toast(`Novità: ${labels.join(', ')}!`);
@@ -150,7 +158,26 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 // dev only: lets the headless checks inspect the audio
-if (import.meta.env.DEV) (window as unknown as { __casa: unknown }).__casa = { music, game, store, pending: () => [...pendingQuestObjects()], phone: () => services().phone, interact };
+if (import.meta.env.DEV) {
+  (window as unknown as { __casa: unknown }).__casa = {
+    music,
+    game,
+    store,
+    pending: () => [...pendingQuestObjects()],
+    phone: () => services().phone,
+    interact,
+    log: readLog,
+    /**
+     * Nothing waiting for her (no dialog, no panel over the game or over the phone) and she is
+     * not walking: the test scripts wait for this instead of sleeping. The phone may be open.
+     */
+    idle: () => {
+      const house = game.scene.getScene('House') as unknown as { moving?: boolean; sliding?: boolean } | null;
+      const panels = [...document.querySelectorAll('.veil')].filter((v) => !v.classList.contains('veil-phone'));
+      return !services().dialog.isOpen && panels.length === 0 && !house?.moving && !house?.sliding;
+    },
+  };
+}
 
 /** Every reward, wherever it comes from, is seen and heard: "+N" by the badge, a party on level up. */
 function watchRewards(): void {
@@ -162,6 +189,7 @@ function watchRewards(): void {
     prev = s;
     if (s === before) return;
     if (s.xp > before.xp) floatReward(`+${s.xp - before.xp} XP`, 'xp');
+    if (s.xp !== before.xp || s.coins !== before.coins) logEvent('reward', `xp ${before.xp}->${s.xp} coins ${before.coins}->${s.coins}`);
     // the day is full (quizzes and scheda): the small party, and the stamp on the calendar
     const today = dayKey(now());
     if (s.streakDays.includes(today) && !before.streakDays.includes(today)) void celebrate('Giornata completa!', `+${FULL_DAY_COINS} monetine · il timbro ti aspetta sul Calendario`);

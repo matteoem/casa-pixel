@@ -1,3 +1,4 @@
+import { logEvent } from '../game/log';
 import { sfx } from '../audio/sfx';
 import { h } from './modal';
 
@@ -59,6 +60,7 @@ export function sparkleBurst(target: Element | { x: number; y: number }, count =
 
 /** Full-screen celebration: rays, sparkles, a big title. Tap (or wait) to continue. */
 export function celebrate(title: string, subtitle = ''): Promise<void> {
+  logEvent('party', title);
   if (!hudRoot) return Promise.resolve();
   const root = hudRoot;
   return new Promise((resolve) => {

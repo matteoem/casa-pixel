@@ -1,3 +1,4 @@
+import { logEvent } from '../game/log';
 import { sfx } from '../audio/sfx';
 
 /**
@@ -41,6 +42,7 @@ export class DialogBox {
       this.queue.push({ pages, onDone });
       return;
     }
+    logEvent('dialog', `open ${pages.length}p`);
     this.pages = pages;
     this.page = 0;
     this.onDone = onDone ?? null;
@@ -65,6 +67,7 @@ export class DialogBox {
   }
 
   close(): void {
+    if (!this.box.hidden) logEvent('dialog', 'close');
     this.stopTimer();
     this.box.hidden = true;
     const done = this.onDone;

@@ -1,3 +1,4 @@
+import { logEvent } from '../game/log';
 import * as Phaser from 'phaser';
 import { PLAYER_SHEET_KEY, furnitureTexture } from '../art/textures';
 import { hasSprite } from '../art/sprites';
@@ -504,6 +505,7 @@ export class HouseScene extends Phaser.Scene {
     const regionY = cam.scrollY + dy * GAME_HEIGHT;
 
     const old = this.room;
+    logEvent('room', target.id);
     this.room = this.buildRoom(target, regionX, regionY);
     const arrive = this.worldOf(door.arrive.x, door.arrive.y);
 
@@ -542,7 +544,8 @@ export class HouseScene extends Phaser.Scene {
     cam.once('camerafadeoutcomplete', () => {
       const old = this.room;
       this.lighting = lightingAt(gameNow());
-      this.room = this.buildRoom(target, old.regionX, old.regionY);
+      logEvent('room', target.id);
+    this.room = this.buildRoom(target, old.regionX, old.regionY);
       for (const o of old.objects) o.destroy();
       this.placePlayer(x, y, facing);
       cam.fadeIn(350, 200, 170, 255);

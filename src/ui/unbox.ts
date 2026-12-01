@@ -1,3 +1,4 @@
+import { logEvent } from '../game/log';
 import { spriteUrl } from '../art/sprites';
 import { sfx } from '../audio/sfx';
 import { sparkleBurst } from './juice';
@@ -9,6 +10,7 @@ import { h, type Modal, type ModalStack } from './modal';
  * tap / A goes on only once the show is over.
  */
 export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string; readonly box?: { readonly closed: string; readonly open: string } }): Promise<void> {
+  logEvent('unbox', item.name);
   return new Promise((resolve) => {
     // the generated box, closed; it pops open on the reveal
     const box = Object.assign(h('img', 'unbox-parcel'), { src: item.box?.closed ?? spriteUrl('furniture', 'parcelClosed'), alt: '' });
@@ -49,6 +51,7 @@ export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly nam
       for (const t of timers) window.clearTimeout(t);
       modals.remove(modal);
       veil.remove();
+      logEvent('unbox', 'close');
       resolve();
     };
     const modal: Modal = { onKey: (k) => (k === 'a' || k === 'b' || k === 'start' ? close() : undefined) };

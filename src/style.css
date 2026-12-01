@@ -3769,3 +3769,14 @@ body.arranging .tutorial-goal {
 .stat.trophy-row {
   justify-content: flex-start;
 }
+
+/* ?veloce (development only, game/pace.ts): the tests do not wait for the animations */
+.veloce *,
+.veloce *::before,
+.veloce *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+}

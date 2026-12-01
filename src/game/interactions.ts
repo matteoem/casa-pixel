@@ -1,3 +1,4 @@
+import { logEvent } from './log';
 import { TROPHIES } from '../core/trophies';
 import { content, line } from '../content/bundle';
 import { vacuumHolder } from './vacuum';
@@ -78,6 +79,7 @@ export function variantLines(key: string, fallback: readonly string[] = [], vars
 }
 
 export async function interact(id: string): Promise<void> {
+  logEvent('interact', id);
   if (id === 'poltrona') return registerScheda();
   if (id.startsWith('poster:')) {
     const it = content().shop?.find((x) => x.id === id.slice(7));

@@ -1,3 +1,4 @@
+import { logEvent } from './log';
 import { INGREDIENTS, SPOILS_AFTER } from '../content/cookbook';
 import { missedDays, neglectOf, spoil, todayGoal, wakeAfterAbsence, type Neglect } from '../core/daily';
 import { streakOf } from '../core/streak';
@@ -28,9 +29,15 @@ export async function checkIn(): Promise<void> {
   const day = dayKey(t);
   // back after missed days: a new game day starts (the house is not as she left it)
   const woke = wakeAfterAbsence(store.state, t);
-  if (woke !== store.state) store.set(woke);
+  if (woke !== store.state) {
+    store.set(woke);
+    logEvent('wake', `game day ${woke.calendar.day}`);
+  }
   const spoiled = spoil(store.state, t, SPOILS_AFTER);
-  if (spoiled.lost.length) store.set(spoiled.state);
+  if (spoiled.lost.length) {
+    store.set(spoiled.state);
+    logEvent('spoil', spoiled.lost.join(','));
+  }
   const s = store.state;
   const neglect = neglectOf(s, t);
   let seen: string | null = null;
@@ -40,6 +47,7 @@ export async function checkIn(): Promise<void> {
     // shown again: no harm
   }
   if (seen === day && neglect === 0 && !spoiled.lost.length) return;
+  logEvent('goal', `neglect ${neglect}`);
   await showDayGoal(hud, modals, {
     goal: todayGoal(s, t),
     streak: streakOf(s.streakDays, day),

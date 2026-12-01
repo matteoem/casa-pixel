@@ -1,3 +1,4 @@
+import { logEvent } from '../game/log';
 import { h, type MenuKey, type Modal, type ModalStack } from './modal';
 
 /**
@@ -97,6 +98,7 @@ export function choose(
 // ---- thought bubble with portrait --------------------------------------------------------
 
 export function think(hud: HTMLElement, modals: ModalStack, lines: readonly string[], portrait?: string): Promise<void> {
+  logEvent('think', `${lines.length} righe`);
   return new Promise((resolve) => {
     if (lines.length === 0) return resolve();
     let i = 0;

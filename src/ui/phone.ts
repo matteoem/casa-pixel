@@ -1,3 +1,4 @@
+import { logEvent, logText } from '../game/log';
 import HAND_URL from '../assets/title/hand.png';
 import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
 import { TROPHIES } from '../core/trophies';
@@ -284,6 +285,7 @@ export class Phone implements Modal {
 
   close(): void {
     if (unwrapping) return;
+    if (this.veil) logEvent('app', 'close');
     if (this.veil) {
       sfx.close();
       emit('phoneClosed');
@@ -349,6 +351,7 @@ export class Phone implements Modal {
   }
 
   private go(view: AppId | 'home' | 'foto'): void {
+    logEvent('app', view);
     if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
     if (view === 'home') this.sel = this.homeSel;
@@ -412,6 +415,15 @@ export class Phone implements Modal {
       setCloudToken(tokenInput.value || null);
       msg.textContent = tokenInput.value ? 'Token salvato.' : 'Token a mano tolto: uso quello della frase segreta.';
     };
+    // what happened lately on this phone (no personal texts): to send when something goes wrong
+    const copyLog = h('button', 'picker-cancel', 'Copia registro (se qualcosa non va)');
+    copyLog.onclick = () => {
+      const text = logText();
+      void navigator.clipboard?.writeText(text).then(
+        () => (msg.textContent = 'Registro copiato: incollalo in un messaggio.'),
+        () => (msg.textContent = 'Non riesco a copiarlo da qui.'),
+      );
+    };
     const backupBtn = h('button', 'picker-ok', 'Backup ora');
     const outcome: Record<string, string> = {
       behind: "Non salvato: online c'è una copia con più progressi (non la sovrascrivo).",
@@ -432,6 +444,7 @@ export class Phone implements Modal {
       saveName,
       tokenInput,
       h('div', 'panel-buttons settings-buttons', undefined, [saveToken, backupBtn]),
+      copyLog,
     );
     // audio: volumes and track
     const a = audioSettings();
@@ -902,6 +915,7 @@ export class Phone implements Modal {
     const stampNow = toCollect(store.state, t).some((x) => x.kind === 'stamp') && v.cells.some((c) => c.key === key);
     if (stampNow) {
       store.set(markStampSeen(store.state, t));
+      logEvent('collect', 'stamp');
       window.setTimeout(() => sfx.confirm(), 350);
     }
     const body = h('div', 'app-body');
@@ -964,6 +978,7 @@ export class Phone implements Modal {
         const r = claimStreakReward(store.state, g.days, now());
         if (!r) return;
         store.set(r.state);
+        logEvent('collect', `streak ${g.days}`);
         const idx = el ? this.items.indexOf(el) : -1;
         if (el) await unwrap(el, g.sprite ? furnitureDataUrl(g.sprite) : giftUrl(g.big ? 'big' : 'medium', true));
         // the big show, right here: the piece goes straight into the backpack
@@ -1037,6 +1052,7 @@ export class Phone implements Modal {
       return;
     }
     store.set(r.state);
+    logEvent('collect', `advent ${day}`);
     if (cell) await unwrap(cell, giftUrl('small', true));
     await unbox(this.hud, this.modals, { name: r.item.name, image: furnitureDataUrl(r.item.sprite), note: `Casella ${day}! Nello zaino: lo posi da Arreda.`, box: { closed: giftUrl('small'), open: giftUrl('small', true) } });
     this.go('avvento');
@@ -1074,7 +1090,10 @@ export class Phone implements Modal {
     // the pieces she never had before come first, marked new (the dot on the app goes away)
     const fresh = new Set(store.state.newPieces);
     const bag = [...home.backpack.filter((it) => fresh.has(it.sprite)), ...home.backpack.filter((it) => !fresh.has(it.sprite))];
-    if (fresh.size) store.set(seenNewPieces(store.state));
+    if (fresh.size) {
+      store.set(seenNewPieces(store.state));
+      logEvent('seen', `new pieces ${[...fresh].join(',')}`);
+    }
     for (const it of bag) {
       body.append(
         this.row(...this.pieceLook(it), fresh.has(it.sprite) ? '✨ Nuovo! Posalo in questa stanza' : 'Posalo in questa stanza', fresh.has(it.sprite) ? 'fresh' : '', () => {
