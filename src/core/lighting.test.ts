@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lightingAt } from './lighting';
+import { lightingAt, roomLighting } from './lighting';
 
 const at = (h: number, m = 0) => new Date(2026, 10, 30, h, m);
 
@@ -39,5 +39,21 @@ describe('lightingAt', () => {
     expect(lightingAt(at(6)).phase).toBe('morning');
     expect(lightingAt(at(9, 59)).phase).toBe('morning');
     expect(lightingAt(at(10)).phase).toBe('day');
+  });
+});
+
+describe('indoors it is never dark', () => {
+  it('in the house the evening has no dark veil, but the lamps are on and the windows show the night', () => {
+    const l = roomLighting(lightingAt(at(22)), 'salone');
+    expect(l.tintAlpha).toBe(0);
+    expect(l.lampsOn).toBe(true);
+    expect(l.windowsNight).toBe(true);
+    expect(roomLighting(lightingAt(at(22)), 'grotta').tintAlpha).toBe(0);
+  });
+
+  it('only the garden gets dark: her lamps out there light it', () => {
+    const l = roomLighting(lightingAt(at(22)), 'cortile');
+    expect(l.tintAlpha).toBeGreaterThan(0);
+    expect(l.lampsOn).toBe(true);
   });
 });

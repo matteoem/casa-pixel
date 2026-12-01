@@ -1,6 +1,7 @@
 /**
- * The house follows the real clock: daylight during the day, a warm evening after 18:00
- * (when she usually plays), deep blue night later on. Pure: give it a Date, get the look.
+ * The time of day, as a look: daylight, a warm evening after 18:00, deep blue night later on
+ * (the house gives it the game day's phase). Indoors the dark veil is left out: see roomLighting.
+ * Pure: give it a Date, get the look.
  */
 export type Phase = 'morning' | 'day' | 'evening' | 'night';
 
@@ -33,4 +34,16 @@ export function phaseAt(date: Date): Phase {
 export function lightingAt(date: Date): Lighting {
   const phase = phaseAt(date);
   return { phase, ...LOOKS[phase] };
+}
+
+/** The rooms out in the open: only there the evening and the night get dark. */
+const OUTDOORS: ReadonlySet<string> = new Set(['cortile', 'esterno']);
+
+/**
+ * The look of a room: indoors it is never dark (she often plays in the evening: a dark screen spoils
+ * it), but the lamps still come on and the windows show the night; the garden follows the hour, and
+ * the lamps she puts there light it.
+ */
+export function roomLighting(base: Lighting, room: string): Lighting {
+  return OUTDOORS.has(room) ? base : { ...base, tint: 0xffffff, tintAlpha: 0 };
 }

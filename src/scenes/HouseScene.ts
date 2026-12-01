@@ -5,7 +5,7 @@ import { hasSprite } from '../art/sprites';
 import type { TileKey } from '../art/tiles';
 import { GAME_HEIGHT, GAME_WIDTH, SCREEN_TILES_H, SCREEN_TILES_W, TILE_SIZE as T, WALL_ROWS } from '../config';
 import { FLAVOR } from '../content/flavor';
-import { lightingAt, type Lighting } from '../core/lighting';
+import { lightingAt, roomLighting, type Lighting } from '../core/lighting';
 import { sfx, vacuumHum } from '../audio/sfx';
 import { INGREDIENTS } from '../content/cookbook';
 import { neglectOf, type Neglect } from '../core/daily';
@@ -828,11 +828,12 @@ export class HouseScene extends Phaser.Scene {
       for (const x of def.windows ?? []) this.addGlow(ox + x * T + 8, oy + T + 2, 34, add, 0xfff4dc, 0.35);
     }
 
-    // time-of-day tint over the whole screen region
-    if (this.lighting.tintAlpha > 0) {
+    // time-of-day tint over the whole screen region: only out in the garden (indoors never dark)
+    const look = roomLighting(this.lighting, def.id);
+    if (look.tintAlpha > 0) {
       add(
         this.add
-          .rectangle(regionX, regionY, GAME_WIDTH, GAME_HEIGHT, this.lighting.tint, this.lighting.tintAlpha)
+          .rectangle(regionX, regionY, GAME_WIDTH, GAME_HEIGHT, look.tint, look.tintAlpha)
           .setOrigin(0, 0)
           .setBlendMode(Phaser.BlendModes.MULTIPLY)
           .setDepth(DEPTH_TINT),
