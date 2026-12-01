@@ -172,7 +172,7 @@ export function defaultHome(rooms: Rooms): HomeState {
   for (const def of Object.values(rooms)) {
     if (!def) continue;
     def.placements.forEach((p, i) => {
-      if (!p.fixed) placed.push({ uid: defaultUid(def.id, p, i), sprite: p.sprite, room: def.id, x: p.x, y: p.y, ...(p.turn ? { turn: p.turn } : {}) });
+      if (!p.fixed && !p.retired) placed.push({ uid: defaultUid(def.id, p, i), sprite: p.sprite, room: def.id, x: p.x, y: p.y, ...(p.turn ? { turn: p.turn } : {}) });
     });
   }
   return { placed, backpack: [], known: Object.keys(rooms) as RoomId[] };

@@ -13,7 +13,8 @@ const salone: RoomDef = {
   width: 17,
   height: 11,
   floor: ['floorCotto0', 'floorCotto1', 'floorCotto2'],
-  windows: [6],
+  // no window in the back wall: more room for what she hangs
+  windows: [],
   doors: [
     { x: 3, y: 2, to: 'camera', arrive: { x: 5, y: 7, facing: 'up' } },
     { x: 13, y: 2, to: 'cucina', arrive: { x: 8, y: 8, facing: 'up' } },
@@ -22,8 +23,9 @@ const salone: RoomDef = {
   placements: [
     // on the back wall
     { id: 'sconce', sprite: 'gen:sconce', x: 2, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
-    { id: 'wallClock', sprite: 'gen:wallClock', x: 4, y: 0, dy: 13, layer: 'wall', interact: 'orologio' },
-    { id: 'painting', sprite: 'gen:painting', x: 7, y: 0, w: 2, dy: 12, layer: 'wall', interact: 'quadro' },
+    // retired: barer walls at the start (the painting is in the shop); kept for the saves that have them
+    { id: 'wallClock', sprite: 'gen:wallClock', x: 4, y: 0, dy: 13, layer: 'wall', interact: 'orologio', retired: true },
+    { id: 'painting', sprite: 'gen:painting', x: 7, y: 0, w: 2, dy: 12, layer: 'wall', interact: 'quadro', retired: true },
     { id: 'sconce2', sprite: 'gen:sconce', x: 9, y: 1, layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } },
     { sprite: 'gen:slidingGlass', x: 10, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
     { sprite: 'gen:slidingGlass', x: 11, y: 0, layer: 'wall', interact: 'scorrevole', fixed: true },
@@ -131,7 +133,7 @@ const corridoio: RoomDef = {
     { id: 'cookingPot', sprite: 'gen:cookingPot', x: 4, y: 3, layer: 'surface', interact: 'pentola' },
     { id: 'towelStack2', sprite: 'gen:towelStack', x: 5, y: 3, layer: 'surface', interact: 'asciugamani' },
     { id: 'smallPlant', sprite: 'gen:smallPlant', x: 6, y: 3, layer: 'surface', interact: 'pianta' },
-    { id: 'painting', sprite: 'gen:painting', x: 7, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'quadro' },
+    { id: 'painting', sprite: 'gen:painting', x: 7, y: 0, w: 2, dy: 10, layer: 'wall', interact: 'quadro', retired: true },
   ],
 };
 

@@ -33,8 +33,8 @@ describe('room geometry', () => {
 
   it('facing the back wall examines what hangs on it', () => {
     expect(interactionAt(cucina, 7, 2)).toBe('portaIngresso');
-    expect(interactionAt(salone, 6, 2)).toBe('finestra');
-    expect(interactionAt(salone, 8, 2)).toBe('quadro');
+    expect(interactionAt(cucina, 5, 2)).toBe('finestra');
+    expect(interactionAt(salone, 2, 2)).toBe('applique');
     expect(interactionAt(salone, 5, 2)).toBe('muro');
   });
 

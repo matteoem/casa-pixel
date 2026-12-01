@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pullSave, pushSave, savePath, type CloudConfig, type FetchLike } from './cloud';
+import { SAVE_VERSION } from './saves';
 import { applyScheda, newState } from './state';
 
 const cfg: CloudConfig = { token: 'tok', owner: 'me', repo: 'saves', path: 'save.json' };
@@ -45,7 +46,7 @@ describe('cloud backup (GitHub contents API)', () => {
     const old = { version: 1, xp: 50, coins: 5 };
     await gh.fetch('x', { method: 'PUT', headers: { Authorization: 'Bearer tok' }, body: JSON.stringify({ content: btoa(JSON.stringify(old)) }) });
     const back = await pullSave(gh.fetch, cfg);
-    expect([back?.version, back?.xp, back?.parcels]).toEqual([3, 50, []]);
+    expect([back?.version, back?.xp, back?.parcels]).toEqual([SAVE_VERSION, 50, []]);
   });
 
   it('each game has its own file online: a new game never collides with an old one', () => {

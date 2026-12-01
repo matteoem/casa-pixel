@@ -26,6 +26,7 @@ export const FURNITURE_SHOP: readonly CatalogEntry[] = [
   { id: 'applique', sprite: 'gen:sconce', name: 'Applique', price: 35, template: { layer: 'wall', interact: 'applique', light: { r: 44, cx: 8, cy: 9 } } },
   { id: 'orologio', sprite: 'gen:wallClock', name: 'Orologio da parete', price: 30, template: { layer: 'wall', dy: 13, interact: 'orologio' } },
   { id: 'quadretti', sprite: 'gen:framedPictures', name: 'Quadretti', price: 35, template: { layer: 'wall', w: 2, dy: 1, interact: 'quadretti' } },
+  { id: 'quadroDorato', sprite: 'gen:painting', name: 'Quadro con la cornice dorata', price: 45, template: { layer: 'wall', w: 2, dy: 12, interact: 'quadro' } },
   { id: 'comodino', sprite: 'gen:nightstand', name: 'Comodino', price: 40, template: { interact: 'comodino', surface: { dy: -11 } } },
   { id: 'mobiletto', sprite: 'gen:credenza', name: 'Credenza', price: 45, template: { interact: 'credenze', surface: { dy: -9 } } },
   { id: 'mobile', sprite: 'gen:cabinet', name: 'Mobile di legno', price: 50, template: { interact: 'mobile', surface: { dy: -21 } } },

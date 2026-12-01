@@ -133,6 +133,39 @@ describe('version 3: the furniture was redrawn on the grid', () => {
   });
 });
 
+describe('version 4: barer walls (two gold-framed paintings and the clock out of the starting house)', () => {
+  it('if she still has them on the walls they go to the backpack (hers, she can hang them again); the rest stays', () => {
+    const v3 = {
+      ...newState(),
+      version: 3,
+      home: {
+        placed: [
+          { uid: 'salone:painting', sprite: 'gen:painting', room: 'salone', x: 7, y: 0 },
+          { uid: 'salone:wallClock', sprite: 'gen:wallClock', room: 'salone', x: 4, y: 0 },
+          { uid: 'corridoio:painting', sprite: 'gen:painting', room: 'corridoio', x: 7, y: 0 },
+          { uid: 'salone:sconce', sprite: 'gen:sconce', room: 'salone', x: 2, y: 1 },
+          { uid: 'gen:fairyLights#1', sprite: 'gen:fairyLights', room: 'salone', x: 7, y: 0 },
+        ],
+        backpack: [{ uid: 'gen:radio#1', sprite: 'gen:radio' }],
+        known: ['salone', 'corridoio'],
+      },
+    };
+    const s = migrate(v3);
+    expect(s.home?.placed.map((p) => p.uid)).toEqual(['salone:sconce', 'gen:fairyLights#1']);
+    expect(s.home?.backpack).toEqual([
+      { uid: 'gen:radio#1', sprite: 'gen:radio' },
+      { uid: 'salone:painting', sprite: 'gen:painting' },
+      { uid: 'salone:wallClock', sprite: 'gen:wallClock' },
+      { uid: 'corridoio:painting', sprite: 'gen:painting' },
+    ]);
+    expect(s.home?.known).toEqual(['salone', 'corridoio']);
+  });
+
+  it('a house never arranged (null) stays null: the new starting house simply has fewer things', () => {
+    expect(migrate({ ...newState(), version: 3, home: null }).home).toBeNull();
+  });
+});
+
 it('a new game is born at the current version', () => {
   expect(newState().version).toBe(SAVE_VERSION);
 });

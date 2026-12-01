@@ -21,6 +21,21 @@ const room: RoomDef = {
 };
 const rooms = { camera: room };
 
+describe('pieces retired from the starting house', () => {
+  const withRetired: RoomDef = { ...room, placements: [...room.placements, { id: 'oldPainting', sprite: 'framedPictures', x: 1, y: 0, layer: 'wall', retired: true }] };
+  it('a new house does not have them, and resetting the room does not bring them back', () => {
+    const rs = { camera: withRetired };
+    expect(defaultHome(rs).placed.map((p) => p.uid)).not.toContain('camera:oldPainting');
+    expect(resetRoom(defaultHome(rs), 'camera', rs).placed.map((p) => p.uid)).not.toContain('camera:oldPainting');
+  });
+  it('one she still has keeps its look and place on the wall (its settings stay in the room)', () => {
+    const rs = { camera: withRetired };
+    const home: HomeState = { ...defaultHome(rs), placed: [...defaultHome(rs).placed, { uid: 'camera:oldPainting', sprite: 'framedPictures' as const, room: 'camera' as const, x: 1, y: 0 }] };
+    const p = composeRoom(withRetired, home, rs).placements.find((x) => x.x === 1 && x.y === 0 && x.sprite === 'framedPictures');
+    expect(p?.layer).toBe('wall');
+  });
+});
+
 describe('the house as she arranged it', () => {
   it('at first everything is where the real floor plan puts it; fixed pieces are not items', () => {
     const home = defaultHome(rooms);

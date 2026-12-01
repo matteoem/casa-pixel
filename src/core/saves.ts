@@ -20,7 +20,7 @@ export interface KeyValueStore {
   keys(): string[];
 }
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SLOTS = [1, 2, 3] as const;
 export type Slot = (typeof SLOTS)[number];
 export const COPIES_KEPT = 7;
@@ -67,6 +67,23 @@ const STEPS: Record<number, (s: Json) => Json> = {
     const bought = (home.placed ?? []).filter((p) => !houseOwn(p.uid)).map(({ room: _r, x: _x, y: _y, ...rest }) => rest);
     const kept = (home.backpack ?? []).filter((b) => !houseOwn(b.uid));
     return { ...s, home: { placed: [], backpack: [...kept, ...bought], known: [] } };
+  },
+  // 3 -> 4: barer walls: the two gold-framed paintings and the clock left the starting house; if
+  // they are still on her walls they go to the backpack (still hers), once
+  3: (s) => {
+    const home = s.home as { placed?: Json[]; backpack?: Json[] } | null | undefined;
+    if (!home) return s;
+    const retired = new Set(['salone:painting', 'salone:wallClock', 'corridoio:painting']);
+    const out = (home.placed ?? []).filter((p) => retired.has(p.uid as string));
+    if (!out.length) return s;
+    return {
+      ...s,
+      home: {
+        ...home,
+        placed: (home.placed ?? []).filter((p) => !retired.has(p.uid as string)),
+        backpack: [...(home.backpack ?? []), ...out.map(({ room: _r, x: _x, y: _y, ...rest }) => rest)],
+      },
+    };
   },
 };
 

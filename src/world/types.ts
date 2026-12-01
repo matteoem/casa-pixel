@@ -51,6 +51,11 @@ export interface Placement {
   readonly h?: number;
   /** floor = under everything (rugs); wall = painted on the back wall; object = depth-sorted (default). */
   readonly layer?: 'floor' | 'wall' | 'object' | 'surface';
+  /**
+   * No longer in the starting house (new games, a room reset), but kept here for the saves that
+   * still have it: its look and place come from this entry. Never delete a default piece: retire it.
+   */
+  readonly retired?: boolean;
   /** A wall piece that hangs OVER the others (Christmas lights over a picture, a window): only one per stretch. */
   readonly overlay?: boolean;
   /** Blocks movement (default: true for objects, false for floor/wall). */
