@@ -47,6 +47,10 @@ export interface ContentBundle {
   /** data: URLs by name, e.g. 'lei-contenta' */
   readonly portraits?: Readonly<Record<string, string>>;
   readonly gallery?: readonly GalleryItem[];
+  /** the friends' chats: the name she sees and their daily messages (same timetable as his) */
+  readonly chats?: Partial<Record<'cugina' | 'amica', { readonly name: string; readonly messages?: MessagePool }>>;
+  /** the people who come to see her: their walking sprite (a sheet like hers, data: URL) */
+  readonly guests?: Partial<Record<'lui' | 'cugina' | 'amica', { readonly sheet: string }>>;
   /** the photo balls of the tree to decorate, in the order they come out */
   readonly ornaments?: readonly PhotoBall[];
   readonly shop?: readonly ShopItem[];

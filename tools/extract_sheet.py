@@ -9,7 +9,7 @@ The sheet is a table: columns = facings, rows = poses. For each cell:
 then all frames are quantized together to one shared palette, so colours never flicker between
 frames, and packed bottom-aligned into equal frames.
 
-    python tools/extract_sheet.py <sheet.png> <out_dir> [block_size] [merge_distance] [layout: lei|lui]
+    python tools/extract_sheet.py <sheet.png> <out_dir> [block_size|-] [merge_distance|-] [layout: lei|lui|amica]
 
 Cell bounds are measured on the sheet in reference/stile/gpt (see CELLS below).
 Writes <out_dir>/player.png (the sheet), player.json (frame names) and preview_x8.png.
@@ -26,6 +26,8 @@ LAYOUTS = {
     # cell bounds measured on each reference sheet (columns = facings, rows = idle, walk 1, walk 2; run row unused)
     "lei": ({"down": (641, 847), "left": (855, 1063), "up": (1071, 1295), "right": (1303, 1526)}, {"0": (108, 340), "1": (348, 566), "2": (574, 789)}),
     "lui": ({"down": (640, 848), "left": (857, 1066), "up": (1075, 1301), "right": (1309, 1527)}, {"0": (111, 344), "1": (352, 568), "2": (576, 789)}),
+    # the friend's sheet: a different grid (golden lines at x 785/973/1156/1332/1520, y 88/300/512/722)
+    "amica": ({"down": (791, 971), "left": (980, 1154), "up": (1162, 1330), "right": (1338, 1518)}, {"0": (95, 298), "1": (307, 510), "2": (519, 720)}),
 }
 COLS, ROWS = LAYOUTS["lei"]
 INSET = 5
@@ -235,7 +237,7 @@ def main() -> None:
     cells = cell_images(sheet)
 
     # 1) one block size for the whole sheet
-    size = float(sys.argv[3]) if len(sys.argv) > 3 else estimate_size([cells["down-0"], cells["left-0"], cells["up-0"]])
+    size = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] not in ("", "-") else estimate_size([cells["down-0"], cells["left-0"], cells["up-0"]])
     print(f"block size {size:.2f}px")
 
     # 2) sample every cell on its own grid offset, background keyed by flood fill
@@ -256,7 +258,7 @@ def main() -> None:
         x = k * fw + (fw - f.shape[1]) // 2
         y = fh - f.shape[0]
         atlas[y : y + f.shape[0], x : x + f.shape[1]] = f
-    final = merge_palette(atlas, float(sys.argv[4]) if len(sys.argv) > 4 else 34)
+    final = merge_palette(atlas, float(sys.argv[4]) if len(sys.argv) > 4 and sys.argv[4] not in ("", "-") else 34)
     Image.fromarray(final, "RGBA").save(out_dir / "player.png")
     (out_dir / "player.json").write_text(json.dumps({"frameWidth": fw, "frameHeight": fh, "frames": names}, indent=2))
     preview = Image.new("RGBA", (final.shape[1] * 8, final.shape[0] * 8), (44, 38, 50, 255))

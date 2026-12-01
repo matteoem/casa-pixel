@@ -24,7 +24,8 @@ function hash(n: number): number {
 export function eventForDay(day: string, weekend: boolean): EventId | null {
   const h = hash(dayNumber(day));
   if (h % 100 >= 35) return null;
-  const pool: EventId[] = weekend ? ['amica', 'spesa'] : ['amica', 'aperitivo', 'spesa'];
+  // the friend's visit is a real one now (visits.ts): 'amica' stays a known id, out of the draw
+  const pool: EventId[] = weekend ? ['spesa'] : ['aperitivo', 'spesa'];
   return pool[Math.floor(h / 100) % pool.length] ?? null;
 }
 

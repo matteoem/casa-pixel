@@ -17,6 +17,8 @@ import { greet, houseCleaned, interact, maybeEvent, pendingQuestObjects } from '
 import { setKitchenLauncher } from '../game/kitchen';
 import { christmasWelcomeIfDue, introIfNeeded, runTutorial } from '../game/onboarding';
 import { emit, on } from '../game/signals';
+import { maybeVisit, meetGuest, sheetFor } from '../game/visits';
+import type { ContactId } from '../core/contacts';
 import { inBox, ornamentOf, TREE_SPRITE } from '../core/ornaments';
 
 /** The Christmas lights: the coloured ones twinkle in turns, the warm ones breathe. */
@@ -94,6 +96,11 @@ const VACUUM_ROWS: Record<'down' | 'up' | 'right', readonly string[]> = {
 export class HouseScene extends Phaser.Scene {
   private room!: LoadedRoom;
   private player!: Phaser.GameObjects.Sprite;
+  /** the guest of today's visit, when in this room (see placeGuest) */
+  private guest: { sprite: Phaser.GameObjects.Sprite; x: number; y: number; who: ContactId } | null = null;
+  /** the room the guest is in, once welcomed (it changes now and then while she is elsewhere) */
+  private guestRoom: RoomId = 'cucina';
+  private guestVisit = '';
   private playerShadow!: Phaser.GameObjects.Image;
   private lighting!: Lighting;
   private tx = 0;
@@ -126,6 +133,7 @@ export class HouseScene extends Phaser.Scene {
     const def = ROOMS[start.room];
     if (!def) throw new Error(`start room ${start.room} missing`);
     this.room = this.buildRoom(def, 0, 0);
+    this.placeGuest();
     this.playerShadow = this.add.image(0, 0, this.shadowTexture(12, 5)).setOrigin(0.5, 0.5).setAlpha(0.35).setDepth(DEPTH_SHADOW + 1);
     this.player = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 'down-0').setOrigin(0.5, 1);
     this.placePlayer(start.x, start.y, start.facing);
@@ -172,7 +180,8 @@ export class HouseScene extends Phaser.Scene {
         // first time: the tutorial guides her while she plays; afterwards the usual greeting
         if (!store.state.tutorialDone) void runTutorial();
         // then, in December, his welcome to Christmas (once): it guides her to the advent calendar
-        else void this.withBusy(checkIn().then(() => greet())).then(() => christmasWelcomeIfDue());
+        // the bell first: the Christmas welcome waits for her to open the phone
+        else void this.withBusy(checkIn().then(() => greet())).then(() => maybeVisit()).then(() => christmasWelcomeIfDue());
       });
     // the cooking minigame runs as its own scene while the house waits, paused
     setKitchenLauncher(
@@ -239,7 +248,7 @@ export class HouseScene extends Phaser.Scene {
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
     const c = store.state.calendar;
-    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode;
+    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode + `|${store.state.visit?.guest ?? ''}:${store.state.visit?.stage ?? ''}`;
   }
 
   private updateHint(): void {
@@ -248,7 +257,8 @@ export class HouseScene extends Phaser.Scene {
     if (idle) {
       const { dx, dy } = DELTA[this.facing];
       const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
-      show = Boolean(id && id !== 'muro');
+      const guestThere = this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy;
+      show = Boolean((id && id !== 'muro') || guestThere);
     }
     this.hint.setVisible(show);
     if (show) this.hint.setPosition(this.player.x, this.player.y - this.player.height - 1);
@@ -369,6 +379,90 @@ export class HouseScene extends Phaser.Scene {
     this.lighting = lightingAt(gameNow()); // the phase may have changed (lunch, dinner, a new day)
     this.room = this.buildRoom(base, old.regionX, old.regionY);
     for (const o of old.objects) o.destroy();
+    this.placeGuest();
+  }
+
+  // --- the guest of the day ----------------------------------------------------
+
+  /** Their walking sheet, from the sealed content: a texture with the same frames as hers. */
+  private guestTexture(who: ContactId): Promise<string | null> {
+    const key = `guest:${who}`;
+    if (this.textures.exists(key)) return Promise.resolve(key);
+    const url = sheetFor(who);
+    if (!url) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      this.textures.once(`addtexture-${key}`, () => {
+        const tex = this.textures.get(key);
+        const img = tex.getSourceImage() as HTMLImageElement;
+        const w = img.width / 12;
+        ['down', 'left', 'up', 'right'].forEach((f, k) => [0, 1, 2].forEach((n) => tex.add(`${f}-${n}`, 0, (k * 3 + n) * w, 0, w, img.height)));
+        resolve(key);
+      });
+      this.textures.addBase64(key, url);
+    });
+  }
+
+  /** Where the guest is: at the gate in the garden, or in a room of the house, walking around. */
+  private placeGuest(): void {
+    this.guest?.sprite.destroy();
+    this.guest = null;
+    const v = store.state.visit;
+    if (!v || !this.room) return;
+    const def = this.room.def;
+    // a new visit: once in, the guest starts from the kitchen (the front door is there)
+    const key = `${v.day}:${v.guest}`;
+    if (this.guestVisit !== key) {
+      this.guestVisit = key;
+      this.guestRoom = 'cucina';
+    }
+    // inside, the guest wanders: walking into a room, sometimes she finds them there
+    const HOUSE: RoomId[] = ['salone', 'cucina', 'camera', 'corridoio'];
+    if (v.stage === 'inside' && def.id !== this.guestRoom && HOUSE.includes(def.id) && Math.random() < 0.3) this.guestRoom = def.id;
+    const room = v.stage === 'door' ? 'cortile' : this.guestRoom;
+    if (def.id !== room) return;
+    let spot: { x: number; y: number } | null = v.stage === 'door' ? { x: 2, y: 6 } : null;
+    if (!spot) {
+      const free: { x: number; y: number }[] = [];
+      for (let y = 0; y < def.height; y++) for (let x = 0; x < def.width; x++) if (isWalkable(def, x, y) && !doorAt(def, x, y) && (x !== this.tx || y !== this.ty)) free.push({ x, y });
+      spot = free[Math.floor(Math.random() * free.length)] ?? null;
+    }
+    if (!spot) return;
+    const at = spot;
+    const roomNow = this.room;
+    void this.guestTexture(v.guest).then((key) => {
+      if (!key || this.room !== roomNow || store.state.visit?.guest !== v.guest) return;
+      const w = this.worldOf(at.x, at.y);
+      const sprite = this.add.sprite(w.x, w.y, key, v.stage === 'door' ? 'right-0' : 'down-0').setOrigin(0.5, 1).setDepth(w.y + 0.1);
+      roomNow.objects.push(sprite);
+      this.guest = { sprite, x: at.x, y: at.y, who: v.guest };
+      if (v.stage === 'inside') this.wander(sprite);
+    });
+  }
+
+  /** A guest inside walks around now and then, a tile at a time, never through her or a door. */
+  private wander(sprite: Phaser.GameObjects.Sprite): void {
+    const tick = this.time.addEvent({
+      delay: 1800 + Math.random() * 1600,
+      loop: true,
+      callback: () => {
+        const g = this.guest;
+        if (!g || g.sprite !== sprite || this.busy || services().modals.active || services().dialog.isOpen) return;
+        const dirs: Dir[] = ['up', 'down', 'left', 'right'];
+        const dir = dirs[Math.floor(Math.random() * 4)]!;
+        const { dx, dy } = DELTA[dir];
+        const nx = g.x + dx;
+        const ny = g.y + dy;
+        const def = this.room.def;
+        if (Math.random() < 0.3 || !isWalkable(def, nx, ny) || doorAt(def, nx, ny) || (nx === this.tx && ny === this.ty)) return void sprite.setFrame(`${dir}-0`);
+        g.x = nx;
+        g.y = ny;
+        const to = this.worldOf(nx, ny);
+        sprite.setFrame(`${dir}-1`);
+        this.time.delayedCall(STEP_MS / 2, () => sprite.active && sprite.setFrame(`${dir}-2`));
+        this.tweens.add({ targets: sprite, x: to.x, y: to.y, duration: STEP_MS * 1.3, onComplete: () => sprite.active && sprite.setFrame(`${dir}-0`).setDepth(to.y + 0.1) });
+      },
+    });
+    sprite.once('destroy', () => tick.remove());
   }
 
   override update(): void {
@@ -430,6 +524,7 @@ export class HouseScene extends Phaser.Scene {
     const nx = this.tx + dx;
     const ny = this.ty + dy;
     const def = this.room.def;
+    if (this.guest && this.guest.x === nx && this.guest.y === ny) return;
     if (!isWalkable(def, nx, ny)) {
       // against a wall or a piece of furniture: the nozzle still cleans the tile in front
       if (this.vacuumOn) this.sweepHere();
@@ -475,6 +570,14 @@ export class HouseScene extends Phaser.Scene {
 
   private interact(): void {
     const { dx, dy } = DELTA[this.facing];
+    if (this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy) {
+      // the guest turns to her
+      const back: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+      this.guest.sprite.setFrame(`${back[this.facing]}-0`);
+      this.busy = true;
+      void meetGuest().finally(() => (this.busy = false));
+      return;
+    }
     const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
     if (!id) return;
     if (id === 'portale') return this.teleport('grotta', HALL_ARRIVE.x, HALL_ARRIVE.y, 'down');
@@ -494,6 +597,7 @@ export class HouseScene extends Phaser.Scene {
     void interact(id)
       .then(() => emit('interacted'))
       .then(() => maybeEvent())
+      .then(() => maybeVisit())
       .finally(() => (this.busy = false));
   }
 
@@ -512,6 +616,7 @@ export class HouseScene extends Phaser.Scene {
     const old = this.room;
     logEvent('room', target.id);
     this.room = this.buildRoom(target, regionX, regionY);
+    this.placeGuest();
     const arrive = this.worldOf(door.arrive.x, door.arrive.y);
 
     this.sliding = true;
@@ -552,6 +657,7 @@ export class HouseScene extends Phaser.Scene {
       logEvent('room', target.id);
     this.room = this.buildRoom(target, old.regionX, old.regionY);
       for (const o of old.objects) o.destroy();
+      this.placeGuest();
       this.placePlayer(x, y, facing);
       cam.fadeIn(350, 200, 170, 255);
       this.sliding = false;

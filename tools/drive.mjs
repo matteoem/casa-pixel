@@ -14,6 +14,7 @@
 //   clear               A until idle (dialogs, panels)    shot <name>  screenshot in outDir
 //   eval <js>           run in the page, print the result state        room, idle, open panels
 //   js <file>           run a script file in the page (for code with ";" or new lines)
+//   wait <ms>           real time (the game's own clock: Phaser timers are not sped up by ?veloce)
 //   noclear             (first command) keep the dialogs of the start (the card of the day…)
 // Exit code 1 if a check fails or a JavaScript error is logged. Also usable as a module.
 import { chromium } from 'playwright-core';
@@ -127,6 +128,7 @@ function driver(page, browser, since, pageErrors, outDir) {
         await page.screenshot({ path: `${outDir}/${arg}.png` });
         console.log(`shot ${outDir}/${arg}.png`);
       } else if (cmd === 'eval') console.log(JSON.stringify(await page.evaluate(arg)));
+      else if (cmd === 'wait') await page.waitForTimeout(Number(arg) || 500);
       else if (cmd === 'js') console.log(JSON.stringify(await page.evaluate(readFileSync(arg, 'utf8'))));
       else if (cmd === 'state')
         console.log(

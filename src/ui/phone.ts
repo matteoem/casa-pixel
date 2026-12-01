@@ -1,3 +1,4 @@
+import { services } from '../services';
 import { logEvent, logText } from '../game/log';
 import HAND_URL from '../assets/title/hand.png';
 import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
@@ -8,7 +9,6 @@ import { firstReadyPrizeDay, monthView, type CalendarCell } from '../core/streak
 import { hasSprite } from '../art/sprites';
 import { content, line, unlock } from '../content/bundle';
 import { levelForXp, PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
-import { messagesForDay, type ChatMessage } from '../core/messages';
 import { questStatus, schedeToday, type GameState } from '../core/state';
 import { backupNow, backupStatus, device, hasManualToken, renameDevice, setCloudToken } from '../game/cloudSync';
 import { gameNow, now, store } from '../game/store';
@@ -46,6 +46,9 @@ import { ADVENT, adventToday, adventView, openAdvent, quizzesOn } from '../core/
 import { QUIZ_GOAL } from '../core/state';
 import { askPassphrase, choose, think, viewImage } from './overlays';
 import { unbox } from './unbox';
+import { markThreadRead, threadsView, type ContactId, type Thread } from '../core/contacts';
+import { callFriend, chatReply, heartsOf } from '../core/visits';
+import type { MessagePool } from '../core/messages';
 import { claimSpecial, claimTree, ornamentOf, specialOn, specialsView, TREE_SPRITE, type SpecialsView } from '../core/ornaments';
 import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMemory } from './treeScreen';
 
@@ -109,6 +112,8 @@ function seasonYear(): string {
   const k = dayKey(now());
   return k.slice(5, 7) === '01' ? String(Number(k.slice(0, 4)) - 1) : k.slice(0, 4);
 }
+/** Hearts as she sees them: ♥ full, ♡ half (0 to 3). */
+const heartsText = (h: number): string => '♥'.repeat(Math.floor(h)) + (h % 1 ? '♡' : '');
 /** The things of the advent app (its box, the tree, the star): collected there, not on the Calendar. */
 const ADVENT_KINDS: readonly string[] = ['advent', 'tree', 'special'];
 /** A gift box: the drawn ones (small: advent, medium: streak, big: 30 days) or the parcel. */
@@ -310,7 +315,7 @@ export class Phone implements Modal {
     if (k === 'start') return this.close();
     if (k === 'b') {
       if (this.view === 'home') return this.close();
-      return this.go(this.view === 'foto' ? 'galleria' : 'home');
+      return this.back();
     }
     if (this.view === 'home') {
       const cols = HOME_COLS;
@@ -362,6 +367,7 @@ export class Phone implements Modal {
 
   private go(view: AppId | 'home' | 'foto'): void {
     logEvent('app', view);
+    if (view !== 'messaggi') this.chatWith = null;
     if (view === 'avvento') emit('adventOpened');
     if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
@@ -1341,15 +1347,24 @@ export class Phone implements Modal {
     this.items[this.sel]?.scrollIntoView({ block: 'nearest' });
   }
 
+  /** One step back: from a photo to the gallery, from a chat to the list, else home. */
+  private back(): void {
+    if (this.view === 'messaggi' && this.chatWith) {
+      this.chatWith = null;
+      return this.go('messaggi');
+    }
+    this.go(this.view === 'foto' ? 'galleria' : 'home');
+  }
+
   private header(title: string): HTMLElement {
     const back = h('button', 'app-back', '‹');
-    back.onclick = () => this.go(this.view === 'foto' ? 'galleria' : 'home');
+    back.onclick = () => this.back();
     return h('div', 'app-header', undefined, [back, h('span', '', title)]);
   }
 
   private renderHome(): void {
     const s = store.state;
-    const unread = this.todaysMessages().filter((m) => !s.readMessages.includes(m.id)).length;
+    const unread = this.threads().reduce((a, t) => a + t.unread, 0);
     const todo = questStatus(s, gameNow(), now()).filter((q) => !q.done).length;
     const time = now();
     const clock = h('div', 'phone-clock', `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`);
@@ -1399,22 +1414,61 @@ export class Phone implements Modal {
     this.screen.append(this.header('Promemoria'), h('div', 'app-sub', 'Oggi'), body);
   }
 
-  private todaysMessages(): ChatMessage[] {
-    const pool = content().messages;
-    return pool ? messagesForDay(pool, now()) : [];
+  /** the chat open in Messaggi (null: the list of chats) */
+  private chatWith: ContactId | null = null;
+
+  /** Every chat on her phone: his, and the friends whose content is sealed. */
+  private threads(): Thread[] {
+    const c = content();
+    const pools: Partial<Record<ContactId, MessagePool>> = {};
+    if (c.messages) pools.lui = c.messages;
+    for (const id of ['cugina', 'amica'] as const) {
+      const chat = c.chats?.[id];
+      if (chat) pools[id] = chat.messages ?? { slots: {} };
+    }
+    return threadsView(store.state, pools, now());
+  }
+
+  private contactName(c: ContactId): string {
+    if (c === 'lui') return line('chat.name', ['Amo ❤️'])[0] ?? 'Amo';
+    return content().chats?.[c]?.name ?? (c === 'cugina' ? 'Cugina' : 'Amica');
+  }
+
+  /** Messaggi: the list of chats (the open one if she chose one). */
+  private renderMessaggi(): void {
+    if (this.chatWith) return void this.renderChat(this.chatWith);
+    const body = h('div', 'app-body chat-list');
+    this.screen.append(this.header('Messaggi'), body);
+    for (const t of this.threads()) {
+      const face = content().portraits?.[`${t.contact}-normale`];
+      const avatar = face ? Object.assign(h('img', 'chat-avatar'), { src: face, alt: '' }) : h('span', 'chat-avatar empty', t.contact === 'lui' ? '❤️' : '💬');
+      const row = h('button', `chat-row${t.unread ? ' unread' : ''}`, undefined, [
+        avatar,
+        h('span', 'chat-row-text', undefined, [h('span', 'chat-row-name', `${this.contactName(t.contact)} `, [h('span', 'hearts', heartsText(heartsOf(store.state, t.contact)))]), h('span', 'chat-row-last', t.last?.text ?? 'Nessun messaggio oggi')]),
+        h('span', 'chat-row-side', undefined, [h('span', 'chat-row-time', t.last?.time ?? ''), ...(t.unread ? [h('span', 'app-badge chat-badge', String(t.unread))] : [])]),
+      ]);
+      row.onclick = () => {
+        this.chatWith = t.contact;
+        sfx.page();
+        this.go('messaggi');
+      };
+      this.items.push(row);
+      body.append(row);
+    }
+    this.highlight();
   }
 
   /**
    * The chat with him: today's messages (some with replies to choose), his reactions to what she
    * did, and two quiz questions a day to answer right there. All on the real clock.
    */
-  private async renderMessaggi(): Promise<void> {
-    const name = line('chat.name', ['Amo ❤️'])[0] ?? 'Messaggi';
+  private async renderChat(contact: ContactId): Promise<void> {
     const body = h('div', 'app-body chat');
-    this.screen.append(this.header(name), body);
+    this.screen.append(this.header(`${this.contactName(contact)}  ${heartsText(heartsOf(store.state, contact))}`), body);
     const s = store.state;
     const t = now();
-    const today = this.todaysMessages();
+    const thread = this.threads().find((x) => x.contact === contact);
+    const today = thread?.messages ?? [];
     type Entry = { time: string; nodes: HTMLElement[] };
     const entries: Entry[] = [];
     const his = (text: string, time: string, extra: HTMLElement[] = []) => h('div', 'bubble', undefined, [h('div', '', text), ...extra, h('div', 'bubble-time', time)]);
@@ -1436,7 +1490,8 @@ export class Phone implements Modal {
               m.choices.options.map((o, i) => {
                 const b = h('button', 'chat-choice', o);
                 b.onclick = () => {
-                  store.set(pickChoice(store.state, m.id, i));
+                  // answering in someone's chat: a point for their hearts (once a day)
+                  store.set(chatReply(pickChoice(store.state, m.id, i), contact, now()));
                   sfx.confirm();
                   this.go('messaggi');
                 };
@@ -1448,11 +1503,10 @@ export class Phone implements Modal {
       }
       entries.push({ time: m.time, nodes });
     }
-    const todayKey = dayKey(t);
-    for (const e of s.chatLog.filter((x) => x.day === todayKey)) entries.push({ time: e.time, nodes: [his(e.text, e.time)] });
+    for (const e of thread?.log ?? []) entries.push({ time: e.time, nodes: [his(e.text, e.time)] });
 
     // quiz questions from him
-    const due = chatQuizzesDue(t);
+    const due = contact === 'lui' ? chatQuizzesDue(t) : [];
     if (due.length) {
       const bank = await loadBank().catch(() => null);
       if (this.view !== 'messaggi') return;
@@ -1506,8 +1560,7 @@ export class Phone implements Modal {
     if (!entries.length) body.append(h('div', 'empty', 'Ancora nessun messaggio oggi.'));
     for (const e of entries) body.append(...e.nodes);
     requestAnimationFrame(() => (body.scrollTop = body.scrollHeight));
-    const fresh = today.map((m) => m.id).filter((id) => !store.state.readMessages.includes(id));
-    if (fresh.length) store.set({ ...store.state, readMessages: [...store.state.readMessages, ...fresh] });
+    if (thread) store.set(markThreadRead(store.state, thread));
   }
 
   private toastReward(r: { xp: number; coins: number }): void {
@@ -1519,29 +1572,72 @@ export class Phone implements Modal {
     }
   }
 
-  /** A phone call to him, in the afternoon: his portrait, one of his lines, a little reward. */
-  private async renderChiama(): Promise<void> {
-    const name = line('chat.name', ['Amo ❤️'])[0] ?? 'Chiamata';
+  /** Chiamata: who she can call (him, and the friends on her phone), in the afternoon. */
+  private renderChiama(): void {
     const s = store.state;
-    const portrait = content().portraits?.['lui-normale'];
     this.screen.append(this.header('Chiamata'));
     if (s.calendar.phase !== 'pomeriggio') {
-      this.screen.append(h('div', 'empty', `${name} adesso non risponde… si chiama di pomeriggio.`));
+      this.screen.append(h('div', 'empty', 'Adesso non risponde nessuno… si chiama di pomeriggio.'));
       return;
     }
-    if (s.calledDay === s.calendar.day) {
-      this.screen.append(h('div', 'empty', 'Vi siete già sentiti oggi ❤️'));
+    const body = h('div', 'app-body chat-list');
+    this.screen.append(body);
+    for (const t of this.threads()) {
+      const c = t.contact;
+      const done = c === 'lui' ? s.calledDay === s.calendar.day : s.friends[c]?.lastCall === s.calendar.day;
+      const face = content().portraits?.[`${c}-normale`];
+      const avatar = face ? Object.assign(h('img', 'chat-avatar'), { src: face, alt: '' }) : h('span', 'chat-avatar empty', '📞');
+      const row = h('button', 'chat-row', undefined, [
+        avatar,
+        h('span', 'chat-row-text', undefined, [
+          h('span', 'chat-row-name', `${this.contactName(c)} `, [h('span', 'hearts', heartsText(heartsOf(s, c)))]),
+          h('span', 'chat-row-last', done ? 'Vi siete già sentiti oggi ❤️' : 'Chiama'),
+        ]),
+        h('span', 'chat-row-side', undefined, [h('span', 'call-icon', done ? '✓' : '📞')]),
+      ]);
+      row.onclick = () => void this.call(c);
+      this.items.push(row);
+      body.append(row);
+    }
+    this.highlight();
+  }
+
+  /** A phone call: their portrait, one of their lines; with him a little reward, with a friend a point of heart. */
+  private async call(c: ContactId): Promise<void> {
+    const s = store.state;
+    const portrait = content().portraits?.[`${c}-normale`];
+    const done = c === 'lui' ? s.calledDay === s.calendar.day : s.friends[c]?.lastCall === s.calendar.day;
+    if (done) {
+      await think(this.hud, this.modals, ['Ci siamo già sentiti oggi ❤️']);
       return;
     }
     sfx.open();
-    const lines = content().lines ?? {};
-    const keys = Object.keys(lines).filter((k) => k === 'chiamata' || k.startsWith('chiamata#'));
-    const key = keys[Math.floor(Math.random() * keys.length)] ?? 'chiamata';
-    await think(this.hud, this.modals, line(key, ['Pronto? Ehi, ciao!', 'Com\'è andata oggi?', 'Dai, ci sentiamo stasera ❤️']), portrait);
-    const r = callHim(store.state, gameNow());
-    store.set(r.state);
-    if (r.reward) this.toastReward(r.reward);
-    if (this.isOpen) this.go('home');
+    // his lines are `chiamata` (and `chiamata#2`, …); a friend's `chiamata.<who>` (and `#2`, …)
+    const base = c === 'lui' ? 'chiamata' : `chiamata.${c}`;
+    const keys = Object.keys(content().lines ?? {}).filter((k) => k === base || k.startsWith(`${base}#`));
+    const key = keys[Math.floor(Math.random() * keys.length)] ?? base;
+    const drafts: Record<ContactId, string[]> = {
+      lui: ['Pronto? Ehi, ciao!', "Com'è andata oggi?", 'Dai, ci sentiamo stasera ❤️'],
+      cugina: ['Pronto? Ciao!', "Che bello sentirti! Com'è andata oggi?", 'Dai, ci sentiamo presto. Ti voglio bene!'],
+      amica: ['Pronto? Ehi!', 'Allora, quanti quiz oggi?', 'Brava, continua così! Ci sentiamo.'],
+    };
+    await think(this.hud, this.modals, line(key, drafts[c]), portrait);
+    logEvent('call', c);
+    if (c === 'lui') {
+      const r = callHim(store.state, gameNow());
+      store.set(r.state);
+      if (r.reward) this.toastReward(r.reward);
+    } else {
+      const before = heartsOf(store.state, c);
+      const next = callFriend(store.state, c, now());
+      if (next) store.set(next);
+      const after = heartsOf(store.state, c);
+      if (after > before) {
+        sfx.sparkle();
+        services().toast(`${this.contactName(c)} ${heartsText(after)}`);
+      }
+    }
+    if (this.isOpen && this.view === 'chiama') this.go('chiama');
   }
 
   private renderGalleria(): void {

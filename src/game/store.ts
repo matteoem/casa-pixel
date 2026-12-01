@@ -4,6 +4,7 @@ import type { GameState } from '../core/state';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { unlockEverything } from '../core/debug';
 import { claimTree, ORNAMENTS } from '../core/ornaments';
+import { POINTS } from '../core/visits';
 import { dayKey, dayNumber } from '../core/time';
 
 /**
@@ -74,6 +75,13 @@ class Store {
           // as if no game day was started today: she wakes to a new one when she comes in
           calendar: { ...s.calendar, realDay: '' },
         };
+      }
+      // ?cuori=N (0-3, also 2.5): everyone's hearts, to try the gifts and the chats
+      const cuori = q.get('cuori');
+      if (cuori && /^[0-3](\.5)?$/.test(cuori)) {
+        const points = Math.round(Number(cuori) * 2) * POINTS.half;
+        const s = this.current;
+        this.current = { ...s, friends: Object.fromEntries((['lui', 'cugina', 'amica'] as const).map((g) => [g, { ...(s.friends[g] ?? { gifts: 0 }), points }])) };
       }
       // ?albero: the tree to decorate (in the backpack, if not hers yet) and every ornament in its box
       if (q.has('albero')) {

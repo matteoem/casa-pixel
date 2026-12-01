@@ -55,6 +55,26 @@ export async function runExamFlow(): Promise<void> {
   await announceLevelUp(xpBefore);
 }
 
+/** Three quick questions with a friend who came to see her (any chapter). Errors, or null if not played. */
+export async function runQuizWithFriend(name: string): Promise<number | null> {
+  const bank = await bankOrExplain();
+  if (!bank) return null;
+  const { hud, modals } = services();
+  const pool = [...bank.questions];
+  const questions = Array.from({ length: Math.min(3, pool.length) }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]!);
+  const grade = await runQuiz(hud, modals, {
+    mode: 'practice',
+    title: `Tre quiz con ${name}`,
+    subtitle: 'Tre domande a caso: vediamo se sei pronta!',
+    questions,
+    onFinish: () => {
+      store.set(addQuizAnswers(store.state, questions.length));
+      return '';
+    },
+  });
+  return grade ? grade.errors : null;
+}
+
 export async function runPracticeFlow(chapterId: string): Promise<void> {
   const bank = await bankOrExplain();
   if (!bank) return;

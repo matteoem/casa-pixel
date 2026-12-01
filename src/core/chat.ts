@@ -1,4 +1,5 @@
 import { addQuizAnswers } from './calendar';
+import type { ContactId } from './contacts';
 import type { GameState } from './state';
 import { dayKey, gameMinutes, minutesOf } from './time';
 
@@ -15,16 +16,20 @@ export interface ChatLogEntry {
   readonly day: string;
   readonly time: string;
   readonly text: string;
+  /** who wrote it (missing: him) */
+  readonly from?: ContactId;
 }
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const LOG_KEEP = 60;
 
-export function addChatEntry(state: GameState, topic: string, text: string, now: Date): GameState {
+/** One message per topic per real day, in the chat of who wrote it (him unless said). */
+export function addChatEntry(state: GameState, topic: string, text: string, now: Date, from: ContactId = 'lui'): GameState {
   const day = dayKey(now);
-  const id = `${day}:${topic}`;
+  const id = from === 'lui' ? `${day}:${topic}` : `${from}:${day}:${topic}`;
   if (state.chatLog.some((e) => e.id === id)) return state;
-  return { ...state, chatLog: [...state.chatLog, { id, day, time: hhmm(now), text }].slice(-LOG_KEEP) };
+  const entry: ChatLogEntry = { id, day, time: hhmm(now), text, ...(from === 'lui' ? {} : { from }) };
+  return { ...state, chatLog: [...state.chatLog, entry].slice(-LOG_KEEP) };
 }
 
 export const CHAT_QUIZ_SLOTS = [

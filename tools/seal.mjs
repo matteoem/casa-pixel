@@ -54,6 +54,8 @@ writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 const bundle = {
   intro: src.intro,
   messages: src.messages,
+  chats: src.chats,
+  guests: Object.fromEntries(Object.entries(src.guests ?? {}).map(([k, g]) => [k, { sheet: inline(g.sheet) }])),
   lines: src.lines,
   portraits: Object.fromEntries(Object.entries(src.portraits ?? {}).map(([k, p]) => [k, inline(p)])),
   gallery: (src.gallery ?? []).map((g) => ({ id: g.id, title: g.title, level: g.level, src: inline(g.src) })),

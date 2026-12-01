@@ -3,6 +3,8 @@ import { CHORE_REWARD, levelForXp, schedaReward, type SchedaReward } from './eco
 import { newCalendar, quizToday, type Calendar } from './calendar';
 import type { ChatLogEntry } from './chat';
 import type { TreeState } from './ornaments';
+import type { ContactId } from './contacts';
+import type { Friendship, Visit } from './visits';
 import { dayKey, dayNumber, isWeekend } from './time';
 
 /** Everything that is saved. Pure data: every change returns a new object. */
@@ -45,6 +47,12 @@ export interface GameState {
   readonly tipsSeen: readonly string[];
   /** the Christmas lights of the house: twinkling (default), steady, or off */
   readonly lightsMode: 'blink' | 'fixed' | 'off';
+  /** the people who come to see her: hearts (points) and gifts brought */
+  readonly friends: Partial<Record<ContactId, Friendship>>;
+  /** someone here today (game day), at the door or around the house */
+  readonly visit: Visit | null;
+  /** the last visit (who, which game day): the next one is someone else */
+  readonly lastVisit: { readonly day: number; readonly guest: ContactId } | null;
   /** the fridge: fresh ingredients in stock (base ones are always there) */
   readonly pantry: Readonly<Record<string, number>>;
   /** Patentino Delivery: orders today (rewarded only the first few) and in total */
@@ -118,7 +126,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink' };
+  return { version: 3, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null };
 }
 
 export const MAX_ERRORS = 30;

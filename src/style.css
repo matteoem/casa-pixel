@@ -4185,3 +4185,94 @@ body.arranging .tutorial-goal {
   background: #b4473f;
   animation: pulse 1s ease-in-out infinite;
 }
+
+/* ---- Messaggi: the list of chats ------------------------------------------------------------ */
+
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+
+.chat-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 4);
+  padding: calc(var(--px) * 2.5) calc(var(--px) * 3);
+  border: calc(var(--px) * 0.6) solid rgba(115, 62, 57, 0.35);
+  border-radius: calc(var(--px) * 3);
+  background: rgba(255, 246, 227, 0.6);
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+}
+
+.chat-row.selected {
+  outline: calc(var(--px) * 0.8) solid var(--gold);
+}
+
+.chat-row.unread {
+  background: #fff6e3;
+}
+
+.chat-avatar {
+  flex: none;
+  width: calc(var(--px) * 20);
+  height: calc(var(--px) * 20);
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+  image-rendering: pixelated;
+  border: calc(var(--px) * 0.8) solid var(--wood);
+  background: var(--paper);
+}
+
+.chat-avatar.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--px) * 9);
+}
+
+.hearts {
+  color: #e0476b;
+  letter-spacing: calc(var(--px) * 0.5);
+}
+
+.chat-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 0.8);
+}
+
+.chat-row-name {
+  font-size: calc(var(--px) * 7);
+}
+
+.chat-row-last {
+  font-size: calc(var(--px) * 5);
+  color: var(--wood-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-row.unread .chat-row-last {
+  color: var(--ink);
+}
+
+.chat-row-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--px) * 1);
+  font-size: calc(var(--px) * 4.5);
+  color: var(--wood-dark);
+}
+
+.chat-badge {
+  position: static;
+}

@@ -1,6 +1,7 @@
 import './game/pace';
 import '@fontsource/jersey-15/400.css';
 import { installErrorLog, logEvent, readLog } from './game/log';
+import { maybeVisit, meetGuest, watchVisits } from './game/visits';
 import * as Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config';
 import { content, devAddContent, fetchSealed, passphraseSkipped, savedPassphrase, skipPassphrase, unlock } from './content/bundle';
@@ -41,6 +42,7 @@ import { Phone } from './ui/phone';
 
 // every JavaScript error goes in the event log, from the very start
 installErrorLog();
+watchVisits();
 
 const app = document.getElementById('app') as HTMLElement;
 const hud = document.createElement('div');
@@ -168,6 +170,8 @@ if (import.meta.env.DEV) {
     interact,
     log: readLog,
     addContent: devAddContent,
+    meet: meetGuest,
+    ring: maybeVisit,
     /**
      * Nothing waiting for her (no dialog, no panel over the game or over the phone) and she is
      * not walking: the test scripts wait for this instead of sleeping. The phone may be open.
