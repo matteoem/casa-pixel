@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROOMS } from '../world/rooms';
 import { toCollect } from './collect';
 import { homeOf } from './home';
+import { claimSpecial, claimTree } from './ornaments';
 import { newState, type GameState } from './state';
 import { claimStreakReward, dueStreakRewards, STREAK_REWARDS } from './streak';
 import { dayKey } from './time';
@@ -39,8 +40,10 @@ describe('what is waiting to be collected (the gift on screen)', () => {
 
   it("today's advent box once the quizzes are done", () => {
     const t = at(2026, 11, 3);
-    expect(toCollect(quizzed(newState(), t, 9), t)).toEqual([]);
-    expect(toCollect(quizzed(newState(), t, 10), t)).toEqual([{ kind: 'advent' }]);
+    // the tree already taken (it waits on its own from the 1st)
+    const s = { ...newState(), tree: { ...newState().tree, given: true } };
+    expect(toCollect(quizzed(s, t, 9), t)).toEqual([]);
+    expect(toCollect(quizzed(s, t, 10), t)).toEqual([{ kind: 'advent' }]);
   });
 
   it('the streak prizes reached and the stamp of a full day, until seen', () => {
@@ -48,5 +51,25 @@ describe('what is waiting to be collected (the gift on screen)', () => {
     const s = { ...newState(), streakDays: days('2026-11-01', 5) };
     expect(toCollect(s, t)).toEqual([{ kind: 'stamp' }, { kind: 'streak', days: 2 }, { kind: 'streak', days: 5 }]);
     expect(toCollect({ ...s, stampSeen: '2026-11-05', streakRewards: [2, 5] }, t)).toEqual([]);
+  });
+});
+
+describe('the tree and its specials wait too', () => {
+  it('the tree, from the 1st of December until she takes it', () => {
+    const t = at(2026, 11, 3);
+    expect(toCollect(newState(), t)).toContainEqual({ kind: 'tree' });
+    const s = claimTree(newState(), t)!;
+    expect(toCollect(s, t)).not.toContainEqual({ kind: 'tree' });
+  });
+
+  it("today's special once the day is full, and a photo left after the 24th", () => {
+    const t = at(2026, 11, 3);
+    const s = { ...claimTree(newState(), t)!, streakDays: [dayKey(t)] };
+    expect(toCollect(s, t)).toContainEqual({ kind: 'special' });
+    expect(toCollect(claimSpecial(s, t, [])!.state, t)).not.toContainEqual({ kind: 'special' });
+    const late = at(2026, 11, 27);
+    const s2 = { ...claimTree(newState(), late)!, streakDays: [dayKey(late)] };
+    expect(toCollect(s2, late, ['mare'])).toContainEqual({ kind: 'special' });
+    expect(toCollect(s2, late, [])).not.toContainEqual({ kind: 'special' });
   });
 });

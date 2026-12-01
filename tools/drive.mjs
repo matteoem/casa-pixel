@@ -13,6 +13,7 @@
 //   expect <kind> [txt] fail unless that event happened   no <kind>    fail if it happened
 //   clear               A until idle (dialogs, panels)    shot <name>  screenshot in outDir
 //   eval <js>           run in the page, print the result state        room, idle, open panels
+//   js <file>           run a script file in the page (for code with ";" or new lines)
 //   noclear             (first command) keep the dialogs of the start (the card of the day…)
 // Exit code 1 if a check fails or a JavaScript error is logged. Also usable as a module.
 import { chromium } from 'playwright-core';
@@ -107,14 +108,15 @@ function driver(page, browser, since, pageErrors, outDir) {
       if (cmd === 'app') await page.evaluate((a) => window.__casa.phone().openApp(a), arg);
       else if (cmd === 'close') await page.evaluate(() => window.__casa.phone().close());
       else if (cmd === 'tap') await page.locator(arg).first().click();
-      else if (cmd === 'key') await page.keyboard.press(KEYS[arg] ?? arg);
+      // held a few frames: the pad is read once a frame
+      else if (cmd === 'key') await page.keyboard.press(KEYS[arg] ?? arg, { delay: 60 });
       else if (cmd === 'walk') {
         const [dir, n] = rest;
         for (let i = 0; i < Number(n ?? 1); i++) {
           await page.keyboard.press(KEYS[dir]);
           await page.waitForTimeout(260);
         }
-      } else if (cmd === 'interact') void page.evaluate((a) => window.__casa.interact(a), arg);
+      } else if (cmd === 'interact') page.evaluate((a) => window.__casa.interact(a), arg).catch(() => {});
       else if (cmd === 'idle') await d.idle();
       else if (cmd === 'until') await d.until(arg);
       else if (cmd === 'expect') await d.expect(rest[0], rest.slice(1).join(' '));
@@ -125,6 +127,7 @@ function driver(page, browser, since, pageErrors, outDir) {
         await page.screenshot({ path: `${outDir}/${arg}.png` });
         console.log(`shot ${outDir}/${arg}.png`);
       } else if (cmd === 'eval') console.log(JSON.stringify(await page.evaluate(arg)));
+      else if (cmd === 'js') console.log(JSON.stringify(await page.evaluate(readFileSync(arg, 'utf8'))));
       else if (cmd === 'state')
         console.log(
           await page.evaluate(() => {

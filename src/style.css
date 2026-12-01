@@ -1397,7 +1397,9 @@ body {
   }
 }
 
-.pulse {
+.pulse,
+.guide-avvento .app-tile[data-app='avvento'],
+.guide-albero .advent-cell:first-child {
   animation: pulse 0.9s ease-in-out infinite;
 }
 
@@ -3779,4 +3781,407 @@ body.arranging .tutorial-goal {
   animation-iteration-count: 1 !important;
   transition-duration: 1ms !important;
   transition-delay: 0ms !important;
+}
+
+/* ---- the tree to decorate ------------------------------------------------------------------ */
+
+.tree-open .veil:not(.veil-tree) {
+  position: fixed !important;
+  z-index: 21 !important;
+}
+
+.veil-tree {
+  background: radial-gradient(ellipse at 35% 55%, #2b3a5a 0%, #171428 70%) !important;
+}
+
+.tree-stage {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 6);
+  height: 98%;
+  max-width: 98%;
+}
+
+.tree-art {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 64 / 96;
+}
+
+.tree-img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 calc(var(--px) * 3) 0 rgba(0, 0, 0, 0.35));
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* on the big tree: ornaments where she put them, garlands as chains, the pad's cursor */
+.tree-wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tree-orn {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+
+.tree-orn.lifted {
+  opacity: 0.45;
+}
+
+.tree-link {
+  position: absolute;
+  width: calc(var(--px) * 4);
+  height: calc(var(--px) * 4);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+/* a bigger invisible target for the finger */
+.tree-link::after {
+  content: '';
+  position: absolute;
+  inset: -70%;
+}
+
+.link-lucine {
+  animation: twinkle 1.2s steps(1) infinite;
+}
+
+.link-lucine.d0 {
+  background: #ff5a5a;
+  box-shadow: 0 0 calc(var(--px) * 3) #ff5a5a;
+}
+
+.link-lucine.d1 {
+  background: #ffd84a;
+  box-shadow: 0 0 calc(var(--px) * 3) #ffd84a;
+  animation-delay: 0.4s;
+}
+
+.link-lucine.d2 {
+  background: #6ad0ff;
+  box-shadow: 0 0 calc(var(--px) * 3) #6ad0ff;
+  animation-delay: 0.8s;
+}
+
+.link-festone {
+  width: calc(var(--px) * 3.4);
+  height: calc(var(--px) * 3.4);
+  background: #f1cf55;
+  border: calc(var(--px) * 0.5) solid #a87a1c;
+  box-shadow: 0 0 calc(var(--px) * 1.2) #fff1a8;
+}
+
+.tree-link.held {
+  animation: none;
+  outline: calc(var(--px) * 0.8) solid #fde07a;
+  outline-offset: calc(var(--px) * 0.6);
+  transform: translate(-50%, -50%) scale(1.3);
+}
+
+.wire-festone polyline {
+  stroke: #c9962a !important;
+  stroke-width: 3 !important;
+}
+
+.tree-cursor {
+  position: absolute;
+  width: 6%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: calc(var(--px) * 0.8) dashed rgba(255, 240, 200, 0.8);
+  border-radius: 50%;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tree-cursor.holding {
+  border-color: #fde07a;
+}
+
+.orn.ghost {
+  flex: none;
+  aspect-ratio: 1;
+  height: auto;
+  opacity: 0.6;
+}
+
+.tree-wire polyline {
+  fill: none;
+  stroke: #1f4a2a;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@keyframes twinkle {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+.tree-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 3);
+  width: calc(var(--px) * 110);
+  max-height: 100%;
+}
+
+.tree-title {
+  color: #ffe9ad;
+}
+
+.tree-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 2);
+  padding: calc(var(--px) * 3);
+  min-height: calc(var(--px) * 22);
+  max-height: calc(var(--px) * 90);
+  overflow-y: auto;
+  background: #5a3a2a;
+  border: calc(var(--px) * 1) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+}
+
+.tree-box-item {
+  width: calc(var(--px) * 18);
+  height: calc(var(--px) * 18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: calc(var(--px) * 0.6) solid transparent;
+  border-radius: calc(var(--px) * 2);
+  background: rgba(255, 246, 227, 0.12);
+  touch-action: manipulation;
+}
+
+.tree-box-item.selected,
+.tree-box-item.carried {
+  border-color: #fde07a;
+  background: rgba(253, 224, 122, 0.25);
+}
+
+.tree-box-item.carried {
+  animation: gift-wobble 0.9s ease-in-out infinite;
+}
+
+.tree-box-empty {
+  color: var(--paper);
+  font-size: calc(var(--px) * 5);
+}
+
+.tree-hint {
+  color: var(--paper);
+}
+
+/* an ornament: its sprite, a photo in a golden ring, or a coloured ball until the sprite */
+.orn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orn-pic {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.orn-dot {
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c);
+  border: calc(var(--px) * 0.6) solid #3e2016;
+}
+
+.orn-photo {
+  width: 82%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border: calc(var(--px) * 0.9) solid #f1c24a;
+  box-shadow: 0 0 0 calc(var(--px) * 0.5) #7a4a14;
+}
+
+.orn-photo-empty {
+  background: #ffe9a8;
+}
+
+/* the auras: rare blue, epic purple, legendary gold that breathes */
+.aura-rara > :first-child {
+  filter: drop-shadow(0 0 calc(var(--px) * 1.5) #6ad0ff);
+}
+
+.aura-epica > :first-child {
+  filter: drop-shadow(0 0 calc(var(--px) * 1.8) #c77dff) drop-shadow(0 0 calc(var(--px) * 0.8) #c77dff);
+}
+
+.aura-leggendaria > :first-child {
+  animation: aura-gold 1.6s ease-in-out infinite;
+}
+
+@keyframes aura-gold {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 calc(var(--px) * 1.5) #ffd84a);
+  }
+  50% {
+    filter: drop-shadow(0 0 calc(var(--px) * 3.5) #ffd84a) drop-shadow(0 0 calc(var(--px) * 1) #fff1a8);
+  }
+}
+
+.unbox.aura-rara .unbox-prize {
+  filter: drop-shadow(0 0 calc(var(--px) * 4) #6ad0ff);
+}
+
+.unbox.aura-epica .unbox-prize {
+  filter: drop-shadow(0 0 calc(var(--px) * 5) #c77dff);
+}
+
+.unbox.aura-leggendaria .unbox-prize {
+  animation: aura-gold 1.6s ease-in-out infinite;
+}
+
+.memory-img {
+  border-radius: calc(var(--px) * 3);
+}
+
+.memory-story {
+  max-width: 70vw;
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* the advent's special: the star in the corner of each box */
+.advent-star {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--px) * 0.5);
+  bottom: calc(var(--px) * 0.5);
+  width: 44%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.advent-star-pic {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.advent-star-glyph {
+  color: #fde07a;
+  font-size: calc(var(--px) * 6);
+  line-height: 1;
+}
+
+.advent-star.future,
+.advent-star.today {
+  opacity: 0.45;
+}
+
+.advent-star.missed {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.advent-star.ready,
+.advent-star.tree.waiting {
+  opacity: 1;
+  animation: gift-wobble 1.1s ease-in-out infinite;
+  filter: drop-shadow(0 0 calc(var(--px) * 2) #fde07a);
+}
+
+.advent-star.tree.claimed {
+  opacity: 0.9;
+}
+
+.advent-leftover {
+  margin-top: calc(var(--px) * 2);
+  padding: calc(var(--px) * 2) calc(var(--px) * 4);
+  border: calc(var(--px) * 0.8) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+  background: #2b4f43;
+  color: #fde07a;
+  font: inherit;
+  font-size: calc(var(--px) * 5.5);
+}
+
+.advent-leftover.ready {
+  background: #b4473f;
+  animation: pulse 1s ease-in-out infinite;
 }

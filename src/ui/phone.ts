@@ -46,6 +46,8 @@ import { ADVENT, adventToday, adventView, openAdvent, quizzesOn } from '../core/
 import { QUIZ_GOAL } from '../core/state';
 import { askPassphrase, choose, think, viewImage } from './overlays';
 import { unbox } from './unbox';
+import { claimSpecial, claimTree, ornamentOf, specialOn, specialsView, TREE_SPRITE, type SpecialsView } from '../core/ornaments';
+import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMemory } from './treeScreen';
 
 /**
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
@@ -99,8 +101,16 @@ function appIcon(app: { id: AppId; icon: string }): HTMLElement {
 /** The advent calendar is on the phone in December and until Epiphany. */
 function christmasTime(): boolean {
   const d = now();
-  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+  // after Epiphany too while a photo for the tree is still to come
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6) || specialsView(store.state, d, photoIds()).leftover !== 'none';
 }
+/** The year of this season's December (in January: last year's). */
+function seasonYear(): string {
+  const k = dayKey(now());
+  return k.slice(5, 7) === '01' ? String(Number(k.slice(0, 4)) - 1) : k.slice(0, 4);
+}
+/** The things of the advent app (its box, the tree, the star): collected there, not on the Calendar. */
+const ADVENT_KINDS: readonly string[] = ['advent', 'tree', 'special'];
 /** A gift box: the drawn ones (small: advent, medium: streak, big: 30 days) or the parcel. */
 function giftUrl(size: 'small' | 'medium' | 'big', open = false): string {
   const name = { small: 'giftSmall', medium: 'giftMedium', big: 'giftBig' }[size] + (open ? 'Open' : '');
@@ -352,6 +362,7 @@ export class Phone implements Modal {
 
   private go(view: AppId | 'home' | 'foto'): void {
     logEvent('app', view);
+    if (view === 'avvento') emit('adventOpened');
     if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
     if (view === 'home') this.sel = this.homeSel;
@@ -839,44 +850,86 @@ export class Phone implements Modal {
 
   private renderAvvento(): void {
     const t = now();
+    const key = dayKey(t);
     const today = adventToday(store.state, t);
     const view = adventView(store.state, t);
+    const sp = specialsView(store.state, t, photoIds());
     const body = h('div', 'app-body');
     // the night of 30 November (the day starts at 4:00) it has not started yet
-    const before = dayKey(t).slice(5, 7) === '11';
+    const before = key.slice(5, 7) === '11';
     const after = today.day === null && !before;
     const done = quizzesOn(store.state, t);
+    const star = today.day !== null && today.day >= 2 ? sp.days[today.day - 2] : null;
     body.append(
-      h('div', 'advent-pitch', "Il calendario dell'Avvento: dal 1° al 24 dicembre, ogni giorno in cui fai i 10 quiz si apre una casella, con dentro una decorazione di Natale per la casa. Le caselle dei giorni saltati restano chiuse."),
+      h('div', 'advent-pitch', "Il calendario dell'Avvento: ogni giorno con i 10 quiz si apre il pacchetto, una decorazione per la casa. Se completi la giornata (10 quiz e una scheda) si accende anche la stellina ⭐, con dentro una decorazione per il tuo albero. I giorni saltati restano chiusi."),
       h(
         'div',
         'app-sub',
         before
           ? 'Si comincia il 1° dicembre: una casella al giorno!'
-          : after
-          ? 'Buone feste! Ecco quello che hai trovato.'
-          : today.status === 'ready'
-            ? 'La casella di oggi è pronta: aprila!'
-            : today.status === 'opened'
-              ? 'Casella di oggi aperta. A domani!'
-              : `Fai i ${QUIZ_GOAL} quiz di oggi per aprire la casella (${Math.min(done, QUIZ_GOAL)}/${QUIZ_GOAL}).`,
+          : sp.tree === 'ready'
+            ? 'Il tuo albero ti aspetta nella casella 1: prendilo!'
+            : after
+              ? 'Buone feste! Ecco quello che hai trovato.'
+              : today.status === 'ready'
+                ? 'Il pacchetto di oggi è pronto: aprilo!'
+                : star === 'ready'
+                  ? 'La stellina di oggi è accesa: aprila!'
+                  : today.status === 'locked'
+                    ? `Fai i ${QUIZ_GOAL} quiz di oggi per il pacchetto (${Math.min(done, QUIZ_GOAL)}/${QUIZ_GOAL}).`
+                    : star === 'today'
+                      ? 'Pacchetto aperto! Completa la giornata (quiz e scheda) per la stellina.'
+                      : 'Tutto aperto per oggi. A domani!',
       ),
     );
+    if (sp.leftover !== 'none') {
+      const b = h('button', `advent-leftover${sp.leftover === 'ready' ? ' ready' : ''}`, sp.leftover === 'ready' ? '🌟 Un ricordo per il tuo albero: aprilo!' : '🌟 Un ricordo ti aspetta: completa una giornata (quiz e scheda).');
+      b.onclick = () => void this.claimSpecialHere();
+      this.items.push(b);
+      body.append(b);
+    }
     const grid = h('div', 'advent-grid');
     view.forEach((st, i) => {
+      const d = i + 1;
       const item = ADVENT[i];
-      const cell = h('button', `advent-cell ${st}${st === 'today' && today.status === 'ready' ? ' ready' : ''}`);
-      // found: the decoration with the stamp; left closed: the empty box; still to come: the gift
-      if (st === 'opened' && item) cell.append(Object.assign(h('img', 'advent-pic'), { src: furnitureDataUrl(item.sprite), alt: '' }), stampMark(), h('span', 'advent-num corner', String(i + 1)));
-      else cell.append(Object.assign(h('img', 'advent-gift'), { src: giftUrl('small', st === 'missed'), alt: '' }), h('span', 'advent-num corner', String(i + 1)));
-      cell.onclick = () => void this.openBox(i + 1, st, cell);
+      const boxReady = st === 'today' && today.status === 'ready';
+      const starReady = d === 1 ? sp.tree === 'ready' : sp.days[d - 2] === 'ready';
+      const cell = h('button', `advent-cell ${st}${boxReady || starReady ? ' ready' : ''}`);
+      const img = (src: string, cls: string) => Object.assign(h('img', cls), { src, alt: '' });
+      // the box: found (the decoration with the stamp), left closed (the empty box), to come (the gift)
+      if (st === 'opened' && item) cell.append(img(item.sprite ? furnitureDataUrl(item.sprite) : giftUrl('big', true), 'advent-pic'), stampMark());
+      else cell.append(img(giftUrl(d === 24 ? 'big' : 'small', st === 'missed'), `advent-gift${boxReady ? ' ready' : ''}`));
+      cell.append(this.adventStar(d, sp, starReady), h('span', 'advent-num corner', String(d)));
+      cell.onclick = () => void this.openBox(d, st, cell);
       this.items.push(cell);
       grid.append(cell);
     });
     body.append(grid);
     this.screen.append(this.header('Avvento'), body);
-    this.sel = Math.min(Math.max(0, (today.day ?? 1) - 1), this.items.length - 1);
+    const first = this.items.findIndex((x) => x.classList.contains('ready'));
+    this.sel = first >= 0 ? first : Math.min(Math.max(0, (today.day ?? 1) - 1 + (sp.leftover !== 'none' ? 1 : 0)), this.items.length - 1);
     this.highlight();
+  }
+
+  /** The special of a day, in the corner of its box: the tree (the 1st), the star, or what it held. */
+  private adventStar(d: number, sp: SpecialsView, ready: boolean): HTMLElement {
+    const el = h('span', `advent-star${ready ? ' ready' : ''}`);
+    if (d === 1) {
+      el.classList.add('tree', sp.tree === 'claimed' ? 'claimed' : 'waiting');
+      el.append(Object.assign(h('img', 'advent-star-pic'), { src: furnitureDataUrl(TREE_SPRITE), alt: '' }));
+      return el;
+    }
+    const st = sp.days[d - 2];
+    const got = st === 'claimed' ? specialOn(store.state, `${seasonYear()}-12-${String(d).padStart(2, '0')}`) : null;
+    const o = got ? ornamentOf(got) : null;
+    if (o) {
+      el.classList.add('claimed');
+      el.append(ornamentEl(o));
+      return el;
+    }
+    el.classList.add(st ?? 'future');
+    el.append(hasSprite('furniture', 'specialStar') ? Object.assign(h('img', 'advent-star-pic'), { src: spriteUrl('furniture', 'specialStar'), alt: '' }) : h('span', 'advent-star-glyph', '★'));
+    return el;
   }
 
   // ---- the calendar: the streak day by day, and the prizes waiting ----------------------------
@@ -1038,23 +1091,78 @@ export class Phone implements Modal {
 
   private async openBox(day: number, st: string, cell?: HTMLElement): Promise<void> {
     if (unwrapping) return;
+    const t = now();
+    const sp = specialsView(store.state, t, photoIds());
+    // what is ready first: the tree, today's box, then the star
+    if (day === 1 && sp.tree === 'ready') return this.claimTreeHere();
+    if (st === 'today' && adventToday(store.state, t).status === 'ready') return this.openTodayBox(day, cell);
+    if (day >= 2 && sp.days[day - 2] === 'ready') return this.claimSpecialHere();
     const item = ADVENT[day - 1];
-    if (st === 'opened' && item) {
-      await think(this.hud, this.modals, [`${day} dicembre: ${item.name}.`]);
-      return;
+    const lines: string[] = [];
+    if (st === 'opened' && item) lines.push(item.sprite ? `${day} dicembre: ${item.name}.` : `${day} dicembre: una sorpresa speciale!`);
+    else if (st === 'missed') lines.push('Questo pacchetto è rimasto chiuso.');
+    else if (st === 'future') lines.push("Ancora un po' di pazienza!");
+    else lines.push(`Il pacchetto si apre con i ${QUIZ_GOAL} quiz di oggi.`);
+    if (day === 1) lines.push('La stellina del 1° dicembre: il tuo albero da addobbare.');
+    else {
+      const s = sp.days[day - 2];
+      const got = specialOn(store.state, `${seasonYear()}-12-${String(day).padStart(2, '0')}`);
+      const o = got ? ornamentOf(got) : null;
+      if (s === 'claimed' && o) lines.push(`Stellina: ${ornamentName(o)} (${rarityLabel(o)}).`);
+      else if (s === 'missed') lines.push('La stellina è rimasta spenta.');
+      else if (s === 'today') lines.push(store.state.tree.given ? 'La stellina si accende completando la giornata: 10 quiz e una scheda.' : 'Prima prendi il tuo albero nella casella 1!');
     }
-    if (st === 'missed') return void think(this.hud, this.modals, ['Questa casella è rimasta chiusa.']);
-    if (st === 'future') return void think(this.hud, this.modals, ['Ancora un po\' di pazienza!']);
+    if (st === 'today' && adventToday(store.state, t).status === 'locked') sfx.cancel();
+    await think(this.hud, this.modals, lines);
+  }
+
+  private async openTodayBox(day: number, cell?: HTMLElement): Promise<void> {
     const r = openAdvent(store.state, now());
+    if (!r) return;
+    store.set(r.state);
+    logEvent('collect', `advent ${day}`);
+    if (cell) await unwrap(cell, giftUrl(day === 24 ? 'big' : 'small', true));
+    if (r.item.sprite) await unbox(this.hud, this.modals, { name: r.item.name, image: furnitureDataUrl(r.item.sprite), note: `Casella ${day}! Nello zaino: lo posi da Arreda.`, box: { closed: giftUrl('small'), open: giftUrl('small', true) } });
+    else await think(this.hud, this.modals, [`${day} dicembre: una sorpresa speciale!`, 'Arriverà presto…']);
+    this.go('avvento');
+  }
+
+  /** The 1st of December: the tree, and how the stars work. */
+  private async claimTreeHere(): Promise<void> {
+    const s = claimTree(store.state, now());
+    if (!s) return;
+    store.set(s);
+    logEvent('collect', 'tree');
+    await unbox(this.hud, this.modals, { name: 'Albero da addobbare', image: furnitureDataUrl(TREE_SPRITE), note: 'Nello zaino: mettilo dove vuoi con Arreda.', box: { closed: giftUrl('big'), open: giftUrl('big', true) } });
+    await think(
+      this.hud,
+      this.modals,
+      line('natale.alberoArrivato', [
+        'Un albero tutto da addobbare!',
+        "Ogni giorno in cui completi tutto (10 quiz e una scheda), nell'Avvento si accende una stellina: dentro c'è una decorazione per l'albero.",
+        'Alcune sono rare… e qualcuna nasconde un ricordo speciale.',
+        'Mettilo dove vuoi con Arreda, poi avvicinati per addobbarlo.',
+        "Prendi una decorazione dalla scatola e mettila dove vuoi: l'albero lo fai tu.",
+      ], { nome: store.state.playerName ?? 'amore' }),
+      content().portraits?.['lui-normale'],
+    );
+    emit('treeClaimed');
+    this.go('avvento');
+  }
+
+  /** Today's star (or a photo left after the 24th): an ornament for the tree. */
+  private async claimSpecialHere(): Promise<void> {
+    if (unwrapping) return;
+    const r = claimSpecial(store.state, now(), photoIds());
     if (!r) {
       sfx.cancel();
-      await think(this.hud, this.modals, [`Prima i ${QUIZ_GOAL} quiz di oggi: poi la casella si apre.`]);
+      await think(this.hud, this.modals, ['La stellina si accende completando la giornata: 10 quiz e una scheda.']);
       return;
     }
     store.set(r.state);
-    logEvent('collect', `advent ${day}`);
-    if (cell) await unwrap(cell, giftUrl('small', true));
-    await unbox(this.hud, this.modals, { name: r.item.name, image: furnitureDataUrl(r.item.sprite), note: `Casella ${day}! Nello zaino: lo posi da Arreda.`, box: { closed: giftUrl('small'), open: giftUrl('small', true) } });
+    logEvent('collect', `special ${r.ornament.id}`);
+    await unbox(this.hud, this.modals, { name: ornamentName(r.ornament), image: ornamentImage(r.ornament), note: `${rarityLabel(r.ornament)} · Nella scatola dell'albero: avvicinati all'albero per appenderla.`, box: { closed: giftUrl('medium'), open: giftUrl('medium', true) }, aura: r.ornament.rarity });
+    if (r.ornament.photo) await showMemory(this.hud, this.modals, r.ornament.id);
     this.go('avvento');
   }
 
@@ -1249,7 +1357,7 @@ export class Phone implements Modal {
     const apps = visibleApps();
     if (this.sel >= apps.length) this.sel = 0;
     apps.forEach((app, i) => {
-      const advent = app.id === 'avvento' && adventToday(store.state, now()).status === 'ready' ? 1 : 0;
+      const advent = app.id === 'avvento' ? toCollect(s, time, photoIds()).filter((x) => ADVENT_KINDS.includes(x.kind)).length : 0;
       const badge =
         app.id === 'messaggi' && unread
           ? unread
@@ -1258,7 +1366,7 @@ export class Phone implements Modal {
             : app.id === 'arreda'
               ? s.newPieces.length
               : app.id === 'calendario'
-                ? toCollect(s, time).filter((x) => x.kind !== 'advent').length
+                ? toCollect(s, time).filter((x) => !ADVENT_KINDS.includes(x.kind)).length
                 : advent;
       const tile = h('button', 'app-tile', undefined, [
         appIcon(app),
@@ -1266,6 +1374,7 @@ export class Phone implements Modal {
         ...(badge ? [h('span', 'app-badge', String(badge))] : []),
       ]);
       tile.style.setProperty('--app', app.color);
+      tile.dataset.app = app.id;
       tile.onclick = () => this.go(app.id);
       this.items.push(tile);
       if (i === this.sel) tile.classList.add('selected');

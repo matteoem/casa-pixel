@@ -11,6 +11,9 @@ Folders (all in reference/, private; created on first run):
     reference/nuovi/galleria/   each photo goes to the Galleria
         al-mare.jpg                 -> unlocks at the next free level
         al-mare__14.jpg             -> unlocks at level 14
+    reference/nuovi/palline/    the photo balls of the Christmas tree, listed in palline.md:
+        one row per photo "file name | who sent it | story (optional)", in the order they come out;
+        a story added later is picked up on the next run
 
 Images already imported (same name) are skipped, so the folders can keep everything.
 Converted pictures go to reference/content/, entries are appended to bundle.json (its
@@ -45,6 +48,9 @@ poster/    diventano poster del Negozio
 galleria/  vanno nella Galleria
            mare.jpg           -> si sblocca al prossimo livello libero
            mare__14.jpg       -> si sblocca al livello 14
+palline/   le palline con le foto per l'albero di Natale
+           le foto + palline.md: una riga per foto, nell'ordine in cui escono
+           mare | Giulia | La storia dietro la foto (facoltativa)
 
 Le immagini gia' importate vengono saltate: puoi lasciarle qui.
 Dopo: controlla anteprima.png, poi pubblica.
@@ -99,6 +105,90 @@ def append_to_array(text: str, key: str, entries: list[dict], nl: str = "\n") ->
     return text[:start] + body + sep + lines + nl + "  " + text[close:]
 
 
+def set_array(text: str, key: str, entries: list[dict], nl: str = "\n") -> str:
+    """Writes the whole array `key` (one-line entries), adding it at the end if missing."""
+    body = f",{nl}".join("    " + one_line(e) for e in entries)
+    block = f'"{key}": [{nl}{body}{nl}  ]' if entries else f'"{key}": []'
+    head = f'"{key}": ['
+    if head not in text:
+        last = text.rindex("}")
+        return text[:last].rstrip() + f",{nl}  " + block + nl + text[last:]
+    start = text.index(head)
+    i, depth, in_str = start + len(head), 1, False
+    while depth:
+        ch = text[i]
+        if in_str:
+            if ch == "\\":
+                i += 1
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth -= 1
+        i += 1
+    return text[:start] + block + text[i:]
+
+
+BALLS_README = """# Palline con le foto per l'albero di Natale
+#
+# Una riga per foto, nell'ordine in cui escono:  nome del file (senza estensione) | da chi | storia
+# La storia e' facoltativa: senza, si vedono solo la foto e chi l'ha mandata.
+# Solo nomi di battesimo. Le righe che iniziano con # sono ignorate. Esempio:
+#
+# mare | Giulia | Quella volta al mare che...
+"""
+
+
+def balls(text: str, nl: str, previews: list) -> tuple[str, list[str]]:
+    """The photo balls: palline.md says which photos, who sent them and their stories."""
+    folder = INBOX / "palline"
+    folder.mkdir(parents=True, exist_ok=True)
+    listing = folder / "palline.md"
+    if not listing.exists():
+        listing.write_text(BALLS_README, encoding="utf-8")
+    files = {parse(f.stem)[0]: f for f in images(folder)}
+    out = ROOT / "content" / "palline"
+    out.mkdir(parents=True, exist_ok=True)
+    entries, report = [], []
+    for row in listing.read_text(encoding="utf-8").splitlines():
+        if not row.strip() or row.lstrip().startswith("#") or "|" not in row:
+            continue
+        cols = [c.strip() for c in row.split("|")]
+        bid, sender, story = parse(cols[0])[0], cols[1] if len(cols) > 1 else "", "|".join(cols[2:]).strip()
+        src = files.get(bid)
+        if not src:
+            report.append(f"pallina  {bid}: manca la foto in palline/")
+            continue
+        if not sender:
+            report.append(f"pallina  {bid}: manca chi l'ha mandata (seconda colonna)")
+            continue
+        small, big = out / f"{bid}.png", out / f"{bid}-big.png"
+        if not small.exists():
+            # round, pixelated: the photo on the ball (transparent outside the circle)
+            pic = pixelate(str(src), 24, 32, 0.4).convert("RGBA")
+            for y in range(24):
+                for x in range(24):
+                    if (x - 11.5) ** 2 + (y - 11.5) ** 2 > 11.5 ** 2:
+                        pic.putpixel((x, y), (0, 0, 0, 0))
+            pic.save(small)
+            look = pixelate(str(src), 72, 32, 0.4)
+            look.save(big)
+            previews.append((f"pallina: {bid} da {sender}", look))
+        entry = {"id": bid, "from": sender, "src": f"content/palline/{bid}.png", "big": f"content/palline/{bid}-big.png"}
+        if story:
+            entry["story"] = story
+        entries.append(entry)
+        report.append(f"pallina  {bid} da {sender}{' (con storia)' if story else ''}")
+    listed = {e["id"] for e in entries}
+    for bid in files:
+        if bid not in listed and not any(bid in r for r in report):
+            report.append(f"pallina  {bid}: non e' in palline.md, saltata")
+    return set_array(text, "ornaments", entries, nl), report
+
+
 def images(folder: Path) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in IMAGES)
@@ -151,14 +241,20 @@ def main() -> None:
         gallery_ids.add(gid)
         previews.append((f"galleria: {title} (livello {lvl})", pic))
 
-    if not new_shop and not new_gallery:
-        print("Niente di nuovo in reference/nuovi/ (poster/, galleria/).")
+    before = text
+    text, ball_report = balls(text, nl, previews)
+    for line in ball_report:
+        print(line)
+    if not new_shop and not new_gallery and text == before:
+        print("Niente di nuovo in reference/nuovi/ (poster/, galleria/, palline/).")
         return
     text = append_to_array(text, "shop", new_shop, nl)
     text = append_to_array(text, "gallery", new_gallery, nl)
     json.loads(text)  # never write a broken bundle
     with open(BUNDLE, "w", encoding="utf-8", newline="") as f:
         f.write(text)
+    if not previews:
+        return
 
     # preview: every new picture enlarged with nearest-neighbour, like in the game
     tiles = [(label, im.resize((im.width * (8 if im.width <= 16 else 3),) * 2, Image.NEAREST)) for label, im in previews]

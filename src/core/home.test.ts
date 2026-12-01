@@ -81,6 +81,21 @@ describe('where a piece can go', () => {
     expect(placementProblem(room, home, rug, 1, 5, rooms)).toBeNull();
   });
 
+  it('lights (overlay) hang over the pictures and the windows, never over the door or other lights', () => {
+    registerTemplate('gen:provaLucine', { layer: 'wall', w: 2, overlay: true });
+    const lights = { uid: 'l#1', sprite: 'gen:provaLucine' as const };
+    const h = addToBackpack(home, lights);
+    // over the pictures at 4 and the window at 2
+    expect(placementProblem(room, h, lights, 3, 0, rooms)).toBeNull();
+    expect(placementProblem(room, h, lights, 2, 0, rooms)).toBeNull();
+    // and a picture can go under lights already there
+    const h2 = placeItem(h, lights, 'camera', 4, 0, rooms);
+    expect(placementProblem(room, h2, pics, 5, 0, rooms)).toBeNull();
+    // two lights never on the same stretch
+    const more = { uid: 'l#2', sprite: 'gen:provaLucine' as const };
+    expect(placementProblem(room, addToBackpack(h2, more), more, 3, 0, rooms)).toBe('occupato');
+  });
+
   it('wall pieces only on a free stretch of the back wall', () => {
     expect(placementProblem(room, home, pics, 5, 0, rooms)).toBeNull();
     expect(placementProblem(room, home, pics, 2, 0, rooms)).toBe('occupato'); // the window

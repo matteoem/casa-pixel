@@ -59,6 +59,8 @@ const bundle = {
   gallery: (src.gallery ?? []).map((g) => ({ id: g.id, title: g.title, level: g.level, src: inline(g.src) })),
   shop: (src.shop ?? []).map((s) => ({ id: s.id, title: s.title, price: s.price, ...(s.gift ? { gift: true } : {}), src: inline(s.src), big: inline(s.big) })),
   music: (src.music ?? []).map((m) => ({ id: m.id, title: m.title, price: m.price, file: `music/${m.id}.enc` })),
+  // the photo balls of the tree: who sent the photo and its story (optional) travel sealed too
+  ornaments: (src.ornaments ?? []).map((o) => ({ id: o.id, from: o.from, ...(o.story ? { story: o.story } : {}), src: inline(o.src), big: inline(o.big) })),
 };
 
 // the online backup turns on by itself once the phrase is entered: its token travels sealed here
@@ -71,6 +73,6 @@ const sealed = await sealText(JSON.stringify(bundle), passphrase);
 writeFileSync(at('public/content.enc'), sealed);
 console.log(
   `sealed ${Object.keys(bundle.portraits).length} portraits, ${bundle.gallery.length} photos, ${bundle.shop.length} posters, ` +
-    `${bundle.music.length} tracks (${sealedTracks} re-encrypted), ${Object.keys(bundle.lines ?? {}).length} lines ` +
+    `${bundle.music.length} tracks (${sealedTracks} re-encrypted), ${bundle.ornaments.length} photo balls, ${Object.keys(bundle.lines ?? {}).length} lines ` +
     `-> public/content.enc (${(sealed.length / 1024).toFixed(0)} KB)`,
 );

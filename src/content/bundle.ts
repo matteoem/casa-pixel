@@ -27,6 +27,19 @@ export interface ShopItem {
   readonly gift?: boolean;
 }
 
+/** A photo ball for the tree: a photo her friends sent, with who sent it and (maybe) its story. */
+export interface PhotoBall {
+  readonly id: string;
+  /** who sent it (first name only) */
+  readonly from: string;
+  /** the story behind it: optional, nothing is shown without it */
+  readonly story?: string;
+  /** data: URL, the round pixelated photo on the ball */
+  readonly src: string;
+  /** data: URL, the photo to look at */
+  readonly big: string;
+}
+
 export interface ContentBundle {
   readonly messages?: MessagePool;
   /** personal lines by key, e.g. 'greeting.evening'; override the generic ones */
@@ -34,6 +47,8 @@ export interface ContentBundle {
   /** data: URLs by name, e.g. 'lei-contenta' */
   readonly portraits?: Readonly<Record<string, string>>;
   readonly gallery?: readonly GalleryItem[];
+  /** the photo balls of the tree to decorate, in the order they come out */
+  readonly ornaments?: readonly PhotoBall[];
   readonly shop?: readonly ShopItem[];
   /** music tracks: encrypted mp3 files in public/music; price 0 = free */
   readonly music?: readonly { readonly id: string; readonly title: string; readonly price: number; readonly file: string }[];
@@ -55,6 +70,11 @@ let sealed: Uint8Array | null = null;
 
 export function content(): ContentBundle {
   return current;
+}
+
+/** Development only (the test pilot): add some content as if it came sealed (e.g. a photo ball). */
+export function devAddContent(extra: Partial<ContentBundle>): void {
+  if (import.meta.env.DEV) current = { ...current, ...extra };
 }
 
 /** Downloads the encrypted bundle; false if there is none. */

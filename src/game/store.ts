@@ -3,6 +3,7 @@ import { activeSlot, browserStore, loadSlot, saveSlot, setActiveSlot, takeOverLe
 import type { GameState } from '../core/state';
 import { INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { unlockEverything } from '../core/debug';
+import { claimTree, ORNAMENTS } from '../core/ornaments';
 import { dayKey, dayNumber } from '../core/time';
 
 /**
@@ -73,6 +74,12 @@ class Store {
           // as if no game day was started today: she wakes to a new one when she comes in
           calendar: { ...s.calendar, realDay: '' },
         };
+      }
+      // ?albero: the tree to decorate (in the backpack, if not hers yet) and every ornament in its box
+      if (q.has('albero')) {
+        const s = this.current;
+        const withTree = s.tree.given ? s : (claimTree({ ...s, tree: { ...s.tree, given: false } }, new Date(2026, 11, 1, 12)) ?? s);
+        this.current = { ...withTree, tree: { ...withTree.tree, given: true, owned: [...new Set([...withTree.tree.owned, ...ORNAMENTS.map((o) => o.id)])] } };
       }
       // ?giornata: today's 10 quizzes and a scheda (the stamp, the advent box ready)
       if (q.has('giornata')) {

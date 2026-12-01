@@ -5,7 +5,8 @@ import { services } from '../services';
 import { runIntro, type IntroStep } from '../ui/intro';
 import { h } from '../ui/modal';
 import { think } from '../ui/overlays';
-import { schedeToday } from '../core/state';
+import { markTipSeen, schedeToday } from '../core/state';
+import { logEvent } from './log';
 import { RECIPE_BOOK } from '../content/cookbook';
 import { addToPantry, missingFor } from '../core/pantry';
 import { DELIVERY_NAME, QUIZ_PER_ORDER } from './delivery';
@@ -42,6 +43,55 @@ function pulse(selector: string): () => void {
   const el = document.querySelector(selector);
   el?.classList.add('pulse');
   return () => el?.classList.remove('pulse');
+}
+
+/** Points at something that may not be on screen yet (an app on the phone, a box): a class on the body. */
+function guide(name: string): () => void {
+  document.body.classList.add(`guide-${name}`);
+  return () => document.body.classList.remove(`guide-${name}`);
+}
+
+/**
+ * December: the first time she comes in, he tells her Christmas has arrived and walks her to
+ * the advent calendar (the phone, the app, the first box: the tree). Once; his lines are the
+ * `natale.*` keys of the sealed content.
+ */
+export async function christmasWelcomeIfDue(): Promise<void> {
+  const d = now();
+  const season = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+  if (!season || !store.state.tutorialDone || store.state.tipsSeen.includes('natale')) return;
+  const { hud, modals } = services();
+  const portrait = content().portraits?.['lui-normale'];
+  const nome = store.state.playerName ?? 'amore';
+  const L = (key: string, fallback: string[]) => line(`natale.${key}`, fallback, { nome });
+  const say = (lines: string[]) => think(hud, modals, lines, portrait);
+  logEvent('welcome', 'natale');
+
+  await say(L('arrivo', ['È arrivato dicembre!', 'In casa c\'è aria di Natale… e ho preparato una cosa per te.']));
+  let off = pulse('.btn-phone');
+  let done = goal('Apri il telefono (in alto a destra, o Invio)');
+  await say(L('telefono', ['Apri il telefono: c\'è un\'app nuova.']));
+  await waitFor('phoneOpened');
+  done();
+  off();
+  off = guide('avvento');
+  await waitFor('adventOpened');
+  off();
+  await say(
+    L('avvento', [
+      "È il calendario dell'Avvento!",
+      'Ogni giorno, con i 10 quiz, si apre un pacchetto con una decorazione per la casa.',
+      'E se completi tutta la giornata, quiz e scheda, si accende anche una stellina.',
+    ]),
+  );
+  if (!store.state.tree.given) {
+    off = guide('albero');
+    await say(L('albero', ['La prima stellina è già accesa: tocca la casella 1.']));
+    await waitFor('treeClaimed');
+    off();
+  }
+  store.set(markTipSeen(store.state, 'natale').state);
+  await say(L('fine', ['Buon Natale, {nome} ❤️']));
 }
 
 /** The in-game tutorial. Never blocks movement: she plays while it guides. */

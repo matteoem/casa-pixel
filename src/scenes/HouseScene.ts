@@ -15,8 +15,12 @@ import { content } from '../content/bundle';
 import { receiveGifts } from '../core/shop';
 import { greet, houseCleaned, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
 import { setKitchenLauncher } from '../game/kitchen';
-import { introIfNeeded, runTutorial } from '../game/onboarding';
+import { christmasWelcomeIfDue, introIfNeeded, runTutorial } from '../game/onboarding';
 import { emit, on } from '../game/signals';
+import { inBox, ornamentOf, TREE_SPRITE } from '../core/ornaments';
+
+/** The Christmas lights: the coloured ones twinkle in turns, the warm ones breathe. */
+const LIGHT_STRANDS: Readonly<Record<string, 'chase' | 'breathe'>> = { 'gen:xmasLights': 'chase', 'gen:fairyLightsBlue': 'chase', 'gen:fairyLights': 'breathe', 'gen:fairyLightsLong': 'breathe' };
 import { music } from '../audio/music';
 import { gameNow, now, store } from '../game/store';
 import { input, type Dir } from '../input/input';
@@ -167,7 +171,8 @@ export class HouseScene extends Phaser.Scene {
         this.busy = false;
         // first time: the tutorial guides her while she plays; afterwards the usual greeting
         if (!store.state.tutorialDone) void runTutorial();
-        else void this.withBusy(checkIn().then(() => greet()));
+        // then, in December, his welcome to Christmas (once): it guides her to the advent calendar
+        else void this.withBusy(checkIn().then(() => greet())).then(() => christmasWelcomeIfDue());
       });
     // the cooking minigame runs as its own scene while the house waits, paused
     setKitchenLauncher(
@@ -234,7 +239,7 @@ export class HouseScene extends Phaser.Scene {
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
     const c = store.state.calendar;
-    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',');
+    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode;
   }
 
   private updateHint(): void {
@@ -684,7 +689,8 @@ export class HouseScene extends Phaser.Scene {
         const bottom = oy + (p.y + 1) * T;
         img.setOrigin(0, 1).setPosition(ox + p.x * T + dx, bottom + dy).setDepth(oy + (p.depthRow ?? p.y + 1) * T + 0.5);
       } else if (layer === 'wall') {
-        img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_WALL_DECOR);
+        // lights hang over the pictures and the windows
+        img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_WALL_DECOR + (p.overlay ? 2 : 0));
       } else if (layer === 'floor') {
         img.setOrigin(0, 0).setPosition(ox + p.x * T + dx, oy + p.y * T + dy).setDepth(DEPTH_FLOOR_DECOR);
       } else {
@@ -694,7 +700,10 @@ export class HouseScene extends Phaser.Scene {
       }
       // days away: the plants droop and lose their colour
       if (this.neglect >= 1 && (PLANT.test(p.sprite) || p.interact === 'pianta')) img.setTint(0xcfc08a).setScale(1, this.neglect >= 2 ? 0.86 : 0.93);
-      if (p.light && this.lighting.lampsOn) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);
+      const strand = LIGHT_STRANDS[p.sprite];
+      if (strand) this.animateLights(img, p, strand, add);
+      else if (p.light && this.lighting.lampsOn) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);
+      if (p.sprite === TREE_SPRITE) this.decorateTree(img, add);
       if (p.interact && pending.has(p.interact)) {
         // the nook hides behind the wardrobe: put its sparkle where its edge peeks out
         const sx = p.interact === 'ripostiglio' ? img.x - 1 : img.x - img.displayOriginX + img.width / 2;
@@ -955,6 +964,109 @@ export class HouseScene extends Phaser.Scene {
     const x = img.x + w / 2 + 1;
     const y = img.y - h / 2 + 2;
     add(this.add.image(x, y, this.shadowTexture(w, h)).setAlpha(0.3).setDepth(DEPTH_SHADOW));
+  }
+
+  /**
+   * The small tree in the house shows what hangs on the big one: a dot of colour on each hook,
+   * the topper, the garlands (the lights twinkle and glow). It sparkles while ornaments wait in
+   * the box.
+   */
+  private decorateTree(img: Phaser.GameObjects.Image, add: <O extends Phaser.GameObjects.GameObject>(o: O) => O): void {
+    const left = img.x - img.displayOriginX;
+    const top = img.y - img.displayOriginY;
+    const w = img.width;
+    const h = img.height;
+    const depth = img.depth + 0.1;
+    const hex = (c: string) => parseInt(c.slice(1), 16);
+    const blink = store.state.lightsMode === 'blink';
+    for (const it of store.state.tree.placed) {
+      const o = ornamentOf(it.id);
+      if (!o) continue;
+      if (it.chain) {
+        // a garland, as she bent it on the big tree: a dot every other link
+        const lights = o.id === 'lucine';
+        it.chain.forEach(([fx, fy], i) => {
+          if (!lights && i % 2) return;
+          const color = lights ? [0xff5a5a, 0xffd84a, 0x6ad0ff][i % 3]! : 0xf1cf55;
+          const dot = add(this.add.rectangle(Math.round(left + fx * w), Math.round(top + fy * h), 1, 1, color).setOrigin(0, 0).setDepth(depth));
+          if (lights && blink) this.tweens.add({ targets: dot, alpha: 0.25, duration: 400, yoyo: true, repeat: -1, delay: (i % 3) * 400, ease: 'Stepped' });
+        });
+        if (lights && this.lighting.lampsOn && store.state.lightsMode !== 'off') this.addGlow(left + it.x * w, top + it.y * h, 18, add, 0xffd8a0, 0.35);
+        continue;
+      }
+      const x = Math.round(left + it.x * w);
+      const y = Math.round(top + it.y * h);
+      const big = o.kind === 'top' || o.photo;
+      add(this.add.rectangle(x, y, big ? 2 : 1, 2, hex(o.color)).setOrigin(0, 0).setDepth(depth));
+      if (o.rarity === 'leggendaria' || o.rarity === 'epica') {
+        const glint = add(this.add.rectangle(x, y, 1, 1, 0xffffff).setOrigin(0, 0).setDepth(depth + 0.01));
+        this.tweens.add({ targets: glint, alpha: 0, duration: 700, yoyo: true, repeat: -1, delay: Math.random() * 900 });
+      }
+    }
+    // ornaments waiting in the box: the tree calls her
+    if (inBox(store.state).length) {
+      const spark = add(this.add.image(left + w * 0.8, top + 10, this.sparkleTexture()).setDepth(DEPTH_TINT + 5));
+      this.tweens.add({ targets: spark, alpha: 0.6, scale: 0.8, y: top + 8, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+  }
+
+  /**
+   * Christmas lights, as she chose on any of them: off (dim, no glow), steady, or twinkling. The
+   * coloured ones twinkle in two groups of bulbs that take turns; the warm ones breathe slowly.
+   */
+  private animateLights(img: Phaser.GameObjects.Image, p: Placement, kind: 'chase' | 'breathe', add: <O extends Phaser.GameObjects.GameObject>(o: O) => O): void {
+    const mode = store.state.lightsMode;
+    if (mode === 'off') {
+      img.setTint(0x9a8f86);
+      return;
+    }
+    const gx = img.x - img.displayOriginX + (p.light?.cx ?? img.width / 2);
+    const gy = img.y - img.displayOriginY + (p.light?.cy ?? img.height / 2);
+    const r = p.light?.r ?? 30;
+    if (mode === 'fixed') {
+      if (this.lighting.lampsOn) this.addGlow(gx, gy, r, add);
+      return;
+    }
+    const slow = kind === 'breathe';
+    if (slow) {
+      // the bulbs brighten and dim: an additive copy that comes and goes
+      const copy = add(this.add.image(img.x, img.y, img.texture.key).setOrigin(img.originX, img.originY).setDepth(img.depth + 0.01).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0));
+      this.tweens.add({ targets: copy, alpha: 0.5, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else {
+      const [a, b] = this.lightFrames(img.texture.key);
+      let f = 0;
+      const ev = this.time.addEvent({ delay: 520, loop: true, callback: () => img.setTexture((f ^= 1) ? a : b) });
+      img.once('destroy', () => ev.remove());
+    }
+    if (!this.lighting.lampsOn) return;
+    const glow = add(this.add.image(gx, gy, this.glowTexture()).setScale(r / 32).setTint(0xffc46a).setAlpha(0.55).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH_GLOW));
+    this.tweens.add({ targets: glow, alpha: 0.28, duration: slow ? 1400 : 520, yoyo: true, repeat: -1, ease: slow ? 'Sine.easeInOut' : 'Stepped' });
+  }
+
+  /** Two frames of a strand: the bulbs in every other stretch dimmed, then the others. */
+  private lightFrames(key: string): [string, string] {
+    const names: [string, string] = [`${key}:blinkA`, `${key}:blinkB`];
+    if (this.textures.exists(names[0])) return names;
+    const src = this.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    names.forEach((name, n) => {
+      const c = document.createElement('canvas');
+      c.width = src.width;
+      c.height = src.height;
+      const g = c.getContext('2d') as CanvasRenderingContext2D;
+      g.drawImage(src, 0, 0);
+      const data = g.getImageData(0, 0, c.width, c.height);
+      for (let y = 0; y < c.height; y++) {
+        for (let x = 0; x < c.width; x++) {
+          const i = (y * c.width + x) * 4;
+          const bright = Math.max(data.data[i]!, data.data[i + 1]!, data.data[i + 2]!) > 95;
+          if (!bright || Math.floor(x / 6) % 2 !== n) continue;
+          for (let k = 0; k < 3; k++) data.data[i + k] = Math.round(data.data[i + k]! * 0.45);
+        }
+      }
+      g.putImageData(data, 0, 0);
+      this.textures.addCanvas(name, c);
+    });
+    return names;
   }
 
   /** Warm stepped light pool (pixel-art friendly), additive. */

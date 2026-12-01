@@ -255,9 +255,12 @@ export function placementProblem(def: RoomDef, home: HomeState, item: HomeItem, 
   const w = p.w ?? 1;
   if (layer === 'wall') {
     if (y >= WALL_ROWS || x < 1 || x + w - 1 > def.width - 2) return 'fuori';
+    // lights (overlay) hang over the pictures and the windows: they only clash with other lights
+    const over = Boolean(p.overlay);
     for (let c = x; c < x + w; c++) {
-      if (def.windows?.includes(c) || def.doors.some((d) => d.y === WALL_ROWS - 1 && d.x === c)) return 'occupato';
-      if (others.placements.some((o) => (o.layer ?? 'object') === 'wall' && c >= o.x && c < o.x + (o.w ?? 1))) return 'occupato';
+      if (def.doors.some((d) => d.y === WALL_ROWS - 1 && d.x === c)) return 'occupato';
+      if (!over && def.windows?.includes(c)) return 'occupato';
+      if (others.placements.some((o) => (o.layer ?? 'object') === 'wall' && Boolean(o.overlay) === over && c >= o.x && c < o.x + (o.w ?? 1))) return 'occupato';
     }
     return null;
   }

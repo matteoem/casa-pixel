@@ -11,10 +11,10 @@ const dec = (d: number, h = 18) => new Date(2026, 11, d, h);
 const quizzed = (s: GameState, at: Date, n: number): GameState => ({ ...s, quizDays: { ...s.quizDays, [dayKey(at)]: { segnali: [n, 0] } } });
 
 describe('advent calendar', () => {
-  it('24 decorations, one per day, the big tree on the 24th, all with their picture', () => {
+  it('24 boxes, one per day, the 24th a surprise still to fill, the others with their picture', () => {
     expect(ADVENT).toHaveLength(24);
-    expect(ADVENT[23]?.sprite).toBe('gen:xmasTreeBig');
-    for (const a of ADVENT) expect(hasSprite('furniture', a.sprite.slice(4)), a.sprite).toBe(true);
+    expect(ADVENT[23]?.sprite).toBeNull();
+    for (const a of ADVENT.slice(0, 23)) expect(a.sprite && hasSprite('furniture', a.sprite.slice(4)), String(a.sprite)).toBe(true);
   });
 
   it('only from the 1st to the 24th of December', () => {

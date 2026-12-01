@@ -20,6 +20,7 @@ import { chooseRecipe } from '../ui/recipeMenu';
 import { itemName, openParcel } from '../core/catalog';
 import { furnitureDataUrl } from '../art/textures';
 import { unbox } from '../ui/unbox';
+import { openTree } from '../ui/treeScreen';
 import { isUnlocked } from '../core/unlocks';
 import { DELIVERY_NAME, ingredientNames } from './delivery';
 import { tipOnce, TIPS } from './tips';
@@ -87,6 +88,24 @@ export async function interact(id: string): Promise<void> {
     return;
   }
   if (id === 'ripostiglio') return storageNook();
+  if (id === 'lucine') {
+    // all the Christmas lights of the house: twinkling, steady or off
+    const { hud, modals } = services();
+    const modes = ['blink', 'fixed', 'off'] as const;
+    const pick = await choose(hud, modals, 'Le lucine', ['Intermittenti ✨', 'Fisse', 'Spente']);
+    const mode = pick === null ? null : modes[pick];
+    if (mode && mode !== store.state.lightsMode) {
+      store.set({ ...store.state, lightsMode: mode });
+      logEvent('lights', mode);
+      sfx.confirm();
+    }
+    return;
+  }
+  if (id === 'alberoAddobbo') {
+    // the tree to decorate: its own screen
+    const { hud, modals } = services();
+    return openTree(hud, modals);
+  }
   if (id.startsWith('piedistallo:') || id.startsWith('piedistalloOro:')) {
     // the Hall of Fame: what stands here, or how to win it (the golden wing: the hard ones)
     const gold = id.startsWith('piedistalloOro:');

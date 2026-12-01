@@ -51,6 +51,8 @@ export interface Placement {
   readonly h?: number;
   /** floor = under everything (rugs); wall = painted on the back wall; object = depth-sorted (default). */
   readonly layer?: 'floor' | 'wall' | 'object' | 'surface';
+  /** A wall piece that hangs OVER the others (Christmas lights over a picture, a window): only one per stretch. */
+  readonly overlay?: boolean;
   /** Blocks movement (default: true for objects, false for floor/wall). */
   readonly solid?: boolean;
   readonly interact?: InteractionId;

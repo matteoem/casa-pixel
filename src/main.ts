@@ -3,7 +3,7 @@ import '@fontsource/jersey-15/400.css';
 import { installErrorLog, logEvent, readLog } from './game/log';
 import * as Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config';
-import { content, fetchSealed, passphraseSkipped, savedPassphrase, skipPassphrase, unlock } from './content/bundle';
+import { content, devAddContent, fetchSealed, passphraseSkipped, savedPassphrase, skipPassphrase, unlock } from './content/bundle';
 import { showTitle } from './ui/title';
 import { chooseSlot } from './ui/slots';
 import { startCloudSync } from './game/cloudSync';
@@ -167,6 +167,7 @@ if (import.meta.env.DEV) {
     phone: () => services().phone,
     interact,
     log: readLog,
+    addContent: devAddContent,
     /**
      * Nothing waiting for her (no dialog, no panel over the game or over the phone) and she is
      * not walking: the test scripts wait for this instead of sleeping. The phone may be open.

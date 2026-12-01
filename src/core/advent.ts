@@ -7,17 +7,18 @@ import { dayKey } from './time';
 /**
  * The advent calendar (1-24 December): every day she does the day's 10 quizzes, she can open
  * that day's box and a Christmas decoration arrives as a parcel. A missed day stays closed.
- * The 24th is the big tree. The decorations stay hers after the holidays.
+ * The 24th is a special surprise (still to fill). The decorations stay hers after the holidays.
  */
 export interface AdventItem {
-  readonly sprite: PieceSprite;
+  /** null: a surprise not ready yet (nothing arrives, the box just opens) */
+  readonly sprite: PieceSprite | null;
   readonly name: string;
   readonly template: Template;
 }
 
 export const ADVENT: readonly AdventItem[] = [
   { sprite: 'gen:xmasTreeSmall', name: 'Alberello di Natale', template: { interact: 'natale' } },
-  { sprite: 'gen:xmasLights', name: 'Lucine colorate', template: { layer: 'wall', w: 2, dy: 22, interact: 'natale', light: { r: 30, cx: 16, cy: 6 } } },
+  { sprite: 'gen:xmasLights', name: 'Lucine colorate', template: { layer: 'wall', w: 2, dy: 22, interact: 'lucine', overlay: true, light: { r: 30, cx: 16, cy: 6 } } },
   { sprite: 'gen:xmasWreath', name: 'Ghirlanda', template: { layer: 'wall', dy: 16, interact: 'natale' } },
   { sprite: 'gen:xmasStocking', name: 'Calza della Befana', template: { layer: 'wall', dy: 18, dx: 2, interact: 'natale' } },
   { sprite: 'gen:snowman', name: 'Pupazzo di neve', template: { interact: 'natale' } },
@@ -39,10 +40,13 @@ export const ADVENT: readonly AdventItem[] = [
   { sprite: 'gen:xmasLantern', name: 'Lanterna natalizia', template: { interact: 'natale', light: { r: 26, cx: 6, cy: 12 } } },
   { sprite: 'gen:angel', name: 'Angioletto', template: { interact: 'natale', layer: 'surface' } },
   { sprite: 'gen:adventCalendar', name: 'Calendario dell\'avvento', template: { layer: 'wall', w: 2, dy: 8, interact: 'natale' } },
-  { sprite: 'gen:xmasTreeBig', name: 'Il grande albero di Natale', template: { w: 2, interact: 'albero', light: { r: 50, cx: 16, cy: 24 } } },
+  // the 24th: a special surprise still to fill (the tree to decorate came on the 1st)
+  { sprite: null, name: 'Una sorpresa speciale', template: {} },
 ];
 
-for (const a of ADVENT) registerPiece(a.sprite, a.name, a.template);
+for (const a of ADVENT) if (a.sprite) registerPiece(a.sprite, a.name, a.template);
+// the big tree is not in the calendar any more: kept known, in case a piece of it is around
+registerPiece('gen:xmasTreeBig', 'Il grande albero di Natale', { w: 2, interact: 'albero', light: { r: 50, cx: 16, cy: 24 } });
 
 /** The day of the advent calendar (1-24), or null outside 1-24 December. */
 function adventDay(now: Date): number | null {
@@ -70,7 +74,7 @@ export function openAdvent(state: GameState, now: Date): { state: GameState; ite
   if (day === null || status !== 'ready') return null;
   const item = ADVENT[day - 1] as AdventItem;
   // opened right there in the app: straight into the backpack
-  const s = receivePiece(state, { uid: newUid(state, item.sprite), sprite: item.sprite });
+  const s = item.sprite ? receivePiece(state, { uid: newUid(state, item.sprite), sprite: item.sprite }) : state;
   return { item, state: { ...s, advent: [...state.advent, dayKey(now)] } };
 }
 

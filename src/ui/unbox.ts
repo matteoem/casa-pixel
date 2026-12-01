@@ -9,7 +9,7 @@ import { h, type Modal, type ModalStack } from './modal';
  * thing rises and spins, then its name. It cannot be skipped (a tap by mistake would spoil it):
  * tap / A goes on only once the show is over.
  */
-export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string; readonly box?: { readonly closed: string; readonly open: string } }): Promise<void> {
+export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string; readonly box?: { readonly closed: string; readonly open: string }; readonly aura?: string }): Promise<void> {
   logEvent('unbox', item.name);
   return new Promise((resolve) => {
     // the generated box, closed; it pops open on the reveal
@@ -18,7 +18,7 @@ export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly nam
     const name = h('div', 'unbox-name', item.name);
     const note = h('div', 'unbox-note', item.note ?? 'Nello zaino: lo posi da Arreda, sul telefono.');
     const hint = h('div', 'panel-hint unbox-hint', 'tocca o A');
-    const stage = h('div', 'unbox', undefined, [h('div', 'unbox-rays'), box, prize, name, note, hint]);
+    const stage = h('div', `unbox${item.aura ? ` aura-${item.aura}` : ''}`, undefined, [h('div', 'unbox-rays'), box, prize, name, note, hint]);
     const veil = h('div', 'veil veil-unbox', undefined, [stage]);
     hud.append(veil);
     sfx.whoosh();

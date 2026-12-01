@@ -8,6 +8,7 @@ import { now, store } from '../game/store';
 import { services } from '../services';
 import { h } from './modal';
 import { think } from './overlays';
+import { photoIds } from './treeScreen';
 
 /**
  * The gift on screen: it wobbles and glows while something she earned waits to be collected
@@ -22,14 +23,14 @@ export function mountGiftButton(hud: HTMLElement, subscribe: (l: (s: GameState) 
   hud.append(el);
   let shown = false;
   el.onclick = () => {
-    const items = toCollect(store.state, now());
+    const items = toCollect(store.state, now(), photoIds());
     if (!items.length) return;
     sfx.open();
-    // the advent box alone opens on its app; anything else is collected on the Calendar
-    services().phone.openApp(items.every((i) => i.kind === 'advent') ? 'avvento' : 'calendario');
+    // the advent's things (box, tree, star) open on its app; anything else is collected on the Calendar
+    services().phone.openApp(items.some((i) => i.kind === 'advent' || i.kind === 'tree' || i.kind === 'special') ? 'avvento' : 'calendario');
   };
   subscribe((s) => {
-    const items = toCollect(s, now());
+    const items = toCollect(s, now(), photoIds());
     el.hidden = items.length === 0;
     count.textContent = items.length > 1 ? String(items.length) : '';
     count.hidden = items.length < 2;
