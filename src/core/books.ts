@@ -2,7 +2,7 @@
  * Recipe books: four pages each, one recipe per page, three pieces per page (like a puzzle).
  * A full page opens its recipe; a full book gives a themed piece of furniture. Christmas comes
  * whole from the advent calendar on the 24th; the other books are fished, piece by piece, in the
- * magic lake that opens once every normal recipe is open. Each fish is paid with quiz answers:
+ * magic lake that opens at cooking level 4 (or once every normal recipe is open). Each fish is paid with quiz answers:
  * the rarer the fish, the more answers; each one brings a single piece in its mouth (the rarity is for
  * the Bestiario, core/bestiary.ts).
  */
@@ -85,8 +85,11 @@ export function bookRecipeIds(): string[] {
 }
 
 /** The lake opens once every normal recipe is open (by level or early). */
+/** The cooking level that opens the lake (every normal recipe open opens it too, earlier). */
+export const LAKE_LEVEL = 4;
+
 export function lakeOpen(state: GameState, normal: readonly { readonly id: string; readonly unlock: number }[], level: number): boolean {
-  return normal.every((r) => r.unlock <= level || state.bonusRecipes.includes(r.id));
+  return level >= LAKE_LEVEL || normal.every((r) => r.unlock <= level || state.bonusRecipes.includes(r.id));
 }
 
 export function castsLeft(state: GameState, now: Date): number {

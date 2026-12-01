@@ -671,7 +671,7 @@ export class Phone implements Modal {
       cover.onclick = () => {
         if (started) return void openBook(this.hud, this.modals, b.id).then(() => this.isOpen && this.view === 'ricettario' && this.go('ricettario'));
         sfx.cancel();
-        void think(this.hud, this.modals, [!b.lake ? 'Questo libro arriva il 24 dicembre, con il calendario dell\'Avvento.' : lake ? 'Ancora da scoprire: i suoi pezzi si pescano al lago.' : 'Ancora da scoprire… si trova oltre un portale, quando avrai aperto tutte le ricette.']);
+        void think(this.hud, this.modals, [!b.lake ? 'Questo libro arriva il 24 dicembre, con il calendario dell\'Avvento.' : lake ? 'Ancora da scoprire: i suoi pezzi si pescano al lago.' : 'Ancora da scoprire… si trova oltre un portale, quando sarai più brava in cucina.']);
       };
       return cover;
     });

@@ -11,6 +11,7 @@ import {
   castsLeft,
   catchFish,
   NEW_PIECE_CHANCE,
+  LAKE_LEVEL,
   drawFish,
   giveBook,
   lakeOpen,
@@ -50,12 +51,13 @@ describe('the books', () => {
 });
 
 describe('the lake', () => {
-  it('opens when every normal recipe is open', () => {
+  it(`opens at cooking level ${LAKE_LEVEL}, or earlier when every normal recipe is open`, () => {
+    expect(LAKE_LEVEL).toBe(4);
     const normal = [{ id: 'a', unlock: 1 }, { id: 'b', unlock: 6 }];
-    expect(lakeOpen(newState(), normal, 1)).toBe(false);
+    expect(lakeOpen(newState(), normal, 3)).toBe(false);
+    expect(lakeOpen(newState(), normal, 4)).toBe(true);
     expect(lakeOpen({ ...newState(), bonusRecipes: ['b'] }, normal, 1)).toBe(true);
     expect(lakeOpen(newState(), normal, 6)).toBe(true);
-    expect(lakeOpen(newState(), normal, 5)).toBe(false);
   });
 
   it(`${CASTS_PER_DAY} casts a day, counted on the cast (an escaped fish counts too)`, () => {
