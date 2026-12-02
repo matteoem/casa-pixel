@@ -107,9 +107,9 @@ provideServices({
 });
 
 logEvent('boot', `slot ${store.slot}${store.loaded.source !== 'slot' ? ` (${store.loaded.source})` : ''} ${location.search}`);
-mountBadge(hud, (l) => store.subscribe(l));
+const badge = mountBadge(hud, (l) => store.subscribe(l));
 mountGiftButton(hud, (l) => store.subscribe(l));
-mountQuestHud(hud, (l) => store.subscribe(l), () => services().phone.openApp('promemoria'));
+mountQuestHud(hud, badge, (l) => store.subscribe(l), () => services().phone.openApp('promemoria'));
 mountJuice(hud);
 watchRewards();
 // a save that could not be read: say what happened (the data is kept aside, never thrown away)

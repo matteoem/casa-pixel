@@ -74,6 +74,14 @@ describe('doing a quest', () => {
     expect(morning.map((x) => x.id)).toContain('scheda');
     expect(questStatus(at(newState(), 'pomeriggio'), gameDay).some((x) => x.phase === 'pomeriggio')).toBe(true);
   });
+  it('the quizzes count on the real day, like the scheda (a game day can last several real days)', () => {
+    const real = new Date(2026, 11, 2, 19);
+    // her save: game day 2 began two real days ago, 57 quizzes on it, none today
+    const s: GameState = { ...newState(), calendar: { ...newState().calendar, day: 2 }, quizCount: { day: 2, count: 57 }, quizDays: { '2026-12-01': { '1': [57, 0] } } };
+    expect(questStatus(s, gameDay, real).find((q) => q.id === 'quiz')?.done).toBe(false);
+    const today: GameState = { ...s, quizDays: { '2026-12-02': { '1': [10, 0] } } };
+    expect(questStatus(today, gameDay, real).find((q) => q.id === 'quiz')?.done).toBe(true);
+  });
   it('the scheda is done once one is registered today (real day)', () => {
     const real = new Date(2026, 11, 1, 19);
     const s = applyScheda(newState(), 4, real).state;

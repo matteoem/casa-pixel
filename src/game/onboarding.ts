@@ -12,6 +12,7 @@ import { addToPantry, missingFor } from '../core/pantry';
 import { DELIVERY_NAME, QUIZ_PER_ORDER } from './delivery';
 import { waitFor } from './signals';
 import { now, store } from './store';
+import { peekQuests } from '../ui/questHud';
 
 /**
  * First launch: the intro screen (his script, from the encrypted bundle), then the in-game
@@ -113,9 +114,11 @@ export async function runTutorial(): Promise<void> {
   await waitFor('interacted');
   done();
 
-  let off = pulse('.quests');
+  peekQuests(60000);
+  let off = pulse('.badge-today');
   await say(L('quest', ['In alto a sinistra ci sono le cose da fare oggi.', 'In casa, una stellina ti indica dove farle.']));
   off();
+  peekQuests(0);
 
   off = pulse('.btn-phone');
   await say(L('telefono', ['In alto a destra c\'è il telefono: è il tuo menu.', 'Messaggi, foto, negozio, musica… aprilo!']));

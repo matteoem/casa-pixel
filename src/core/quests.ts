@@ -1,6 +1,5 @@
 import type { Phase } from './calendar';
-import { quizToday } from './calendar';
-import { applyChore, QUIZ_GOAL, type GameState } from './state';
+import { applyChore, quizzesOn, QUIZ_GOAL, type GameState } from './state';
 import { dayKey, dayNumber, isWeekend } from './time';
 
 /**
@@ -129,7 +128,8 @@ export function recordCatchForQuests(state: GameState, now: Date): GameState {
 
 /**
  * The quests she sees now and whether they are done: in the morning the afternoon ones are not
- * shown yet. `now` is the game day (chores); the official scheda follows the real date (`realNow`).
+ * shown yet. `now` is the game day (chores); the scheda and the quizzes, her study, follow the real
+ * date (`realNow`), like the streak: a game day can last several real days.
  */
 export function questStatus(state: GameState, now: Date, realNow: Date = now): (Quest & { done: boolean })[] {
   const chores = state.chores[dayKey(now)] ?? [];
@@ -138,6 +138,6 @@ export function questStatus(state: GameState, now: Date, realNow: Date = now): (
     .filter((q) => canDo(q, state.calendar.phase))
     .map((q) => ({
       ...q,
-      done: q.id === 'scheda' ? state.schede.some((s) => s.day === realDay) : q.id === 'quiz' ? quizToday(state) >= QUIZ_GOAL : chores.includes(q.id),
+      done: q.id === 'scheda' ? state.schede.some((s) => s.day === realDay) : q.id === 'quiz' ? quizzesOn(state, realDay) >= QUIZ_GOAL : chores.includes(q.id),
     }));
 }

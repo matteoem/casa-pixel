@@ -72,9 +72,11 @@ export function chooseSlot(root: HTMLElement, current: Slot): Promise<void> {
 
     const card = (s: SlotSummary): HTMLElement => {
       const playing = s.slot === current;
-      const main = button(`slot-card${playing ? ' current' : ''}${s.empty ? ' empty' : ''}`, s.empty
+      // dev: the mirror is never "empty", her copy is fetched when the slot starts
+      const mirror = import.meta.env.DEV && s.slot === MIRROR_SLOT;
+      const main = button(`slot-card${playing ? ' current' : ''}${s.empty && !mirror ? ' empty' : ''}`, s.empty && !mirror
         ? [h('div', 'slot-name', `Slot ${s.slot}`), h('div', 'slot-info', 'Vuoto · Nuova partita')]
-        : import.meta.env.DEV && s.slot === MIRROR_SLOT
+        : mirror
           ? [
               h('div', 'slot-name', `${playing ? '▶ ' : ''}🔍 Specchio di ${s.name ?? 'lei'}`),
               h('div', 'slot-info', 'Sola lettura: a ogni avvio riparte dalla sua ultima copia online'),
@@ -86,7 +88,7 @@ export function chooseSlot(root: HTMLElement, current: Slot): Promise<void> {
             h('div', 'slot-when', playing ? 'Continua' : `Ultima volta: ${lastPlayed(s.lastPlayed)}`),
           ], () => {
         if (playing) return close();
-        if (s.empty) return ask(`Iniziare una nuova partita nello slot ${s.slot}?`, 'Sì, nuova partita', () => switchSlot(s.slot), home);
+        if (s.empty && !mirror) return ask(`Iniziare una nuova partita nello slot ${s.slot}?`, 'Sì, nuova partita', () => switchSlot(s.slot), home);
         switchSlot(s.slot);
       });
       const del = s.empty
