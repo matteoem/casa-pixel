@@ -271,7 +271,9 @@ const lago: RoomDef = {
   waterInteract: 'lago',
   doors: [],
   placements: [
-    { sprite: 'gen:lakePier', x: 6, y: 4, w: 3, h: 2, layer: 'floor', bridge: true, fixed: true },
+    // the pier's drawing is 36 px wide: two tiles to walk on, the drawing centred over them (its
+    // 2 px on each side overhang the water, where she cannot step)
+    { sprite: 'gen:lakePier', x: 6, y: 4, w: 2, h: 2, dx: -2, layer: 'floor', bridge: true, fixed: true },
     { sprite: 'gen:portalLake', x: 1, y: 6, w: 2, interact: 'portaleLagoRitorno', fixed: true, light: { r: 34, cx: 16, cy: 20 } },
     { sprite: 'gen:pageTree', x: 11, y: 6, w: 2, interact: 'alberoPagine', fixed: true },
     { sprite: 'gen:lakeLantern', x: 5, y: 6, interact: 'lanternaLago', fixed: true, light: { r: 30, cx: 12, cy: 6 } },

@@ -104,3 +104,20 @@ describe('every movable piece turns for real and fills its tiles', () => {
     });
   }
 });
+
+describe('a pier or bridge is walkable only where it is drawn', () => {
+  // the lake's pier once took 3 tiles with a 36 px drawing: on its right she walked on the water
+  const bridges = Object.values(ROOMS).flatMap((room) => (room?.placements ?? []).filter((p) => p.bridge).map((p) => ({ room: room!.id, p })));
+  for (const { room, p } of bridges) {
+    it(`${room}: ${p.sprite}`, async () => {
+      const span = await opaqueSpan(p.sprite);
+      expect(span, `${p.sprite}: no drawing`).not.toBeNull();
+      const [left, right] = span!;
+      const dx = p.dx ?? 0;
+      for (let c = 0; c < (p.w ?? 1); c++) {
+        const covered = Math.min(right + dx, (c + 1) * TILE_SIZE) - Math.max(left + dx, c * TILE_SIZE);
+        expect(covered, `${p.sprite}: column ${c} of its footprint has ${covered}px of pier out of ${TILE_SIZE}`).toBeGreaterThanOrEqual(TILE_SIZE / 2);
+      }
+    });
+  }
+});
