@@ -7,7 +7,7 @@ import { dayKey, dayNumber } from './time';
 /**
  * Days in a row with the day's 10 quizzes. Every 7 days done earn a joker (at most 2 kept),
  * that covers one missed day by itself, like a streak freeze. Computed from the days she
- * completed, so nothing else has to be saved.
+ * completed (and the days a joker was given as a prize: `jokerGifts`).
  */
 export const JOKER_EVERY = 7;
 export const JOKER_MAX = 2;
@@ -29,8 +29,9 @@ interface Walk extends Streak {
   readonly reached: ReadonlyMap<number, number>;
 }
 
-function walk(days: readonly string[], today: string): Walk {
+function walk(days: readonly string[], today: string, gifted: readonly string[] = []): Walk {
   const done = new Set(days.map(dayNumber));
+  const gifts = gifted.map(dayNumber);
   const t = dayNumber(today);
   const marks = new Map<number, DayMark>();
   const reached = new Map<number, number>();
@@ -40,12 +41,14 @@ function walk(days: readonly string[], today: string): Walk {
   let jokers = 0;
   let earning = 0;
   for (let d = Math.min(...done); d <= t; d++) {
+    // a joker given as a prize: one more from that day, even past the ones kept
+    jokers += gifts.filter((g) => g === d).length;
     if (done.has(d)) {
       current++;
       earning++;
       marks.set(d, 'done');
       if (earning === JOKER_EVERY) {
-        jokers = Math.min(JOKER_MAX, jokers + 1);
+        if (jokers < JOKER_MAX) jokers++;
         earning = 0;
       }
     } else if (d === t) {
@@ -66,31 +69,49 @@ function walk(days: readonly string[], today: string): Walk {
   return { current, best, jokers, doneToday: done.has(t), marks, reached };
 }
 
-export function streakOf(days: readonly string[], today: string): Streak {
-  const { current, best, jokers, doneToday } = walk(days, today);
+export function streakOf(days: readonly string[], today: string, gifted: readonly string[] = []): Streak {
+  const { current, best, jokers, doneToday } = walk(days, today, gifted);
   return { current, best, jokers, doneToday };
 }
 
 /** The streak with the story of every day (for the calendar). */
-export function streakHistory(days: readonly string[], today: string): Walk {
-  return walk(days, today);
+export function streakHistory(days: readonly string[], today: string, gifted: readonly string[] = []): Walk {
+  return walk(days, today, gifted);
 }
 
-/** Unique pieces for the milestones (not for sale); null: the surprise still to be decided. */
+/** What a milestone gives: a piece for the house, a fishing ticket, a joker, a song. */
+export type StreakGift =
+  | { readonly kind: 'piece'; readonly sprite: PieceSprite; readonly name: string }
+  | { readonly kind: 'ticket' }
+  | { readonly kind: 'joker' }
+  | { readonly kind: 'music'; readonly id: string };
+
+/**
+ * The milestones of the streak (fewer than the advent's daily boxes, so each one counts).
+ * `name` and `sprite` are what the Calendar shows before it is opened (sprite null: a gift
+ * box); the 30 days keep their secret until then.
+ */
 export interface StreakReward {
   readonly days: number;
   readonly sprite: PieceSprite | null;
   readonly name: string;
+  readonly gifts: readonly StreakGift[];
 }
 
 export const STREAK_REWARDS: readonly StreakReward[] = [
-  { days: 2, sprite: 'gen:crystalSmall', name: 'Cristallo rosa' },
-  { days: 5, sprite: 'gen:crystalBig', name: 'Cristalli azzurri' },
-  { days: 7, sprite: 'gen:brazier', name: 'Braciere di cristallo' },
-  { days: 10, sprite: 'gen:banner', name: 'Stendardo con la stella' },
-  { days: 14, sprite: 'gen:pedestal', name: 'Piedistallo di cristallo' },
-  { days: 21, sprite: 'gen:displayCase', name: 'Teca di vetro' },
-  { days: 30, sprite: null, name: 'Una sorpresa speciale' },
+  { days: 2, sprite: 'gen:crystalSmall', name: 'Cristallo rosa', gifts: [{ kind: 'piece', sprite: 'gen:crystalSmall', name: 'Cristallo rosa' }] },
+  { days: 5, sprite: null, name: 'Biglietto di pesca', gifts: [{ kind: 'ticket' }] },
+  { days: 10, sprite: null, name: 'Un jolly per la serie', gifts: [{ kind: 'joker' }] },
+  {
+    days: 21,
+    sprite: 'gen:brazier',
+    name: 'Braciere e piedistallo di cristallo',
+    gifts: [
+      { kind: 'piece', sprite: 'gen:brazier', name: 'Braciere di cristallo' },
+      { kind: 'piece', sprite: 'gen:pedestal', name: 'Piedistallo di cristallo' },
+    ],
+  },
+  { days: 30, sprite: null, name: 'Una sorpresa speciale', gifts: [{ kind: 'music', id: 'sorpresa' }] },
 ];
 
 const TEMPLATES: Record<string, Template> = {
@@ -101,19 +122,34 @@ const TEMPLATES: Record<string, Template> = {
   'gen:pedestal': { interact: 'piedistallo', surface: { dy: -16 } },
   'gen:displayCase': { interact: 'teca', surface: { dy: -20 } },
 };
-for (const r of STREAK_REWARDS) if (r.sprite) registerPiece(r.sprite, r.name, TEMPLATES[r.sprite] ?? {});
+// every piece the streak ever gave stays known (the names are for ever: some may be in a house)
+const PIECE_NAMES: Record<string, string> = {
+  'gen:crystalSmall': 'Cristallo rosa',
+  'gen:crystalBig': 'Cristalli azzurri',
+  'gen:brazier': 'Braciere di cristallo',
+  'gen:banner': 'Stendardo con la stella',
+  'gen:pedestal': 'Piedistallo di cristallo',
+  'gen:displayCase': 'Teca di vetro',
+};
+for (const [sprite, name] of Object.entries(PIECE_NAMES)) registerPiece(sprite as PieceSprite, name, TEMPLATES[sprite] ?? {});
 
 /** Milestones reached whose prize she has not collected yet (from the Calendar). */
 export function dueStreakRewards(state: GameState, now: Date): number[] {
-  const { best } = streakOf(state.streakDays, dayKey(now));
+  const { best } = streakOf(state.streakDays, dayKey(now), state.jokerGifts);
   return STREAK_REWARDS.filter((r) => r.days <= best && !state.streakRewards.includes(r.days)).map((r) => r.days);
 }
 
-/** Collects one prize reached: its piece goes out as a parcel. Null if not due. */
+/** Collects one prize reached: everything it gives, at once. Null if not due. */
 export function claimStreakReward(state: GameState, days: number, now: Date): { state: GameState; reward: StreakReward } | null {
   const r = STREAK_REWARDS.find((x) => x.days === days);
   if (!r || !dueStreakRewards(state, now).includes(days)) return null;
-  // opened right there on the Calendar: straight into the backpack
-  const s = r.sprite ? receivePiece(state, { uid: newUid(state, r.sprite), sprite: r.sprite }) : state;
+  let s = state;
+  for (const g of r.gifts) {
+    // opened right there on the Calendar: pieces straight into the backpack
+    if (g.kind === 'piece') s = receivePiece(s, { uid: newUid(s, g.sprite), sprite: g.sprite });
+    else if (g.kind === 'ticket') s = { ...s, fishTickets: s.fishTickets + 1 };
+    else if (g.kind === 'joker') s = { ...s, jokerGifts: [...s.jokerGifts, dayKey(now)] };
+    else if (!s.owned.includes(`music:${g.id}`)) s = { ...s, owned: [...s.owned, `music:${g.id}`] };
+  }
   return { reward: r, state: { ...s, streakRewards: [...state.streakRewards, r.days] } };
 }

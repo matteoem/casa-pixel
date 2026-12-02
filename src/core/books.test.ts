@@ -17,6 +17,7 @@ import {
   lakeOpen,
   landed,
   pieceIds,
+  useFishTicket,
 } from './books';
 
 const day = (d: number, h = 16) => new Date(2027, 0, d, h);
@@ -227,5 +228,26 @@ describe('pieces seen in the book', () => {
     const { freshPieces } = await import('./books');
     const old = { ...newState(), books: { pieces: ['praga:0:0'], casts: null } } as unknown as GameState;
     expect(freshPieces(old, 'praga')).toEqual(['praga:0:0']);
+  });
+});
+
+describe('a fishing ticket', () => {
+  const now = new Date(2026, 11, 5, 18);
+  it('gives 20 more casts today, whenever she likes', () => {
+    let s: GameState = { ...newState(), fishTickets: 1 };
+    for (let i = 0; i < 5; i++) s = cast(s, now)!;
+    expect(castsLeft(s, now)).toBe(CASTS_PER_DAY - 5);
+    const used = useFishTicket(s, now)!;
+    expect(castsLeft(used, now)).toBe(CASTS_PER_DAY - 5 + 20);
+    expect(used.fishTickets).toBe(0);
+  });
+  it('works on a day with no cast yet, and only today', () => {
+    const used = useFishTicket({ ...newState(), fishTickets: 2 }, now)!;
+    expect(castsLeft(used, now)).toBe(CASTS_PER_DAY + 20);
+    expect(castsLeft(used, new Date(2026, 11, 6, 18))).toBe(CASTS_PER_DAY);
+    expect(used.fishTickets).toBe(1);
+  });
+  it('needs a ticket', () => {
+    expect(useFishTicket(newState(), now)).toBeNull();
   });
 });

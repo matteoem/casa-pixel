@@ -37,7 +37,7 @@ const monthIndex = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.sl
 export function monthView(state: GameState, year: number, month: number, now: Date): MonthView {
   const today = dayKey(now);
   const t = dayNumber(today);
-  const h = streakHistory(state.streakDays, today);
+  const h = streakHistory(state.streakDays, today, state.jokerGifts);
 
   // the streak prizes, on the day each was won or would be won
   const gifts = new Map<number, Gift>();
@@ -78,7 +78,7 @@ export function monthView(state: GameState, year: number, month: number, now: Da
 /** The next prize of the streak: in how many days (doing today too), or null when all are won. */
 export function nextPrize(state: GameState, now: Date): { days: number; name: string; inDays: number; big: boolean } | null {
   const today = dayKey(now);
-  const h = streakHistory(state.streakDays, today);
+  const h = streakHistory(state.streakDays, today, state.jokerGifts);
   const r = STREAK_REWARDS.find((x) => !h.reached.has(x.days));
   if (!r) return null;
   const inDays = r.days - h.current - (h.doneToday ? 0 : 1);
@@ -87,7 +87,7 @@ export function nextPrize(state: GameState, now: Date): { days: number; name: st
 
 /** The day the first prize still to collect was won (the calendar opens on its month), or null. */
 export function firstReadyPrizeDay(state: GameState, now: Date): string | null {
-  const h = streakHistory(state.streakDays, dayKey(now));
+  const h = streakHistory(state.streakDays, dayKey(now), state.jokerGifts);
   const r = STREAK_REWARDS.find((x) => h.reached.has(x.days) && !state.streakRewards.includes(x.days));
   return r ? keyOf(h.reached.get(r.days) as number) : null;
 }

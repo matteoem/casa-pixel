@@ -97,6 +97,20 @@ export function castsLeft(state: GameState, now: Date): number {
   return CASTS_PER_DAY - (c?.day === dayKey(now) ? c.count : 0);
 }
 
+/** The casts a fishing ticket adds to the day it is used (a streak prize). */
+export const TICKET_CASTS = 20;
+
+/**
+ * A fishing ticket used: 20 more casts today, whenever she likes (they add up: none wasted).
+ * Null without a ticket.
+ */
+export function useFishTicket(state: GameState, now: Date): GameState | null {
+  if (state.fishTickets <= 0) return null;
+  const day = dayKey(now);
+  const count = (state.books.casts?.day === day ? state.books.casts.count : 0) - TICKET_CASTS;
+  return { ...state, fishTickets: state.fishTickets - 1, books: { ...state.books, casts: { day, count } } };
+}
+
 /** One cast of the line, or null when the day's casts are over. */
 export function cast(state: GameState, now: Date): GameState | null {
   if (castsLeft(state, now) <= 0) return null;

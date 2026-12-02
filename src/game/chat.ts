@@ -13,6 +13,8 @@ const FALLBACK: Record<string, string> = {
   scheda: 'Ho visto la scheda! Brava ❤️',
   livello: 'Livello {n}! Continua così ❤️',
   ricetta: 'Ricetta nuova ({ricetta})? Voglio assaggiare!',
+  // the song of the 30 days in a row
+  canzone: 'Una sorpresa per te 🎶',
 };
 
 export function chatAbout(topic: string, vars: Record<string, string | number> = {}): void {

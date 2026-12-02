@@ -42,9 +42,11 @@ describe('the gifts on the calendar', () => {
     const v = monthView(s, 2026, 11, at('2026-12-04'));
     const five = cell(v, 5).gift;
     expect(five).toMatchObject({ kind: 'streak', days: 5, revealed: true, claimed: false });
-    const seven = cell(v, 7).gift;
-    expect(seven).toMatchObject({ kind: 'streak', days: 7, revealed: false });
-    expect(cell(v, 14).gift).toMatchObject({ kind: 'streak', days: 14, revealed: false });
+    // the next milestones are 10 and 21 days (no prize at 7 and 14 any more: in December the
+    // advent box is there)
+    expect(cell(v, 10).gift).toMatchObject({ kind: 'streak', days: 10, revealed: false });
+    expect(cell(v, 21).gift).toMatchObject({ kind: 'streak', days: 21, revealed: false });
+    expect(cell(v, 7).gift).toMatchObject({ kind: 'advent', n: 7 });
   });
 
   it('done today counts: the prize dates move one day earlier', () => {
@@ -58,7 +60,7 @@ describe('the gifts on the calendar', () => {
     expect(cell(v, 2).gift).toMatchObject({ kind: 'streak', days: 2, claimed: true, ready: false });
     expect(cell(v, 5).gift).toMatchObject({ kind: 'streak', days: 5, claimed: false, ready: true, revealed: true });
     // the one after is still the next to reach, shown
-    expect(cell(v, 7).gift).toMatchObject({ kind: 'streak', days: 7, ready: false, revealed: true });
+    expect(cell(v, 10).gift).toMatchObject({ kind: 'streak', days: 10, ready: false, revealed: true });
   });
 
   it('the 30 days are the big one', () => {

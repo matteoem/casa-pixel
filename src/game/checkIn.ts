@@ -50,7 +50,7 @@ export async function checkIn(): Promise<void> {
   logEvent('goal', `neglect ${neglect}`);
   await showDayGoal(hud, modals, {
     goal: todayGoal(s, t),
-    streak: streakOf(s.streakDays, day),
+    streak: streakOf(s.streakDays, day, s.jokerGifts),
     neglect,
     missed: missedDays(s, t),
     lost: spoiled.lost.map((id) => INGREDIENTS[id]?.name ?? id),

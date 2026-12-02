@@ -1,13 +1,13 @@
 import { bestiaryView } from '../core/bestiary';
 import { fishImage } from '../game/fishing';
 import { openBook } from './bookViewer';
-import { booksView, lakeOpen } from '../core/books';
+import { booksView, castsLeft, lakeOpen, TICKET_CASTS, useFishTicket } from '../core/books';
 import { services } from '../services';
 import { logEvent, logText } from '../game/log';
 import HAND_URL from '../assets/title/hand.png';
 import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
 import { TROPHIES } from '../core/trophies';
-import { claimStreakReward, STREAK_REWARDS, streakOf } from '../core/streak';
+import { claimStreakReward, STREAK_REWARDS, streakOf, type StreakGift } from '../core/streak';
 import { markStampSeen, toCollect } from '../core/collect';
 import { firstReadyPrizeDay, monthView, type CalendarCell } from '../core/streakCalendar';
 import { hasSprite } from '../art/sprites';
@@ -26,6 +26,7 @@ import { lessMotionNow, setLessMotion } from '../game/motion';
 import { statsView } from '../core/stats';
 import { answerChatQuiz, assignChatQuestion, chatQuizzesDue, pickChoice } from '../core/chat';
 import { callHim } from '../core/calendar';
+import { chatAbout } from '../game/chat';
 import { nextLockedRecipe, KIT_FULL_AT } from '../core/pantry';
 import { unlockedRecipes } from '../core/cooking';
 import { imageSrc } from '../quiz/bank';
@@ -519,7 +520,8 @@ export class Phone implements Modal {
     const trackTitle = content().music?.find((m) => m.id === (music.current ?? a.track))?.title ?? 'Home';
     const trackBtn = h('button', 'picker-cancel', `Brano: ${trackTitle}`);
     trackBtn.onclick = async () => {
-      const owned = (content().music ?? []).filter((m) => m.price === 0 || store.state.owned.includes(`music:${m.id}`));
+      // a gift track shows up only once it is hers
+      const owned = (content().music ?? []).filter((m) => store.state.owned.includes(`music:${m.id}`) || (m.price === 0 && !m.gift));
       const pick = await choose(this.hud, this.modals, 'Che musica metto?', owned.map((m) => m.title));
       const chosen = pick === null ? undefined : owned[pick];
       if (chosen) await music.play(chosen.id);
@@ -928,6 +930,24 @@ export class Phone implements Modal {
     this.go('negozio');
   }
 
+  /** One gift of a streak milestone, opened: what it is and where it went (Art Bible §6). */
+  private async showStreakGift(gift: StreakGift, days: number, box: { closed: string; open: string }): Promise<void> {
+    const streak = `${days} giorni di fila!`;
+    if (gift.kind === 'piece') {
+      await unbox(this.hud, this.modals, { name: gift.name, image: furnitureDataUrl(gift.sprite), note: `${streak} Nello zaino: lo posi da Arreda.`, box });
+    } else if (gift.kind === 'ticket') {
+      await unbox(this.hud, this.modals, { name: 'Biglietto di pesca!', image: spriteUrl('ui', 'fishTicket'), note: `${streak} 20 lanci in più al lago, quando vuoi: lo usi dal Bestiario.`, box });
+    } else if (gift.kind === 'joker') {
+      await unbox(this.hud, this.modals, { name: 'Un jolly per la serie!', image: spriteUrl('ui', 'jokerShield'), note: `${streak} Se un giorno salti, la serie non si rompe. Lo vedi in Trofei.`, box, aura: 'rara' });
+    } else {
+      const title = content().music?.find((m) => m.id === gift.id)?.title ?? 'Un brano nuovo';
+      await unbox(this.hud, this.modals, { name: title, image: spriteUrl('ui', 'musicNote'), note: `${streak} Un brano nuovo: lo scegli da Impostazioni › Brano.`, box, aura: 'leggendaria' });
+      await music.play(gift.id);
+      // his message for it: the line 'chat.canzone' in the sealed bundle (his words)
+      chatAbout('canzone');
+    }
+  }
+
   // ---- the advent calendar ---------------------------------------------------------------
 
   private renderAvvento(): void {
@@ -1045,7 +1065,7 @@ export class Phone implements Modal {
     const key = dayKey(t);
     const cur = this.calMonth ?? { year: Number(key.slice(0, 4)), month: Number(key.slice(5, 7)) - 1 };
     const v = monthView(store.state, cur.year, cur.month, t);
-    const st = streakOf(store.state.streakDays, key);
+    const st = streakOf(store.state.streakDays, key, store.state.jokerGifts);
     // today's full day: the stamp lands now, the first time she looks
     const stampNow = toCollect(store.state, t).some((x) => x.kind === 'stamp') && v.cells.some((c) => c.key === key);
     if (stampNow) {
@@ -1116,9 +1136,9 @@ export class Phone implements Modal {
         logEvent('collect', `streak ${g.days}`);
         const idx = el ? this.items.indexOf(el) : -1;
         if (el) await unwrap(el, g.sprite ? furnitureDataUrl(g.sprite) : giftUrl(g.big ? 'big' : 'medium', true));
-        // the big show, right here: the piece goes straight into the backpack
-        if (r.reward.sprite) await unbox(this.hud, this.modals, { name: r.reward.name, image: furnitureDataUrl(r.reward.sprite), note: `${g.days} giorni di fila! Nello zaino: lo posi da Arreda.`, box: { closed: giftUrl(g.big ? 'big' : 'medium'), open: giftUrl(g.big ? 'big' : 'medium', true) } });
-        else await think(this.hud, this.modals, [`${g.days} giorni di fila!`, 'Una sorpresa speciale è in arrivo…']);
+        // the big show, right here, one parcel per gift (pieces straight into the backpack)
+        const box = { closed: giftUrl(g.big ? 'big' : 'medium'), open: giftUrl(g.big ? 'big' : 'medium', true) };
+        for (const gift of r.reward.gifts) await this.showStreakGift(gift, g.days, box);
         if (this.view === 'calendario') this.renderCalendarioMonth(idx >= 0 ? idx : 'today');
         return;
       }
@@ -1138,7 +1158,7 @@ export class Phone implements Modal {
 
   /** Trophies and the streak: what she won, what is still to win, and how. */
   private renderTrofei(): void {
-    const st = streakOf(store.state.streakDays, dayKey(now()));
+    const st = streakOf(store.state.streakDays, dayKey(now()), store.state.jokerGifts);
     const body = h('div', 'app-body');
     const jokers = st.jokers ? ` · jolly: ${'🛡️'.repeat(st.jokers)}` : '';
     body.append(
@@ -1179,6 +1199,22 @@ export class Phone implements Modal {
     const cover = spriteUrl('ui', 'fishingBg');
     if (cover) body.append(Object.assign(h('img', 'bestiary-cover'), { src: cover, alt: '' }));
     body.append(h('div', 'app-sub', `Creature del lago: ${all.filter((f) => f.caught).length}/${all.length}. Tutte quante: un regalo.`));
+    // fishing tickets (a streak prize): she sees she has them, and uses one whenever she likes
+    const tickets = store.state.fishTickets;
+    if (tickets > 0) {
+      const use = h('button', 'picker-ok ticket-use', `🎫 Usa un biglietto di pesca: +${TICKET_CASTS} lanci oggi`);
+      use.onclick = async () => {
+        const next = useFishTicket(store.state, now());
+        if (!next) return;
+        store.set(next);
+        logEvent('fish', 'ticket');
+        sfx.purchase();
+        await think(this.hud, this.modals, [`${TICKET_CASTS} lanci in più per oggi: ora ne hai ${castsLeft(store.state, now())}!`, 'Il lago ti aspetta.']);
+        this.go('bestiario');
+      };
+      this.items.push(use);
+      body.append(h('div', 'app-sub', `Biglietti di pesca: ${tickets} · ognuno ti dà ${TICKET_CASTS} lanci in più, il giorno che vuoi`), use);
+    }
     for (const [kind, title] of [['comune', 'Comuni'], ['noncomune', 'Non comuni'], ['raro', 'Rari ✦'], ['leggendario', 'Leggendari ✦✦✦']] as const) {
       const list = all.filter((f) => f.kind === kind);
       body.append(h('div', 'quest-title', `${title} (${list.filter((f) => f.caught).length}/${list.length})`));
@@ -1367,7 +1403,8 @@ export class Phone implements Modal {
 
   private fillMusicShop(body: HTMLElement): void {
     const s = store.state;
-    const tracks = content().music ?? [];
+    // gift tracks are never sold (they arrive as prizes)
+    const tracks = (content().music ?? []).filter((m) => !m.gift);
     if (tracks.length === 0) body.append(h('div', 'empty', 'Niente musica, per ora.'));
     for (const m of byAvailability(tracks, (m) => requirementFor('poster', m.price), (m) => m.price === 0 || s.owned.includes(`music:${m.id}`))) {
       const owned = m.price === 0 || s.owned.includes(`music:${m.id}`);

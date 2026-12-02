@@ -4,14 +4,14 @@ import { content, line } from '../content/bundle';
 import { ALL_RECIPES, RECIPE_BOOK } from '../content/cookbook';
 import { FISH_SPECIES } from '../content/fish';
 import { drawSpecies, recordCatch } from '../core/bestiary';
-import { BOOKS, DUPLICATE_COINS, FISH, PIECES_PER_PAGE, cast, castsLeft, catchFish, drawFish, landed, withLakePortal, type FishKind } from '../core/books';
+import { BOOKS, DUPLICATE_COINS, FISH, PIECES_PER_PAGE, TICKET_CASTS, cast, castsLeft, catchFish, drawFish, landed, useFishTicket, withLakePortal, type FishKind } from '../core/books';
 import { addQuizAnswers } from '../core/calendar';
 import { cookLevelFor } from '../core/cooking';
 import { buildMixed } from '../core/exam';
 import { recordAnswers, statsView } from '../core/stats';
 import { loadBank } from '../quiz/bank';
 import { services } from '../services';
-import { think } from '../ui/overlays';
+import { choose, think } from '../ui/overlays';
 import { runQuiz } from '../ui/quizRunner';
 import { unbox } from '../ui/unbox';
 import { castLine, fishingStage } from './fishingCast';
@@ -97,8 +97,18 @@ export function armLake(free: () => boolean): void {
 export async function goFishing(): Promise<void> {
   const { hud, modals } = services();
   if (castsLeft(store.state, now()) <= 0) {
-    await think(hud, modals, ['Per oggi i pesci sono stanchi.', 'Torna domani: ci sono 20 lanci al giorno.']);
-    return;
+    // out of casts: a fishing ticket (a streak prize), if she has one, brings 20 more
+    if (store.state.fishTickets > 0) {
+      const pick = await choose(hud, modals, `Hai un biglietto di pesca: lo usi? Ti dà ${TICKET_CASTS} lanci.`, ['Sì, lo uso', 'No, torno domani']);
+      const next = pick === 0 ? useFishTicket(store.state, now()) : null;
+      if (!next) return;
+      store.set(next);
+      logEvent('fish', 'ticket');
+      sfx.purchase();
+    } else {
+      await think(hud, modals, ['Per oggi i pesci sono stanchi.', 'Torna domani: ci sono 20 lanci al giorno.']);
+      return;
+    }
   }
   // the fish is chosen before the cast: its shadow in the water is as big as it is rare
   // dev: ?pesce=<rarità> the fish that bites, ?preso it is always caught, ?specie=<id> that species
@@ -129,6 +139,7 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
       return true;
     },
     () => castsLeft(store.state, now()),
+    () => store.state.fishTickets,
   );
   if (how === null) return;
   if (how !== 'bite') {

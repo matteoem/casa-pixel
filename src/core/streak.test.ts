@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { streakOf } from './streak';
+import { claimStreakReward, STREAK_REWARDS, streakOf } from './streak';
 import { applyScheda, newState } from './state';
 import { recordAnswers } from './stats';
 
@@ -31,6 +31,16 @@ describe('the streak: days in a row with the 10 quizzes', () => {
     expect(s).toMatchObject({ current: 8, jokers: 0 });
     expect(streakOf(days('2026-12-01', 28), '2026-12-28').jokers).toBe(2);
   });
+  it('a joker given as a prize is one more, even past the 2 kept, from the day it was given', () => {
+    const month = days('2026-12-01', 28);
+    expect(streakOf(month, '2026-12-28').jokers).toBe(2);
+    expect(streakOf(month, '2026-12-28', ['2026-12-28']).jokers).toBe(3);
+    // given on the 10th: it is there from the 10th on, not before
+    expect(streakOf(days('2026-12-01', 9), '2026-12-09', ['2026-12-10']).jokers).toBe(1);
+    // it saves a missed day like any other
+    const s = streakOf([...days('2026-12-01', 10), '2026-12-12'], '2026-12-12', ['2026-12-10']);
+    expect(s).toMatchObject({ current: 11, jokers: 1 });
+  });
   it('remembers the best streak', () => {
     expect(streakOf([...days('2026-12-01', 5), '2026-12-10'], '2026-12-10')).toMatchObject({ current: 1, best: 5 });
   });
@@ -46,5 +56,39 @@ describe('the days are recorded when the day is full (10 quizzes and a scheda)',
     s = recordAnswers(s, { '2': { answered: 5, wrong: 0 } }, now);
     expect(s.streakDays).toEqual(['2026-12-03']);
     expect(s.quizTotal).toBe(16);
+  });
+});
+
+describe('the prizes of the streak', () => {
+  const withStreak = (n: number) => ({ ...newState(), streakDays: days('2026-12-01', n) });
+  const at = (n: number) => new Date(2026, 11, n, 18);
+
+  it('are at 2, 5, 10, 21 and 30 days', () => {
+    expect(STREAK_REWARDS.map((r) => r.days)).toEqual([2, 5, 10, 21, 30]);
+  });
+  it('5 days: a fishing ticket, kept until she uses it', () => {
+    const r = claimStreakReward(withStreak(5), 5, at(5));
+    expect(r?.state.fishTickets).toBe(1);
+    expect(r?.state.streakRewards).toEqual([5]);
+    expect(r?.reward.gifts).toEqual([{ kind: 'ticket' }]);
+  });
+  it('10 days: a joker for the streak, from that day', () => {
+    const r = claimStreakReward(withStreak(10), 10, at(10));
+    expect(r?.state.jokerGifts).toEqual(['2026-12-10']);
+  });
+  it('21 days: two pieces, both into the backpack', () => {
+    const r = claimStreakReward(withStreak(21), 21, at(21));
+    expect(r?.reward.gifts.map((g) => (g.kind === 'piece' ? g.sprite : g.kind))).toEqual(['gen:brazier', 'gen:pedestal']);
+    expect(r?.state.home?.backpack.map((p) => p.sprite)).toEqual(['gen:brazier', 'gen:pedestal']);
+  });
+  it('30 days: a song, hers from then on (a surprise until opened)', () => {
+    const r = claimStreakReward(withStreak(30), 30, at(30));
+    expect(r?.state.owned).toContain('music:sorpresa');
+    expect(STREAK_REWARDS.at(-1)?.name).toBe('Una sorpresa speciale');
+  });
+  it('nothing before the day, nothing twice', () => {
+    expect(claimStreakReward(withStreak(4), 5, at(4))).toBeNull();
+    const once = claimStreakReward(withStreak(5), 5, at(5))!.state;
+    expect(claimStreakReward(once, 5, at(5))).toBeNull();
   });
 });
