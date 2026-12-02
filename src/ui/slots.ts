@@ -1,6 +1,6 @@
 import { GAME_TITLE } from './title';
 import { backupStatus, remoteGames } from '../game/cloudSync';
-import { switchSlot } from '../game/store';
+import { MIRROR_SLOT, switchSlot } from '../game/store';
 import { browserStore, copiesOf, deleteSlot, restoreCopy, saveSlot, setActiveSlot, slotSummaries, SLOTS, type Slot, type SlotSummary } from '../core/saves';
 import type { GameState } from '../core/state';
 import { levelForXp } from '../core/economy';
@@ -74,6 +74,12 @@ export function chooseSlot(root: HTMLElement, current: Slot): Promise<void> {
       const playing = s.slot === current;
       const main = button(`slot-card${playing ? ' current' : ''}${s.empty ? ' empty' : ''}`, s.empty
         ? [h('div', 'slot-name', `Slot ${s.slot}`), h('div', 'slot-info', 'Vuoto · Nuova partita')]
+        : import.meta.env.DEV && s.slot === MIRROR_SLOT
+          ? [
+              h('div', 'slot-name', `${playing ? '▶ ' : ''}🔍 Specchio di ${s.name ?? 'lei'}`),
+              h('div', 'slot-info', 'Sola lettura: a ogni avvio riparte dalla sua ultima copia online'),
+              h('div', 'slot-when', playing ? 'Continua' : 'Gioca come lei'),
+            ]
         : [
             h('div', 'slot-name', `${playing ? '▶ ' : ''}${s.name ?? 'Partita'} `),
             h('div', 'slot-info', s.level ? `Livello ${s.level} · Giorno ${s.day}` : 'Non si legge: si recupera da una copia'),

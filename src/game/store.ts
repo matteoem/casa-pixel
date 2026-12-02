@@ -1,7 +1,7 @@
 import { FISH_SPECIES } from '../content/fish';
 import { BOOKS, CASTS_PER_DAY, giveBook, givePieces, pieceIds } from '../core/books';
 import { gameNowOf } from '../core/calendar';
-import { activeSlot, browserStore, loadSlot, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
+import { activeSlot, browserStore, loadSlot, migrate, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
 import type { GameState } from '../core/state';
 import { ALL_RECIPES, INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { unlockEverything } from '../core/debug';
@@ -21,6 +21,8 @@ class Store {
   private readonly persist = browserStore();
   /** the slot being played */
   readonly slot: Slot;
+  /** dev only: this slot mirrors her game (never backed up, back to her copy at every start) */
+  readonly mirror: boolean = false;
   /** how the slot was loaded: from itself, from a daily copy (it was unreadable), or new */
   readonly loaded: Pick<Loaded, 'source' | 'problem'>;
 
@@ -28,6 +30,12 @@ class Store {
     // the single save of the first versions becomes slot 1, once
     takeOverLegacy(this.persist);
     this.slot = activeSlot(this.persist);
+    // dev only: slot 3 is a read-only mirror of her latest game, fetched again at every start
+    if (import.meta.env.DEV && this.slot === MIRROR_SLOT) {
+      this.mirror = true;
+      const her = fetchMirror();
+      if (her) saveSlot(this.persist, MIRROR_SLOT, her, new Date());
+    }
     const r = loadSlot(this.persist, this.slot);
     this.current = r.state;
     this.loaded = { source: r.source, ...(r.problem ? { problem: r.problem } : {}) };
@@ -147,6 +155,30 @@ class Store {
     this.listeners.add(l);
     l(this.current);
     return () => this.listeners.delete(l);
+  }
+}
+
+/** The slot that, in development, mirrors her latest game (read only). */
+export const MIRROR_SLOT: Slot = 3;
+
+/**
+ * Her latest game from the dev server (/__specchio, tools/mirror-plugin.mjs), synchronously: the
+ * store is built before anything else. Null when it cannot be read (offline, gh not logged in):
+ * the slot keeps the last mirror, still read only.
+ */
+function fetchMirror(): GameState | null {
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', '/__specchio', false);
+    xhr.send();
+    if (xhr.status !== 200) {
+      console.warn('[specchio] non aggiornato:', xhr.responseText);
+      return null;
+    }
+    return migrate(JSON.parse(xhr.responseText));
+  } catch (e) {
+    console.warn('[specchio] non aggiornato:', e);
+    return null;
   }
 }
 

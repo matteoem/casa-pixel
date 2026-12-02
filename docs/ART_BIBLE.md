@@ -1,0 +1,216 @@
+# Art Bible — Casa Pixel
+
+The visual rules every new asset, screen, animation and effect follows. Assets are generated
+outside (the prompts quote this file), imported and checked against it; UI, animation and
+effects are code and follow it directly. Nothing personal lives here (CLAUDE.md, "Repo pubblico").
+
+Status: complete, approved section by section by the project owner (2 Dec 2026).
+
+## 1. Visual identity
+
+> **"A Stardew house seen through Animal Crossing's eyes."**
+> Stardew's material and warmth (wood, yellow light, lots of small objects with a ground
+> shadow); Animal Crossing's shapes and soul (round, funny, never threatening).
+
+**Principles**
+
+1. **Everything is an object you could touch.** World and interface have material: paper, wood,
+   cloth, stickers; dark brown outline and a shadow.
+   *Test:* if an element looks like an app screen (flat, grey, generic), it is redone as an object.
+2. **Warm and round.** Earth tones and yellow light by default; cold colours (blues, violets)
+   only where there is magic or night. Soft shapes, no aggressive spikes.
+   *Test:* if an asset or effect could sit in an action game, it is off-style.
+3. **Handmade, never a template.** Every asset is made for this game, at the game's scale (crisp
+   pixels, 16 px grid).
+   *Test at import:* a 1-game-pixel outline, no blur, the right size for where it goes. If it
+   fails, it is regenerated with a corrected prompt instead of being "fixed".
+
+## 2. Mood
+
+Indoors is never dark: evening changes the windows and lamps, not the room's readability. Only
+the garden is tinted by the hour.
+
+| Place / moment | Emotion | Light | Words | Energy |
+|---|---|---|---|---|
+| Home by day | "I'm home" | warm, yellow from the windows | welcoming, tidy, alive | calm |
+| Home in the evening | cosy end of day | yellow lamps, night-blue windows, never dark | gathered, soft, intimate | slow |
+| Kitchen | a happy little workshop | full, warm | fragrant, busy, colourful | cheerful, rhythmic |
+| Garden | open air, a breath | follows the hour: golden by day, blue and lanterns at night | fresh, green, bright | calm |
+| Lake (magic world) | calm wonder | teal twilight, small blue lights | dreamy, mysterious but kind | contemplative |
+| Hall of Fame and golden wing | pride, "look how much I did" | violet crystals, braziers, gold | solemn but playful, sparkling | still, like a museum |
+| Phone and menus | the everyday tool | neutral, light paper | clean, readable, friendly | quick |
+| Rewards (gifts, trophies, fish) | surprise and joy | rays, sparkles, the rarity colour | festive, generous | short peak, then calm |
+| Dialogs and chat | closeness | the room's own, no effects | intimate, simple | slow |
+
+**Rule:** high energy exists only as a **short peak** (a reward, a catch) and returns to calm
+right away. Nothing stays frantic (pillar: cozy).
+
+## 3. References
+
+| Reference | Take | Avoid |
+|---|---|---|
+| Stardew Valley (interiors) | the warmth of wood and yellow light, many small objects, ground shadows, the 3/4 top-down view | copying tiles or sprites, overly rich shading, the scrolling camera (our rooms are fixed screens) |
+| Animal Crossing | round shapes, funny creatures, the joy of collections (fishing, the Bestiario), gentle rewards, the "I caught a…!" moment | the 3D look, any recognisable character or icon, anything that reads as copied |
+| GBA-era RPGs (Pokémon, Zelda: The Minish Cap) | one room = one screen, D-pad + A/B, readable 16 px tiles, speech balloons over heads | those consoles' limited colours, hard black outlines (ours are dark brown) |
+| The prompts' style reference (`reference/prompts/stile-nuovo.jpg`, private, attached to every prompt) | the rendering already chosen for generated sprites | it is the norm, not an inspiration |
+
+## 4. Palette
+
+**World (tiles and pieces drawn in code): only the material ramps of `src/art/ramps.ts`.** A ramp
+is one material from dark to light (4-6 steps); shading uses its steps, never new colours.
+Outline `#2a1719` (very dark warm brown, never black). Examples:
+
+| Ramp | Dark -> light |
+|---|---|
+| Wood | `#4a2621` `#6e3a27` `#94532f` `#b8703c` `#d8924f` `#efbb77` |
+| Green velvet | `#1d3530` `#2b4f43` `#3b6b55` `#538a69` `#78ab80` |
+| Brass / gold | `#7a4a14` `#b47b23` `#e3ae3d` `#fde07a` |
+| Night blue | `#141631` `#232c58` `#36508a` `#5b83bf` `#9bc0ea` |
+| Warm light (glow) | `#ffd27a` `#ffe9ad` `#fffbe6` |
+
+The full list (19 ramps: wood, cotto, plaster, velvet, wine, brass, skin, hair, metal, leaves,
+blue, light, terracotta, cream) is the source of truth; this table does not replace it.
+
+**Generated sprites keep the generator's colours** (decided 2 Dec 2026: no recolouring). The
+style reference attached to every prompt keeps them close. *Check at import:* the outline must
+be a dark warm brown (today's sheets: `#3f1b07`-`#4a2008`); a black or purple outline means the
+sheet drifted and is regenerated with a corrected prompt.
+
+**Interface (CSS tokens in `src/style.css`):** ink `#181425`, plum `#3e2731`, paper `#ead4aa`,
+light paper `#fff6e3`, wood `#b86f50`, dark wood `#733e39`, gold `#feae34`. New UI colours are
+added as tokens, never as loose hex values.
+
+**Meanings carried by colour (never by colour alone):**
+
+| Meaning | Colour | Backup |
+|---|---|---|
+| common | no aura | name |
+| uncommon | blue `#6ad0ff` | name |
+| rare | violet `#c77dff` | ✦ |
+| legendary | gold `#ffd84a`, pulsing | ✦✦✦ |
+| magic (portals, lake) | teal and blue light | the place itself |
+| warm / home | yellow light | — |
+
+Cold colours (blue, violet) appear only for magic, night or rarity.
+
+## 5. Shape language
+
+- **Grid:** 16x16 tiles, character 16x23. Furniture covers whole tiles (1, 2, 3 wide); small
+  objects on surfaces 8-16 px; trophies 12-16 px wide.
+- **View:** 3/4 top-down, light from the top left, a ground shadow under everything that stands
+  on the floor.
+- **Outline:** 1 game pixel, dark warm brown, on everything that moves or can be touched. Floors
+  and walls have none.
+- **Shapes:** round and soft, rounded corners. Creatures have round eyes with a white glint and
+  a blush on the cheeks.
+- **Hierarchy:** the eye goes to her first, then to what can be interacted with, then to the
+  furniture. Backdrops (walls, floor) stay low-contrast.
+- **Menu-only images** (fish in the Bestiario, dishes, gifts out of the box) may be more detailed
+  than the world (smaller pixels), **as long as everything on the same screen has the same pixel
+  size**. Anything that stands in a room follows the world grid.
+
+## 6. Typography and UI
+
+**Art view**
+- One font, **Jersey 15** (pixel font), everywhere.
+- Panels are objects: light paper, wooden header, rounded corners, dark outline. The phone is a
+  dark blue frame with a paper-coloured screen.
+- App icons: 32x32 pixel art, a rounded coloured tile with one simple symbol.
+- Rewards: big gold title with a brown outline, a smaller white line below.
+- On-screen buttons: D-pad, A, B and the phone, like a Game Boy. No other shortcuts.
+
+**UX view**
+- Every screen works with the D-pad + A/B alone, and by touch; something is always selected.
+- Nothing relies on colour alone (see the palette's meanings table).
+- **Text size, two levels** (unit: `--px`): **information** (what happened, what you got, what
+  to do) is never below `--px * 6`; below 6 only **secondary hints** ("tocca o A",
+  "◀ ▶ sfoglia"). An important sentence that does not fit goes into the title, not into a
+  smaller line.
+- The player always knows what happened and why: every reward names what it is and where it went.
+
+## 7. Animation and feedback
+
+Pair with the `game-feel` skill. Today the game has few animations: this section sets the scale
+and the direction to grow in, not only what exists.
+
+**Intensity scale** (the more an event matters, the more channels it uses):
+
+| Level | Examples | Duration | Channels |
+|---|---|---|---|
+| Everyday | open a menu, select, close | ≤ 0.2 s | minimal motion + click |
+| Small | right answer, a coin, a duplicate piece | ~0.3 s | a pop + small sparkle + sound |
+| Gift | a new object, a fish, a new piece | 1-2.5 s, not skippable before it ends | box or creature, rays, sparkles, sound, rarity colour |
+| Big | legendary, full book, trophy, full collection | as Gift + pulsing gold aura | everything, once |
+
+Today's reference timings: the gift box wobbles 3 times, opens at ~1 s, the prize rises in
+0.8 s, "tocca o A" appears at 2.6 s; the legendary aura pulses every 1.6 s; walking is 3 poses
+per direction.
+
+**Rules:** every effect returns to rest; animations never change game data; energy is only a
+short peak (section 2); new character poses use few frames (3-5), seen from behind when possible.
+
+**The cozy vocabulary** (where to grow, not a to-do list):
+- small signs of life: breathing/bobbing when she stands still, swaying leaves and lanterns,
+  glinting water;
+- balloons over the head: "!", hearts, notes, the idea bulb (they exist: use them more);
+- soft squash: an object picked up or put down squashes and springs back;
+- water and gentle particles: splashes, widening rings, steam from the pot, dust behind the vacuum;
+- action poses with few frames: casting the rod, stirring, watering (3-5 frames).
+
+**Screen shake:** only a **micro-shake of 1-2 px, at most ~0.3 s**, for a **physical tension**
+(the fish pulling the line, Animal Crossing style). Never on rewards, never as an impact, never
+repeated.
+
+**Never:** impact frames, full-screen flashes, slow motion, giant slamming text, continuous
+trembling, action-game effects.
+
+## 8. Asset standards
+
+**Groups and sizes** (`src/assets/sprites/<group>/<name>.png`):
+
+| Group | What | Size |
+|---|---|---|
+| `furniture` | furniture and room objects | whole tiles (16 px multiples), world grain |
+| `ingredients`, `ui` | ingredients, kitchen tools, app icons | 32 px |
+| `dishes`, `stages` | finished and halfway dishes | 40 px |
+| `pieces` | toppings dropped on a plate | 12 px |
+| `emotes` | balloons over the head | 20 px |
+| `fish` | Bestiario creatures | the sheet's grain, menus only |
+
+**Sheets** (rules already in the prompts): a regular grid, one object per cell with wide
+margins, magenta or transparent background, no text, the size in game pixels written for every
+object, **one grain per sheet**.
+
+**Room assets are generated at their true size**: big pixels (each game pixel about 8 sheet
+pixels wide). A sheet drawn finer is **regenerated**, not shrunk: shrinking smears it (the lake
+trophies, 2 Dec 2026). Menu-only images keep the sheet's grain (section 5).
+
+**Names:** English camelCase, **for ever** (they end up in the saves). Search before naming: a
+name already in use (the shop's `gen:aquarium`) must not be reused.
+
+**Pipeline:** prompt in `reference/prompts/` -> sheet in `reference/nuovi/<theme>/` -> cut with
+`tools/slice_alpha.py` (transparent) or `tools/slice_glow.py` (dark/glow) -> preview -> import
+check (outline, grain, size, name).
+
+**Technical limits:** Phaser 4 on a phone in landscape, 240x160 internal screen, pixel-perfect
+scaling. No memory, texture or particle budget has been set yet: not stated, not invented.
+
+## 9. What NOT to do
+
+1. No "app" elements: flat grey panels, generic buttons, stock icons. Everything is paper, wood
+   or sticker.
+2. No pure black outlines, no anti-aliasing, blur or gradients on sprites.
+3. No mixed pixel sizes on the same screen; no room asset shrunk from a sheet drawn too fine.
+4. No cold colours without a reason (magic, night, rarity).
+5. No action-game effects: impact frames, flashes, slow motion, slamming text, screen shake
+   (except the fishing micro-shake).
+6. No important information in a small line: if it matters, it goes into the title.
+7. No reward that does not say what it is and where it went.
+8. No stressful timers, punishments or "you lost" (cozy pillar); events in another style are
+   declared as events.
+9. No asset name reused or renamed.
+10. No recognisable copies of other games: take the spirit, not the drawings.
+11. No personal details in the clear in assets or in the public repo: photos and names travel
+    only sealed.
+12. No "flat" asset called finished: every asset is looked at in the game, with a screenshot,
+    before moving on.

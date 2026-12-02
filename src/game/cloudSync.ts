@@ -97,6 +97,8 @@ export function backupStatus(): BackupStatus {
 
 /** Copies the game online now. */
 export async function backupNow(state: GameState = store.state): Promise<PushResult | 'off'> {
+  // the dev mirror of her game is read only: it never goes online, by any road
+  if (store.mirror) return 'off';
   const cfg = configFor(savePath(device(), state));
   if (!cfg) return 'off';
   const r = await pushSave(window.fetch.bind(window), cfg, state);
@@ -131,7 +133,7 @@ let started = false;
 
 /** Call once at startup: every game gets its code, then a backup a few seconds after each change. */
 export function startCloudSync(): void {
-  if (started) return;
+  if (started || store.mirror) return;
   started = true;
   if (!store.state.saveId) store.set({ ...store.state, saveId: randomId() });
   let first = true;

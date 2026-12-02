@@ -81,6 +81,14 @@ async function initContent(): Promise<void> {
   startCloudSync();
 }
 
+// dev only: playing the read-only mirror of her game (slot 3): say it, always on screen
+if (import.meta.env.DEV && store.mirror) {
+  const badge = document.createElement('div');
+  badge.textContent = '🔍 SPECCHIO · sola lettura';
+  badge.style.cssText = 'position:fixed;left:4px;top:4px;z-index:9999;padding:2px 8px;border-radius:6px;background:#2a1d3a;color:#fde07a;font:12px sans-serif;opacity:.85;pointer-events:none';
+  document.body.append(badge);
+}
+
 const modals = new ModalStack();
 provideServices({
   dialog: new DialogBox(hud),

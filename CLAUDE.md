@@ -27,6 +27,7 @@ Se quel file non c'è, chiedi all'utente di clonare il repo privato in `referenc
 - `node tools/check-lago.mjs`: il lago delle ricette (portale in giardino quando tutte le ricette normali sono aperte, andata e ritorno, la spiegazione la prima volta, un lancio col "!" preso in tempo e i quiz del pesce, uno troppo presto), controllato sul salvataggio. In pagina `window.__casa.cook('<id ricetta>')` apre la cucina su una ricetta qualsiasi, anche dei libri.
 - Prima di pubblicare: `check.bat`, poi `check-dialog-queue`, `check-schede` (anche con `NO_PAST=1`), `check-visits`, `check-day`, `check-lago`, `check-monkey`, e `check-offline` sulla build.
 - `node tools/check-visits.mjs`: 20 giorni di gioco veri (senza parametri di prova): ogni pomeriggio il controllo delle visite, lei apre a giorni alterni, di notte cambia giorno. Stampa la tabella (chi viene, se apre, il messaggio in chat) e fallisce se due giorni di fila restano vuoti, se qualcuno viene due volte di seguito o se una visita non finisce col suo messaggio.
+- **Specchio della sua partita** (solo sviluppo): lo **slot 3** è in sola lettura e a ogni avvio riparte dalla sua ultima copia online (il server di sviluppo la legge col `gh` del PC dal repo dei salvataggi, `tools/mirror-plugin.mjs`, e ne tiene una copia in `reference/saves/lei-ultima.json`). Niente di quello che fai lì va online. `node tools/check-mirror.mjs` lo verifica.
 - `node tools/check-offline.mjs [url]`: con `npx vite preview` attivo, verifica che la build riparta senza rete.
 - `node tools/import-quiz.mjs`: scarica la banca dati dei quiz patente (listato ministeriale, dati pubblici) in `public/quiz/` (JSON ridotto + immagini). Si rilancia solo se esce un listato nuovo.
 - `npm run nuovi`: importa le immagini messe in `reference/nuovi/poster/` (poster del Negozio; `nome__60.jpg` = prezzo, `regalo-nome.jpg` = gia' suo e appeso) e `reference/nuovi/galleria/` (`nome__14.jpg` = livello) e le palline con le foto dell'albero di Natale da `reference/nuovi/palline/` (elencate in `palline.md`: `file | da chi | storia facoltativa`, nell'ordine in cui escono; una storia aggiunta dopo viene ripresa), le aggiunge al bundle, crea `reference/nuovi/anteprima.png` e sigilla. Le gia' importate vengono saltate.
@@ -42,6 +43,17 @@ Se quel file non c'è, chiedi all'utente di clonare il repo privato in `referenc
 - La logica di gioco (economia, tempo, sblocchi, salvataggio) vive in `src/core/` ed è pura: niente Phaser, niente DOM, testata con Vitest in TDD. Le scene Phaser la chiamano soltanto.
 - I contenuti sono dati, separati dalla logica: si devono poter modificare senza toccare il codice.
 - Pixel art: palette a rampe per materiale (`src/art/ramps.ts`), tile 16x16, stile Stardew (4-6 toni, contorni marrone scuro, ombre a terra), nessun antialiasing. Lo sprite del personaggio viene dal foglio convertito (`src/assets/player.png`, 16x23).
+
+## Design workflow
+
+Visione d'insieme: `docs/ART_BIBLE.md` (regole visive, pubblico) e `reference/docs/DESIGN_PILLARS.md` (pilastri, privato). Skill di progetto in `.claude/skills/`.
+- Prima di qualsiasi feature visibile al giocatore: rileggi Art Bible e pilastri e dichiara in una riga come la feature li rispetta.
+- Feature con input o impatti (interazioni, ricompense, pesca, cucina, UI interattiva): skill `game-feel`.
+- Menu, HUD, schermate del telefono: skill `game-ui-ux`.
+- Fine di ogni milestone: skill `visual-polish-pass`, e presenta il Design Report prima di implementare.
+- Modifiche a numeri, economia, progressione, probabilità, premi: skill `balance-check`.
+- Art Bible da scrivere o aggiornare: skill `art-bible`.
+- Se una richiesta va contro l'Art Bible o i pilastri, dillo invece di eseguirla in silenzio.
 
 ## Salvataggi: non si perde niente
 
