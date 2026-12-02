@@ -3830,8 +3830,10 @@ body.arranging .tutorial-goal {
   animation-duration: 1ms !important;
   animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 1ms !important;
-  transition-delay: 0ms !important;
+  /* 0, not 1ms: with transition-property "all" by default, 1ms turned every style change into a
+     transition, even Phaser centring the canvas, and the overlay measured it halfway (at x=0) */
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
 }
 
 /* ---- the tree to decorate ------------------------------------------------------------------ */
