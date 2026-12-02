@@ -22,6 +22,7 @@ import { buy, posterWhere } from '../core/shop';
 import { toBackpack } from '../core/home';
 import { music } from '../audio/music';
 import { audioSettings, saveAudioSettings } from '../audio/settings';
+import { lessMotionNow, setLessMotion } from '../game/motion';
 import { statsView } from '../core/stats';
 import { answerChatQuiz, assignChatQuestion, chatQuizzesDue, pickChoice } from '../core/chat';
 import { callHim } from '../core/calendar';
@@ -530,6 +531,14 @@ export class Phone implements Modal {
       volRow('Effetti', a.sfx, (v) => saveAudioSettings({ sfx: v })),
       trackBtn,
     ];
+    // "Meno animazioni": the small signs of life (her breathing…) stay still; per phone
+    const motionLabel = () => (lessMotionNow() ? 'Animazioni: meno' : 'Animazioni: tutte');
+    const motionBtn = h('button', 'picker-cancel', motionLabel());
+    motionBtn.onclick = () => {
+      setLessMotion(!lessMotionNow());
+      motionBtn.textContent = motionLabel();
+      sfx.move();
+    };
     const replayIntro = h('button', 'picker-cancel', 'Rivedi l\'intro');
     replayIntro.onclick = () => {
       store.set({ ...store.state, introDone: false });
@@ -553,6 +562,8 @@ export class Phone implements Modal {
     const body = h('div', 'app-body settings', undefined, [
       ...(locked ? [h('div', 'quest-title', 'Foto, messaggi e musica'), h('div', 'app-sub', 'Non hai ancora inserito la frase segreta.'), enterPhrase] : []),
       ...audioBlock,
+      h('div', 'quest-title', 'Schermo'),
+      motionBtn,
       h('div', 'quest-title', 'Guida'),
       h('div', 'panel-buttons settings-buttons', undefined, [replayIntro, replayTutorial]),
       h('div', 'quest-title', 'Salvataggio'),
@@ -1164,6 +1175,9 @@ export class Phone implements Modal {
   private renderBestiario(): void {
     const all = bestiaryView(store.state);
     const body = h('div', 'app-body');
+    // the painting of the lake from the pier (it was the old fishing screen): the Bestiario's cover
+    const cover = spriteUrl('ui', 'fishingBg');
+    if (cover) body.append(Object.assign(h('img', 'bestiary-cover'), { src: cover, alt: '' }));
     body.append(h('div', 'app-sub', `Creature del lago: ${all.filter((f) => f.caught).length}/${all.length}. Tutte quante: un regalo.`));
     for (const [kind, title] of [['comune', 'Comuni'], ['noncomune', 'Non comuni'], ['raro', 'Rari ✦'], ['leggendario', 'Leggendari ✦✦✦']] as const) {
       const list = all.filter((f) => f.kind === kind);

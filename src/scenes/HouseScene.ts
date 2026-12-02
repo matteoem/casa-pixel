@@ -30,16 +30,45 @@ import { music } from '../audio/music';
 import { gameNow, now, store } from '../game/store';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
-import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable } from '../world/geometry';
+import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable, isWater } from '../world/geometry';
 import { composeRoom, homeOf } from '../core/home';
 import { setArrangeLauncher, setRoomGetter } from '../game/arrange';
 import { ArrangeMode } from './ArrangeMode';
 import { GOLD_PEDESTALS, HALL_ARRIVE, HALL_PEDESTALS, ROOMS, startPosition } from '../world/rooms';
 import { PORTAL, PORTAL_SPOT, TROPHIES } from '../core/trophies';
 import type { PieceSprite } from '../art/furniture';
+import { lessMotionNow } from '../game/motion';
+import { setFishingStage } from '../game/fishingCast';
+import { LakeStage } from './fishingStage';
+import { mealDue } from '../core/calendar';
+import { butterflies, clothes, cloudShadows, fireflies, flame, floatOnWater, grassTuft, ivy, nightGlass, steam, sunPatch, swirl, waterGlints, wind, type Ambience, type Swayer } from './ambience';
 import type { Door, Placement, RoomDef, RoomId } from '../world/types';
 
 const STEP_MS = 170;
+/** her breathing while standing still: one breath every BREATH_MS (tired: BREATH_TIRED_MS) */
+const BREATH_MS = 2500;
+const BREATH_TIRED_MS = 4000;
+const BREATH_OUT_MS = 900;
+const BREATH_AFTER_MS = 1000;
+/**
+ * Pieces with a flame: their light wavers instead of breathing (scenes/ambience.ts). `always`:
+ * lit at any hour (the magic places); `ember`: sparks of that colour rise from it.
+ */
+const FLAMES: Readonly<Record<string, { always?: boolean; color?: number; ember?: number }>> = {
+  'gen:brazier': { always: true, color: 0x9bc0ea, ember: 0xbff6ff },
+  'gen:lakeLantern': { always: true, color: 0x9bc0ea },
+  'gen:fireplace': { ember: 0xffd27a },
+  'gen:gardenLantern': {},
+  'gen:candleJar': {},
+};
+const GLASS_DOOR = 'gen:slidingGlass';
+const DRYING_RACK = 'gen:dryingRack';
+/** the clothes under the drying rack's bar (its picture's pixels): they sway, the rack does not */
+const CLOTHES = { x0: 7, x1: 42, y0: 14, y1: 29 };
+/** the ivy tile of the hedge walls, still and in the wind (art/tiles.ts) */
+const IVY = ['tile:hedgeMid', 'tile:hedgeMidWind1', 'tile:hedgeMidWind2'] as const;
+/** pieces floating on the lake: they rock with the water */
+const FLOATING: ReadonlySet<string> = new Set(['gen:lakeLily', 'gen:lakeBoat']);
 
 /** Where bought things are delivered: just inside the courtyard gate. */
 const PARCEL_ROOM = 'cortile';
@@ -143,6 +172,19 @@ export class HouseScene extends Phaser.Scene {
     this.vacuumImg = this.add.image(0, 0, this.vacuumTexture('down')).setVisible(false);
     this.mountVacuumHud();
     setVacuumHolder({ holding: () => this.vacuumOn, take: () => this.takeVacuum(), putAway: () => this.putAwayVacuum() });
+    // fishing at the lake happens here, in the room (scenes/fishingStage.ts)
+    setFishingStage(
+      new LakeStage({
+        scene: this,
+        player: this.player,
+        facing: () => this.facing,
+        tile: () => ({ x: this.tx, y: this.ty }),
+        room: () => this.room,
+        emote: (name) => this.showEmote(name),
+        calm: () => lessMotionNow(),
+        surface: DEPTH_FLOOR_DECOR + 0.5,
+      }),
+    );
     // a sad house: now and then she sighs (2 days away) or yawns (3)
     this.time.addEvent({
       delay: 7000,
@@ -156,13 +198,14 @@ export class HouseScene extends Phaser.Scene {
       delay: 3600,
       loop: true,
       callback: () => {
-        if (this.moving || this.sliding) return;
+        if (this.moving || this.sliding || this.player.frame.name.endsWith('-breath')) return;
         this.player.setFrame(`${this.facing}-blink`);
         this.time.delayedCall(140, () => {
           if (!this.moving && !this.sliding) this.player.setFrame(`${this.facing}-0`);
         });
       },
     });
+    this.breathe();
     services().toast(def.name);
     // once the personal content is unlocked (or skipped): posters, then the evening thought
     this.busy = true;
@@ -472,7 +515,30 @@ export class HouseScene extends Phaser.Scene {
     sprite.once('destroy', () => tick.remove());
   }
 
+  /** when she last moved (scene time): she breathes only after standing still a moment */
+  private lastMoved = 0;
+
+  /**
+   * Standing still, she breathes: head and shoulders sink by a pixel for a moment (art/breath.ts),
+   * one breath every 2.5 s, a slower tired one in a neglected house. Only when nothing else is
+   * going on, and never with "Meno animazioni" (game/motion.ts).
+   */
+  private breathe(): void {
+    this.time.delayedCall(this.neglect >= 2 ? BREATH_TIRED_MS : BREATH_MS, () => {
+      const still = `${this.facing}-0`;
+      const calm = !this.moving && !this.sliding && !this.busy && !this.arranging && !this.vacuumOn && !services().dialog.isOpen && !services().phone.isOpen;
+      if (calm && !lessMotionNow() && this.time.now - this.lastMoved >= BREATH_AFTER_MS && this.player.frame.name === still) {
+        this.player.setFrame(`${this.facing}-breath`);
+        this.time.delayedCall(BREATH_OUT_MS, () => {
+          if (this.player.frame.name.endsWith('-breath')) this.player.setFrame(`${this.facing}-0`);
+        });
+      }
+      this.breathe();
+    });
+  }
+
   override update(): void {
+    if (this.moving || this.sliding) this.lastMoved = this.time.now;
     this.playerShadow.setPosition(this.player.x, this.player.y - 1);
     this.placeVacuum();
     this.seeThroughHud();
@@ -755,10 +821,17 @@ export class HouseScene extends Phaser.Scene {
       objects.push(o);
       return o;
     };
+    // the room's signs of life (scenes/ambience.ts); still with "Meno animazioni"
+    const amb: Ambience = { scene: this, add, glowKey: this.glowTexture(), depth: { floorDecor: DEPTH_FLOOR_DECOR, glow: DEPTH_GLOW }, calm: lessMotionNow() };
+    const glassTiles: number[] = [];
 
+    // what the wind moves in this room (outdoors): one gust crosses them all
+    const swayers: Swayer[] = [];
     for (let y = 0; y < def.height; y++) {
       for (let x = 0; x < def.width; x++) {
-        add(this.add.image(ox + x * T, oy + y * T, `tile:${this.tileFor(def, x, y)}`).setOrigin(0, 0).setDepth(DEPTH_TILES));
+        const tile = this.tileFor(def, x, y);
+        const img = add(this.add.image(ox + x * T, oy + y * T, `tile:${tile}`).setOrigin(0, 0).setDepth(DEPTH_TILES));
+        if (tile === 'hedgeMid') swayers.push(ivy(img, IVY));
       }
     }
     // the dust to vacuum (on the floor, over the rugs)
@@ -826,8 +899,19 @@ export class HouseScene extends Phaser.Scene {
       // days away: the plants droop and lose their colour
       if (this.neglect >= 1 && (PLANT.test(p.sprite) || p.interact === 'pianta')) img.setTint(0xcfc08a).setScale(1, this.neglect >= 2 ? 0.86 : 0.93);
       const strand = LIGHT_STRANDS[p.sprite];
+      const fire = FLAMES[p.sprite];
       if (strand) this.animateLights(img, p, strand, add);
+      else if (fire && p.light && (fire.always || this.lighting.lampsOn)) flame(amb, img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, fire.color ?? 0xffc46a, 0.55, fire.ember);
       else if (p.light && this.lighting.lampsOn) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);
+      if (p.sprite === GLASS_DOOR) {
+        if (this.lighting.windowsNight) nightGlass(amb, img);
+        else glassTiles.push(p.x);
+      }
+      if (p.sprite === DRYING_RACK) swayers.push(clothes(amb, img, CLOTHES));
+      // the lake's portal is one picture: its water turns in code (the cave's has four frames); its gem
+      // sits in the top 8 rows
+      if (p.sprite === LAKE_PORTAL) swirl(amb, img, 8);
+      if (FLOATING.has(p.sprite)) floatOnWater(amb, img);
       if (p.sprite === TREE_SPRITE) this.decorateTree(img, add);
       if (p.interact && pending.has(p.interact)) {
         // the nook hides behind the wardrobe: put its sparkle where its edge peeks out
@@ -842,10 +926,56 @@ export class HouseScene extends Phaser.Scene {
       }
     }
 
-    // windows glow in daylight
+    // windows glow in daylight, and the sun lies on the floor below them (morning: it leans
+    // right; afternoon: left)
     if (!this.lighting.windowsNight) {
-      for (const x of def.windows ?? []) this.addGlow(ox + x * T + 8, oy + T + 2, 34, add, 0xfff4dc, 0.35);
+      const side = store.state.calendar.phase === 'pomeriggio' ? -1 : 1;
+      for (const x of def.windows ?? []) {
+        this.addGlow(ox + x * T + 8, oy + T + 2, 34, add, 0xfff4dc, 0.35);
+        sunPatch(amb, ox + x * T + 2, oy + WALL_ROWS * T, 12, side);
+      }
+      for (const x of glassTiles) sunPatch(amb, ox + x * T + 3, oy + WALL_ROWS * T, 10, side);
     }
+    // the garden at night: fireflies over the flower beds, the warm light of home by its door
+    if (def.id === 'cortile' && this.lighting.windowsNight) {
+      fireflies(amb, { x: ox + T, y: oy + T, w: (def.width - 2) * T, h: 3 * T }, 7);
+      const home = def.doors.find((d) => d.to === 'cucina');
+      if (home) this.addGlow(ox + home.x * T + 8, oy + home.y * T + 4, 40, add, 0xffc46a, 0.5);
+    }
+    // the garden by day: butterflies over the beds and the patio, clouds passing over
+    if (def.id === 'cortile' && !this.lighting.windowsNight) {
+      butterflies(amb, { x: ox + T, y: oy + T, w: (def.width - 2) * T, h: 6 * T }, DEPTH_TINT - 2);
+      cloudShadows(amb, { x: ox, y: oy, w: def.width * T, h: def.height * T }, DEPTH_TINT - 3);
+    }
+    // open water glints here and there
+    const water = def.water;
+    if (water) {
+      const spot = () => {
+        for (let i = 0; i < 20; i++) {
+          const tx = water.x0 + Math.floor(Math.random() * (water.x1 - water.x0));
+          const ty = water.y0 + Math.floor(Math.random() * (water.y1 - water.y0));
+          if (isWater(def, tx, ty)) return { x: ox + tx * T + 2 + Math.random() * 12, y: oy + ty * T + 2 + Math.random() * 12 };
+        }
+        return { x: ox + water.x0 * T + 4, y: oy + water.y0 * T + 4 };
+      };
+      waterGlints(amb, spot, 4, DEPTH_FLOOR_DECOR + 0.6);
+    }
+    // the meadow by the lake: tufts of grass here and there (the same places every time)
+    if (def.floor[0]?.startsWith('floorMeadow')) {
+      for (let y = WALL_ROWS; y < def.height; y++) {
+        for (let x = 0; x < def.width; x++) {
+          const h = (x * 73 + y * 151 + x * y * 7) % 100;
+          // only on open meadow: not on the pier (a bridge over the water), not under furniture
+          if (h >= 45 || !this.tileFor(def, x, y).startsWith('floorMeadow') || def.placements.some((p) => p.bridge && x >= p.x && x < p.x + (p.w ?? 1) && y >= p.y && y < p.y + (p.h ?? 1)) || !isWalkable(def, x, y)) continue;
+          swayers.push(grassTuft(amb, ox + x * T + 2 + (h % 12), oy + y * T + 8 + (h % 8), DEPTH_FLOOR_DECOR + 0.3));
+        }
+      }
+    }
+    wind(amb, swayers, ox);
+    // a meal is due: a wisp of steam over the stove
+    const stove = def.id === 'cucina' ? def.placements.find((p) => p.interact === 'fornelli') : undefined;
+    // (the burners are drawn in the counter's picture, on the left edge of the stove's tile)
+    if (stove && mealDue(store.state.calendar)) steam(amb, ox + stove.x * T - 2, oy + stove.y * T - 6, DEPTH_TINT - 1);
 
     // time-of-day tint over the whole screen region: only out in the garden (indoors never dark)
     const look = roomLighting(this.lighting, def.id);

@@ -249,13 +249,22 @@ const hedgeTop = g((x, y) => {
   if (y === edge) return '2';
   return noise(x, y, 23) < 0.05 ? 'x' : 'c';
 });
-const hedgeMid = g((x, y) => {
-  // the hedge spills over the top in clumps, then ivy runners hang down the plaster
-  if (y < 3 + Math.round(noise(x >> 1, 1, 32) * 5)) return leaf(x, y, 33);
-  const vine = (x + Math.floor(noise(0, y >> 2, 24) * 3)) % 7 === 0;
-  if (vine && noise(x, y, 25) < 0.8) return noise(x, y, 26) < 0.5 ? '3' : '4';
-  return noise(x, y, 27) < 0.04 ? 'x' : 'c';
-});
+/**
+ * The hedge spills over the top in clumps, then ivy runners hang down the plaster. `sway`: the
+ * same runners in the wind (scenes/ambience.ts), their lower part pushed 1 or 2 pixels to the
+ * right: the deeper, the further (`sway` 2 moves the tips by 2, the middle by 1).
+ */
+function hedgeMidIn(sway: 0 | 1 | 2): Grid {
+  return g((x, y) => {
+    if (y < 3 + Math.round(noise(x >> 1, 1, 32) * 5)) return leaf(x, y, 33);
+    const s = y >= 11 ? sway : y >= 7 ? Math.min(1, sway) : 0;
+    const vx = (x - s + 16) % 16;
+    const vine = (vx + Math.floor(noise(0, y >> 2, 24) * 3)) % 7 === 0;
+    if (vine && noise(vx, y, 25) < 0.8) return noise(vx, y, 26) < 0.5 ? '3' : '4';
+    return noise(x, y, 27) < 0.04 ? 'x' : 'c';
+  });
+}
+const hedgeMid = hedgeMidIn(0);
 const hedgeBottom = g((x, y) => {
   if (y < 7) return noise(x, y, 28) < 0.06 ? 'x' : 'c';
   if (y === 7) return '#';
@@ -331,6 +340,8 @@ export const TILES = {
   waterShore: water(74, true),
   hedgeTop,
   hedgeMid,
+  hedgeMidWind1: hedgeMidIn(1),
+  hedgeMidWind2: hedgeMidIn(2),
   hedgeBottom,
   bottomDoorStone: bottomDoor(stoneForDoor),
   ...HOME_TILES,

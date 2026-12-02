@@ -11,10 +11,10 @@ import { buildMixed } from '../core/exam';
 import { recordAnswers, statsView } from '../core/stats';
 import { loadBank } from '../quiz/bank';
 import { services } from '../services';
-import { openFishing } from '../ui/fishingScreen';
 import { think } from '../ui/overlays';
 import { runQuiz } from '../ui/quizRunner';
 import { unbox } from '../ui/unbox';
+import { castLine, fishingStage } from './fishingCast';
 import { logEvent } from './log';
 import { now, store } from './store';
 
@@ -100,9 +100,28 @@ export async function goFishing(): Promise<void> {
     await think(hud, modals, ['Per oggi i pesci sono stanchi.', 'Torna domani: ci sono 20 lanci al giorno.']);
     return;
   }
-  const how = await openFishing(
+  // the fish is chosen before the cast: its shadow in the water is as big as it is rare
+  // dev: ?pesce=<rarità> the fish that bites, ?preso it is always caught, ?specie=<id> that species
+  const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+  const forced = dev?.get('pesce') as FishKind | null | undefined;
+  const species0 = FISH_SPECIES.find((x) => x.id === dev?.get('specie'));
+  const kind = species0?.kind ?? (forced && forced in FISH ? forced : drawFish(Math.random));
+  const species = species0?.id ?? drawSpecies(kind, Math.random);
+  const stage = fishingStage();
+  try {
+    await fishFor(kind, species, dev);
+  } finally {
+    stage?.reset();
+  }
+}
+
+async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | null): Promise<void> {
+  const { hud, modals } = services();
+  const stage = fishingStage();
+  const how = await castLine(
     hud,
     modals,
+    kind,
     () => {
       const next = cast(store.state, now());
       if (!next) return false;
@@ -115,16 +134,11 @@ export async function goFishing(): Promise<void> {
   if (how !== 'bite') {
     logEvent('fish', how);
     sfx.cancel();
+    await stage?.lost();
     await think(hud, modals, [how === 'early' ? 'Troppo presto: il pesce si è spaventato.' : 'Troppo tardi: è scappato!']);
     return;
   }
-  // dev: ?pesce=<rarità> the fish that bites, ?preso it is always caught
-  const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
-  const forced = dev?.get('pesce') as FishKind | null | undefined;
-  // ?specie=<id> that species (and its rarity)
-  const species0 = FISH_SPECIES.find((x) => x.id === dev?.get('specie'));
-  const kind = species0?.kind ?? (forced && forced in FISH ? forced : drawFish(Math.random));
-  const species = species0?.id ?? drawSpecies(kind, Math.random);
+  stage?.hooked();
   logEvent('fish', `bite ${kind}`);
   const need = FISH[kind].quizzes;
   const allowed = FISH[kind].mistakes;
@@ -160,6 +174,7 @@ export async function goFishing(): Promise<void> {
   if (!grade) return;
   if (!got || !lastCatch) {
     logEvent('fish', `escaped ${kind}`);
+    await stage?.lost();
     await think(hud, modals, ['La lenza si è spezzata: il pesce è scappato.', 'Riprova, i pesci non vanno lontano.']);
     return;
   }
@@ -168,8 +183,9 @@ export async function goFishing(): Promise<void> {
   logEvent('fish', `caught ${kind} ${species} ${r.got.length}`);
   const sp = FISH_SPECIES.find((x) => x.id === species);
   const name = sp?.name ?? FISH_NAME[kind];
-  // two collections caught together: first the fish...
-  await unbox(hud, modals, { name: r.first ? `Nuovo! ${name}` : `${name}!`, image: fishImage(species, kind), note: 'Ha qualcosa in bocca…', aura: AURA[kind] });
+  // two collections caught together: first the fish, out of the water (no box)...
+  await stage?.landed();
+  await unbox(hud, modals, { name: r.first ? `Nuovo! ${name}` : `${name}!`, image: fishImage(species, kind), note: 'Ha qualcosa in bocca…', aura: AURA[kind], nobox: true });
   if (r.first && sp) await think(hud, modals, [sp.note, 'L’ho segnato nel Bestiario.']);
   // ...then what it had in its mouth: each piece its own moment, sparkling when it is new
   const mine = store.state.books.pieces;

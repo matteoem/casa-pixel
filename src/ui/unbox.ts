@@ -8,9 +8,10 @@ import { h, type Modal, type ModalStack } from './modal';
  * Opening a parcel, gacha style: the box wobbles, pops open with a puff of sparkles, the
  * thing rises and spins, then its name. It cannot be skipped (a tap by mistake would spoil it):
  * tap / A goes on only once the show is over. `spit`: the "box" is a creature (a fish) and the
- * thing pops out of its mouth, on the right, instead of rising from inside.
+ * thing pops out of its mouth, on the right, instead of rising from inside. `nobox`: no box at
+ * all (a fish just pulled out of the lake: it rises on its own).
  */
-export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string; readonly box?: { readonly closed: string; readonly open: string }; readonly aura?: string; readonly spit?: boolean }): Promise<void> {
+export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly name: string; readonly image: string; readonly note?: string; readonly box?: { readonly closed: string; readonly open: string }; readonly aura?: string; readonly spit?: boolean; readonly nobox?: boolean }): Promise<void> {
   logEvent('unbox', item.name);
   return new Promise((resolve) => {
     // the generated box, closed; it pops open on the reveal
@@ -19,7 +20,7 @@ export function unbox(hud: HTMLElement, modals: ModalStack, item: { readonly nam
     const name = h('div', 'unbox-name', item.name);
     const note = h('div', 'unbox-note', item.note ?? 'Nello zaino: lo posi da Arreda, sul telefono.');
     const hint = h('div', 'panel-hint unbox-hint', 'tocca o A');
-    const stage = h('div', `unbox${item.aura ? ` aura-${item.aura}` : ''}${item.spit ? ' spit' : ''}`, undefined, [h('div', 'unbox-rays'), box, prize, name, note, hint]);
+    const stage = h('div', `unbox${item.aura ? ` aura-${item.aura}` : ''}${item.spit ? ' spit' : ''}${item.nobox ? ' nobox' : ''}`, undefined, [h('div', 'unbox-rays'), box, prize, name, note, hint]);
     const veil = h('div', 'veil veil-unbox', undefined, [stage]);
     hud.append(veil);
     sfx.whoosh();

@@ -84,13 +84,17 @@ function driver(page, browser, since, pageErrors, outDir) {
       await page.evaluate(() => {
         if (window.__strike) return;
         window.__strike = new MutationObserver(() => {
-          const scene = document.querySelector('.fishing-scene.bite');
-          if (!scene || scene.dataset.struck) return;
-          scene.dataset.struck = '1';
+          // fishing happens in the room: the phase is on <body data-pesca>
+          if (document.body.dataset.pesca !== 'bite' || document.body.dataset.struck) return;
+          document.body.dataset.struck = '1';
           window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' }));
           setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyZ' })), 30);
         });
-        window.__strike.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+        // a new cast can strike again
+        new MutationObserver(() => {
+          if (document.body.dataset.pesca === 'ready') delete document.body.dataset.struck;
+        }).observe(document.body, { attributes: true, attributeFilter: ['data-pesca'] });
+        window.__strike.observe(document.body, { attributes: true, attributeFilter: ['data-pesca'] });
       });
     },
     async clear(max = 30) {

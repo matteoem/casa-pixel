@@ -4,6 +4,7 @@
  */
 import playerUrl from './assets/player.png';
 import playerSheet from './assets/player.json';
+import { breathOut } from './art/breath';
 import { FURNITURE } from './art/furniture';
 import { paint } from './art/grid';
 import { SIGNS } from './art/signs';
@@ -102,6 +103,20 @@ for (const name of playerSheet.frames) {
   const { c, ctx } = pixelCanvas(FW, FH, 6);
   drawFrame(ctx, name, 0, 0);
   all.append(figure(c, name));
+}
+
+// breathing while standing still (as in the game: art/breath.ts, rhythm of HouseScene)
+for (const facing of FACINGS) {
+  const { c, ctx } = pixelCanvas(FW, FH, 6);
+  drawFrame(ctx, `${facing}-0`, 0, 0);
+  const still = ctx.getImageData(0, 0, FW, FH);
+  const out = new ImageData(breathOut(still.data, FW, FH), FW, FH);
+  const draw = (breath: boolean) => ctx.putImageData(breath ? out : still, 0, 0);
+  setInterval(() => {
+    draw(true);
+    setTimeout(() => draw(false), 900);
+  }, 2500);
+  all.append(figure(c, `respiro · ${LABEL[facing]}`));
 }
 
 // game scale next to furniture

@@ -73,8 +73,8 @@ async function answerQuiz() {
 }
 
 void page.evaluate(() => void window.__casa.interact('lago'));
-for (let i = 0; i < 20 && !(await has(page, '.fishing-scene')); i++) await page.waitForTimeout(150);
-check(d, (await has(page, '.fishing-scene')) > 0, 'schermata di pesca aperta');
+for (let i = 0; i < 20 && !(await has(page, 'body[data-pesca]')); i++) await page.waitForTimeout(150);
+check(d, (await has(page, 'body[data-pesca]')) > 0, 'pesca in scena: canna in mano');
 await d.run('shot lago-pesca');
 // ?veloce makes the page timers 10x faster: the "!" lasts ~110 ms, so A is pressed from inside the page
 await d.autoStrike();
@@ -100,7 +100,7 @@ if (caught) check(d, after.pieces > before.pieces || after.coins > before.coins,
 
 // 3) too early: escaped, the cast counted anyway
 void page.evaluate(() => void window.__casa.interact('lago'));
-for (let i = 0; i < 20 && !(await has(page, '.fishing-scene')); i++) await page.waitForTimeout(150);
+for (let i = 0; i < 20 && !(await has(page, 'body[data-pesca]')); i++) await page.waitForTimeout(150);
 await page.keyboard.press('KeyZ', { delay: 30 }); // cast
 await page.keyboard.press('KeyZ', { delay: 30 }); // right away: too early
 await d.run('clear');
@@ -135,7 +135,7 @@ const okLake = await d.finish();
   const p = b.page;
   await b.run('clear');
   void p.evaluate(() => void window.__casa.interact('lago'));
-  for (let i = 0; i < 20 && !(await has(p, '.fishing-scene')); i++) await p.waitForTimeout(150);
+  for (let i = 0; i < 20 && !(await has(p, 'body[data-pesca]')); i++) await p.waitForTimeout(150);
   await b.autoStrike();
   await p.keyboard.press('KeyZ', { delay: 60 });
   await p.waitForFunction(() => window.__casa.log().some((e) => e.k === 'fish' && e.d.startsWith('bite')), null, { timeout: 8000 }).catch(() => {});

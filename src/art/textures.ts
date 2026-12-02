@@ -9,6 +9,7 @@ import type { FurnitureKey, PieceSprite } from './furniture';
 import { hasSprite, spriteKey, spriteUrl } from './sprites';
 import { setSpriteCheck, setSpriteWidth } from '../core/home';
 import { baseOf, PNG_FABRIC, recolor } from './pngTint';
+import { breathOut } from './breath';
 
 // a saved piece whose drawing is gone is kept aside instead of breaking the house (core/home.ts)
 setSpriteCheck((s) => (s.startsWith('gen:') ? hasSprite('furniture', s.slice(4)) : s in FURNITURE));
@@ -24,6 +25,8 @@ setSpriteWidth((s) => {
  * frames side by side, named in player.json. Missing poses (blink) fall back to standing.
  */
 export const PLAYER_SHEET_KEY = 'player-sheet';
+/** The sheet as loaded: the game uses PLAYER_SHEET_KEY, the same frames plus the breath poses. */
+export const PLAYER_RAW_KEY = 'player-sheet-raw';
 export const PLAYER_FRAME = { width: playerSheet.frameWidth, height: playerSheet.frameHeight };
 
 const FACINGS = ['down', 'up', 'left', 'right'] as const;
@@ -37,14 +40,28 @@ export function registerTextures(scene: Phaser.Scene): void {
   registerPlayerFrames(scene);
 }
 
+/**
+ * The loaded sheet, copied into a canvas with one more pose per direction after the drawn ones:
+ * `<facing>-breath`, the standing pose breathing out (art/breath.ts).
+ */
 function registerPlayerFrames(scene: Phaser.Scene): void {
-  const texture = scene.textures.get(PLAYER_SHEET_KEY);
+  const raw = scene.textures.get(PLAYER_RAW_KEY).getSourceImage() as HTMLImageElement;
   const { width, height } = PLAYER_FRAME;
+  const drawn = playerSheet.frames.length;
+  const texture = scene.textures.createCanvas(PLAYER_SHEET_KEY, (drawn + FACINGS.length) * width, height);
+  if (!texture) throw new Error('player sheet canvas');
+  const ctx = texture.getContext();
+  ctx.drawImage(raw, 0, 0);
   playerSheet.frames.forEach((name, i) => texture.add(name, 0, i * width, 0, width, height));
-  for (const f of FACINGS) {
+  FACINGS.forEach((f, k) => {
     const i = playerSheet.frames.indexOf(`${f}-0`);
     texture.add(`${f}-blink`, 0, i * width, 0, width, height);
-  }
+    const x = (drawn + k) * width;
+    const still = ctx.getImageData(i * width, 0, width, height);
+    ctx.putImageData(new ImageData(breathOut(still.data, width, height), width, height), x, 0);
+    texture.add(`${f}-breath`, 0, x, 0, width, height);
+  });
+  texture.refresh();
 }
 
 /** Texture of a piece of furniture, in its fabric colour (made the first time it is needed). */

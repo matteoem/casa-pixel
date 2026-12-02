@@ -3330,6 +3330,11 @@ body.arranging .tutorial-goal {
   animation: none;
 }
 
+/* a fish just pulled out of the lake: no parcel, it rises on its own */
+.unbox.nobox .unbox-parcel {
+  display: none;
+}
+
 /* a fish that spits out what it had in its mouth: it wriggles, then the thing jumps out of its
    mouth (on its right) and rises to the middle */
 .unbox.spit .unbox-name {
@@ -3567,6 +3572,20 @@ body.arranging .tutorial-goal {
 .trophy-cell.locked .trophy-name {
   color: var(--wood);
 }
+/* the lake painted from the pier, as a cover (a menu picture: its finer grain is allowed, §5) */
+.bestiary-cover {
+  display: block;
+  width: 100%;
+  height: calc(var(--px) * 44);
+  object-fit: cover;
+  object-position: center 40%;
+  image-rendering: pixelated;
+  border: calc(var(--px) * 1) solid var(--plum);
+  border-radius: calc(var(--px) * 2);
+  box-sizing: border-box;
+  margin-bottom: calc(var(--px) * 3);
+}
+
 .bestiary-grid {
   grid-template-columns: repeat(4, 1fr);
 }
@@ -4462,81 +4481,39 @@ body.arranging .tutorial-goal {
   line-height: 1.3;
 }
 
-/* ---- the magic lake: the fishing screen ---------------------------------------------------- */
-.veil-fishing {
-  background: rgba(10, 18, 28, 0.9) !important;
-  z-index: 7;
-}
-.fishing-scene {
-  position: relative;
-  width: min(92vw, calc(86vh * 1.5));
-  aspect-ratio: 3 / 2;
+/* ---- the magic lake: fishing in the room (scenes/fishingStage.ts, game/fishingCast.ts) ------ */
+/* the whole game area takes a tap as A; the two paper labels say what to do (information size) */
+.fishing-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
   cursor: pointer;
-}
-.fishing-bg {
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-  border-radius: 6px;
-  display: block;
-}
-.fishing-bobber {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  width: 5%;
-  image-rendering: pixelated;
-  transform: translate(-50%, -50%);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.fishing-scene.waiting .fishing-bobber,
-.fishing-scene.bite .fishing-bobber {
-  opacity: 1;
-  animation: bob 1.2s ease-in-out infinite;
-}
-.fishing-scene.bite .fishing-bobber {
-  animation: dip 0.25s ease-in-out infinite;
-}
-@keyframes bob {
-  50% { transform: translate(-50%, -38%); }
-}
-@keyframes dip {
-  50% { transform: translate(-50%, -10%); }
-}
-.fishing-bang {
-  position: absolute;
-  left: 50%;
-  top: 30%;
-  transform: translate(-50%, -50%);
-  font-size: 9vh;
-  font-weight: bold;
-  color: #ffe36e;
-  text-shadow: 0 3px 0 #6b3b12;
-  display: none;
-}
-.fishing-scene.bite .fishing-bang {
-  display: block;
-  animation: pop 0.3s ease-out;
+  z-index: 4;
 }
 .fishing-hint,
 .fishing-count {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: rgba(20, 16, 34, 0.72);
-  color: #fdf3dc;
+  padding: calc(var(--px) * 1) calc(var(--px) * 4);
+  border: calc(var(--px) * 1) solid var(--plum);
+  border-radius: calc(var(--px) * 2);
+  background: var(--paper-light);
+  color: var(--ink);
   white-space: nowrap;
-  font-size: 2.6vh;
+  font-size: calc(var(--px) * 6);
+  line-height: 1.2;
 }
 .fishing-hint {
-  bottom: 4%;
+  bottom: 3%;
 }
 .fishing-count {
-  top: 4%;
-  font-size: 2.2vh;
+  top: 3%;
+}
+/* the "!" moment: the label turns gold and pops, a second channel next to the "!" over her head */
+.fishing-hud.now .fishing-hint {
+  background: var(--gold);
+  animation: pop 0.3s ease-out;
 }
 
 /* ---- the recipe books: the shelf in the Ricettario and a book open ------------------------- */

@@ -1,0 +1,179 @@
+{
+  "contract_version": 1,
+  "mechanic": {
+    "name": "fishing cast at the magic lake",
+    "build": "main, working tree of 2 Dec 2026 (fishing moved from a painted overlay into the lake room)",
+    "scene": "lago room: shore and pier, one cast from cast to catch",
+    "target_devices": [
+      "phone in landscape, touch (A button and tap anywhere)",
+      "desktop browser, keyboard (Z = A, X = B)"
+    ],
+    "network_state": "offline single-player, local save",
+    "camera": "fixed one-room screen, 240x160 pixel-perfect"
+  },
+  "goal": "Make the cast, the wait, the nibble and the bite read as happening in the lake itself (her pose, the float in the water, the fish's shadow) without changing the timing, the outcome rules, the quiz cost or what is saved.",
+  "baseline": {
+    "capture": "Pilot screenshots at real speed (no ?veloce) of each phase, the event log (cast, bite, caught, escaped, early) and the save, before and after.",
+    "observations": [
+      "The old screen was a painted picture over the room: she disappeared and the float floated on a flat image.",
+      "The '!' was a thin bar far from the float; the hint text was below the information size.",
+      "Outcome and timing are decided by page timers: wait 1.4-4.2 s, '!' for 1.1 s."
+    ],
+    "measured_stages": [
+      "simulation decision",
+      "trusted state change",
+      "rendered response"
+    ],
+    "inferred_stages": [
+      "player intent",
+      "input",
+      "feedback channels",
+      "recovery"
+    ]
+  },
+  "response_chain": [
+    {
+      "stage": "intent",
+      "owner": "player",
+      "evidence": "She stands at the water facing it and presses A, as the lake's welcome lines explain.",
+      "status": "inferred"
+    },
+    {
+      "stage": "input",
+      "owner": "game/fishingCast.ts modal",
+      "evidence": "A or a tap anywhere over the game goes to the cast's modal; B before casting leaves; the house is busy meanwhile.",
+      "status": "inferred"
+    },
+    {
+      "stage": "simulation",
+      "owner": "game/fishingCast.ts",
+      "evidence": "The same wait and bite window as the old screen; check-lago casts, bites in time, and casts too early.",
+      "status": "measured"
+    },
+    {
+      "stage": "state",
+      "owner": "core/books.ts and core/bestiary.ts",
+      "evidence": "check-lago reads the save: cast counted, answers counted as quizzes, fish caught or escaped, species in the Bestiario.",
+      "status": "measured"
+    },
+    {
+      "stage": "render",
+      "owner": "scenes/fishingStage.ts",
+      "evidence": "Real-speed screenshots: ready pose, float in flight, float half under with line, shadow, '!' and float gone.",
+      "status": "measured"
+    },
+    {
+      "stage": "feedback",
+      "owner": "fishingStage, sfx, fishing-hud labels",
+      "evidence": "Splash and rings on landing, a dip and ring on a nibble; at the bite float under, '!' balloon, gold label 'Ora! Premi A!', sound, micro-shake.",
+      "status": "inferred"
+    },
+    {
+      "stage": "recovery",
+      "owner": "FishingStage.reset in a finally",
+      "evidence": "Every exit path (left, early, late, escaped, caught, no questions) ends in reset: rod away, her standing pose back, stage objects and timers removed.",
+      "status": "inferred"
+    }
+  ],
+  "primary_hypothesis": {
+    "weak_link": "animation and impact recognition: the fishing happened on a flat picture, not in the world",
+    "problem": "With her gone and the float on a painting, nothing tied the cast to the lake; the bite cue was small and far from the float.",
+    "change": "Show the same cast in the room: rod poses, the float flying and sitting half under the water, a shadow sized by rarity that nibbles before the bite; timing and outcomes untouched.",
+    "expected_signal": "She can tell the nibble from the bite and knows when to press A from the float and the '!' together, and the catch reads as a fish coming out of the lake.",
+    "falsifier": "Players press A on the nibbles and feel tricked, or miss the bite more than with the old screen.",
+    "competing_explanation": "A flat screen may simply read as clearer on a small phone; to be compared on her phone."
+  },
+  "event_channels": [
+    {
+      "event": "bite",
+      "importance": "high",
+      "channels": [
+        "float goes under",
+        "exclamation balloon over her head",
+        "gold label 'Ora! Premi A!'",
+        "sound",
+        "micro-shake"
+      ],
+      "necessary_information": "Press A now: the fish has bitten.",
+      "accessibility_alternative": "With 'Meno animazioni' the micro-shake is off; the float, the balloon, the gold label and the sound stay."
+    },
+    {
+      "event": "nibble",
+      "importance": "routine",
+      "channels": [
+        "float dips a pixel",
+        "small ring",
+        "soft sound"
+      ],
+      "necessary_information": "Something is near; not yet.",
+      "accessibility_alternative": "A pressed during a nibble is forgiven, so a misread cue costs nothing."
+    },
+    {
+      "event": "catch",
+      "importance": "high",
+      "channels": [
+        "fish jumping out of the water",
+        "splash and ring",
+        "reward screen with rarity aura"
+      ],
+      "necessary_information": "The fish is caught; which one, and where it went (the reward says it).",
+      "accessibility_alternative": "The reward screen names the fish and what it carried; the jump is decoration."
+    }
+  ],
+  "safety": {
+    "simulation_truth": "Wait 1.4-4.2 s, bite window 1.1 s, early and late outcomes, casts per day, quiz count, catch rules and saves are unchanged; the fish is drawn before the cast instead of after the bite (same draw).",
+    "input_policy": "A on a nibble is ignored instead of counting as too early; every other key rule is the old screen's.",
+    "return_to_rest": "FishingStage.reset restores her sprite and frame and removes all stage objects and timers on every exit; the camera shake ends by itself.",
+    "multiplayer_authority": "Not applicable: single-player, local save."
+  },
+  "accessibility": {
+    "settings": [
+      {
+        "control": "Impostazioni > Schermo > Animazioni: meno",
+        "affected_channels": [
+          "camera motion"
+        ],
+        "behavior": "No micro-shake at the bite; the float, the balloon, the gold label and the sound still mark it.",
+        "persistence": "Per device in localStorage (casa:movimento); it follows the phone's reduce-motion setting until chosen."
+      }
+    ],
+    "redundant_signals": "The bite is shown by the float going under, the balloon, a gold label with text, and a sound: no single channel carries it."
+  },
+  "comparison": {
+    "control": "The old painted fishing screen (commit 5843737).",
+    "variant": "The same cast shown in the lake room.",
+    "matched_conditions": [
+      "same timers and outcome rules",
+      "same pilot and check-lago",
+      "same phone-landscape viewport",
+      "same save and dev parameters"
+    ],
+    "repetition_basis": "check-lago on every run plus real-speed screenshots from the shore and the pier, common and legendary fish.",
+    "acceptance": [
+      "check-lago green: cast, bite in time, quizzes, caught or escaped, too early.",
+      "Her standing pose comes back after every outcome.",
+      "With 'Meno animazioni' there is no shake and the bite still reads."
+    ]
+  },
+  "performance": {
+    "budgets": "No budget is set yet (Art Bible §8): a few dozen moving objects at most per room.",
+    "basis": "At most one float, one shadow, a line, about 8 drops and 3 rings at a time.",
+    "measurement": "Not measured on her phone yet; check-monkey runs the lake with random keys for frozen states."
+  },
+  "decisions": [
+    {
+      "decision": "Show the cast in the room, keep the timing and rules.",
+      "basis": "The project owner chose it from the visual polish report (Animal Crossing style).",
+      "owner": "project owner"
+    },
+    {
+      "decision": "Nibbles forgive A.",
+      "basis": "Cozy pillar: no new way to fail (Q13 of 2 Dec 2026).",
+      "owner": "project owner"
+    }
+  ],
+  "route_out": {
+    "next_owner": "art: the second rod sheet (reference/prompts/pesca-in-scena.md), then a check on her phone",
+    "reason": "The rod of the first sheet is hard to read at game size; the presentation code is in place."
+  }
+}
