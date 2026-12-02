@@ -6,6 +6,9 @@
   --wood: #b86f50;
   --wood-dark: #733e39;
   --gold: #feae34;
+  /* status: still to do / all done (the "Oggi" counter) */
+  --todo: #c0533f;
+  --done: #5e8a3c;
 }
 
 html,
@@ -592,14 +595,14 @@ body {
   min-width: calc(var(--px) * 6);
   padding: 0 calc(var(--px) * 1.5);
   border-radius: calc(var(--px) * 3);
-  background: #c0533f;
+  background: var(--todo);
   color: var(--paper-light);
   font-weight: normal;
   text-align: center;
 }
 
 .badge-today.all-done .today-count {
-  background: #5e8a3c;
+  background: var(--done);
 }
 
 .today-arrow {

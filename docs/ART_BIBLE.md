@@ -76,9 +76,17 @@ style reference attached to every prompt keeps them close. *Check at import:* th
 be a dark warm brown (today's sheets: `#3f1b07`-`#4a2008`); a black or purple outline means the
 sheet drifted and is regenerated with a corrected prompt.
 
+**Light is a veil, never a recolour.** Sun on the floor, lit windows and glass at night, the
+glow of a fire: translucent layers of the warm-light (or night-blue) ramp laid over the sprites,
+never their pixels changed. The same sprite works by day and by night.
+
 **Interface (CSS tokens in `src/style.css`):** ink `#181425`, plum `#3e2731`, paper `#ead4aa`,
 light paper `#fff6e3`, wood `#b86f50`, dark wood `#733e39`, gold `#feae34`. New UI colours are
 added as tokens, never as loose hex values.
+
+**The UI's status colours** are the one exception to "only the ramps": a few tokens with a name
+and a single meaning, today `--todo` `#c0533f` (still to do) and `--done` `#5e8a3c` (all done),
+always with a backup (a number, a ✓). A new meaning gets a new token, not a borrowed one.
 
 **Meanings carried by colour (never by colour alone):**
 
@@ -108,6 +116,9 @@ Cold colours (blue, violet) appear only for magic, night or rarity.
 - **Menu-only images** (fish in the Bestiario, dishes, gifts out of the box) may be more detailed
   than the world (smaller pixels), **as long as everything on the same screen has the same pixel
   size**. Anything that stands in a room follows the world grid.
+- **Small things drawn in code** (butterflies, grass tufts, steam puffs, the fishing float and
+  splash) are stand-ins until a generated sprite exists: they follow the same rules (ramps,
+  outline, world grain) and are replaced by a drawing, never kept because "they are only code".
 
 ## 6. Typography and UI
 
@@ -130,8 +141,8 @@ Cold colours (blue, violet) appear only for magic, night or rarity.
 
 ## 7. Animation and feedback
 
-Pair with the `game-feel` skill. Today the game has few animations: this section sets the scale
-and the direction to grow in, not only what exists.
+Pair with the `game-feel` skill. This section sets the scale and the direction to grow in, and
+the rules of what already moves.
 
 **Intensity scale** (the more an event matters, the more channels it uses):
 
@@ -157,6 +168,20 @@ short peak (section 2); new character poses use few frames (3-5), seen from behi
 - water and gentle particles: splashes, widening rings, steam from the pot, dust behind the vacuum;
 - action poses with few frames: casting the rod, stirring, watering (3-5 frames).
 
+**Signs of life: the rules** (decided while making the world move, Dec 2026):
+- **Slow rhythms.** Everything ambient takes seconds, not frames: she breathes every ~2.5 s when
+  standing still (slower when tired), glints fade in about a second and wait a few before the next.
+  **Nothing blinks fast**: a quick flicker reads as a bug (the lake glints, fixed).
+- **One wind.** Ivy, grass tufts, hanging clothes and hedges move with the same gusts, every few
+  seconds, never each on its own clock.
+- **Fires in magic places are always lit** (the brazier, the lake lantern, blue flame); the
+  fireplace keeps embers. Home fires follow the time of day.
+- **Day and night have their own life:** butterflies and cloud shadows by day, fireflies and a
+  lit door at night; steam only when a meal is due.
+- **"Meno animazioni"** (Settings, and the phone's reduced-motion setting): the decorative motion
+  stops and the micro-shake goes; whatever carries information stays (the "!" of the fish, the
+  rings on the water).
+
 **Screen shake:** only a **micro-shake of 1-2 px, at most ~0.3 s**, for a **physical tension**
 (the fish pulling the line, Animal Crossing style). Never on rewards, never as an impact, never
 repeated.
@@ -177,13 +202,18 @@ trembling, action-game effects.
 | `emotes` | balloons over the head | 20 px |
 | `fish` | Bestiario creatures | the sheet's grain, menus only |
 
+**Character sheets:** `src/assets/player.png`, cells of 16x23 (the walk, 3 poses a direction);
+`src/assets/player-rod.png`, cells of 32x32, 4 poses with the rod seen from behind (ready,
+wind-up, cast, reel), cut by `tools/cut_rod.py` at the walk's exact scale with the feet on the
+same line.
+
 **Sheets** (rules already in the prompts): a regular grid, one object per cell with wide
 margins, magenta or transparent background, no text, the size in game pixels written for every
 object, **one grain per sheet**.
 
 **Room assets are generated at their true size**: big pixels (each game pixel about 8 sheet
 pixels wide). A sheet drawn finer is **regenerated**, not shrunk: shrinking smears it (the lake
-trophies, 2 Dec 2026). Menu-only images keep the sheet's grain (section 5).
+trophies, 2 Dec 2026; regenerated at their true size the same month). Menu-only images keep the sheet's grain (section 5).
 
 **Names:** English camelCase, **for ever** (they end up in the saves). Search before naming: a
 name already in use (the shop's `gen:aquarium`) must not be reused.
