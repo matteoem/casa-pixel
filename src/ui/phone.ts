@@ -1749,12 +1749,9 @@ export class Phone implements Modal {
 
   /** A phone call: their portrait, one of their lines; with him a little reward, with a friend a point of heart. */
   private async call(c: ContactId): Promise<void> {
+    // any time of the game day (it used to be the afternoon only, while the day's quest asked
+    // for it from the morning): once a game day per person
     const s = store.state;
-    if (s.calendar.phase !== 'pomeriggio') {
-      sfx.cancel();
-      await think(this.hud, this.modals, [`${this.contactName(c)} adesso non risponde… si chiama di pomeriggio.`]);
-      return;
-    }
     const portrait = content().portraits?.[`${c}-normale`];
     const done = c === 'lui' ? s.calledDay === s.calendar.day : s.friends[c]?.lastCall === s.calendar.day;
     if (done) {

@@ -77,7 +77,7 @@ export function quickMeal(state: GameState, meal: Meal): { state: GameState; rew
   return { state: eatMeal({ ...state, xp: state.xp + reward.xp, coins: state.coins + reward.coins }, meal), reward };
 }
 
-/** Calling him (the phone, in the afternoon): a little reward once per game day. */
+/** Calling him (the phone, at any time of the game day): a little reward once per game day. */
 export const CALL_REWARD = { xp: 5, coins: 2 } as const;
 
 export function callHim(state: GameState, gameNow: Date): { state: GameState; reward: { xp: number; coins: number } | null } {

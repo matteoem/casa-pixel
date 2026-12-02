@@ -42,6 +42,15 @@ await A(); // 5 errors, confirmed
 await settle();
 check((await st(() => window.__casa.store.state.schede.length)) === schede0 + 1, 'scheda registrata');
 
+// 1b) still the morning: a call to him counts (it once answered "only in the afternoon" while
+// the day's quest already asked for it)
+check((await st(() => window.__casa.store.state.calendar.phase)) === 'mattina', 'ancora mattina');
+void page.evaluate(() => void window.__casa.phone().call('lui'));
+await page.waitForTimeout(400);
+await settle();
+check(await st(() => window.__casa.store.state.calledDay === window.__casa.store.state.calendar.day), 'telefonata di mattina fatta');
+await page.evaluate(() => window.__casa.phone().close());
+
 // 2) the afternoon: the bell, the guest at the gate, welcomed
 await st(() => {
   const s = window.__casa.store;
