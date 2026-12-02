@@ -15,8 +15,9 @@ import { choose, think } from '../ui/overlays';
 import { runQuiz } from '../ui/quizRunner';
 import { unbox } from '../ui/unbox';
 import { castLine, fishingStage } from './fishingCast';
+import { recordCatchForQuests } from '../core/quests';
 import { logEvent } from './log';
-import { now, store } from './store';
+import { gameNow, now, store } from './store';
 
 const FISH_NAME: Record<FishKind, string> = { comune: 'Un pesce comune', noncomune: 'Un pesce non comune', raro: 'Un pesce raro ✦', leggendario: 'Un pesce leggendario ✦✦✦' };
 const AURA: Record<FishKind, string | undefined> = { comune: undefined, noncomune: 'rara', raro: 'epica', leggendario: 'leggendaria' };
@@ -175,7 +176,7 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
       if (got) {
         const r = catchFish(s, Math.random);
         const b = recordCatch(r.state, species);
-        s = b.state;
+        s = recordCatchForQuests(b.state, gameNow());
         lastCatch = { ...r, first: b.first, complete: b.complete };
       }
       store.set(s);

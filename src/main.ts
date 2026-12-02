@@ -30,7 +30,8 @@ import { celebrate, floatReward, mountJuice, sparkleBurst } from './ui/juice';
 import { levelForXp } from './core/economy';
 import { cookLevelFor } from './core/cooking';
 import { gameNowOf } from './core/calendar';
-import { FULL_DAY_COINS, questStatus } from './core/state';
+import { FULL_DAY_COINS } from './core/state';
+import { questStatus } from './core/quests';
 import { dayKey } from './core/time';
 import { mountControls } from './ui/controls';
 import { DialogBox } from './ui/dialog';
@@ -180,6 +181,8 @@ if (import.meta.env.DEV) {
     phone: () => services().phone,
     interact,
     log: readLog,
+    /** the quests she sees now: id, part of the day, done (the test pilot) */
+    quests: () => questStatus(store.state, gameNowOf(store.state.calendar), now()).map((q) => ({ id: q.id, phase: q.phase ?? null, done: q.done })),
     addContent: devAddContent,
     meet: meetGuest,
     ring: maybeVisit,

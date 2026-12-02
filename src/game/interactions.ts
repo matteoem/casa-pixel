@@ -11,7 +11,8 @@ import { sfx } from '../audio/sfx';
 import { emit } from './signals';
 import { EVENT_REWARD, eventDue, markEvent } from '../core/events';
 import { CHORE_REWARD } from '../core/economy';
-import { applyChore, applyScheda, MAX_ERRORS, questStatus, schedeToday, todaysQuests } from '../core/state';
+import { applyChore, applyScheda, MAX_ERRORS, schedeToday } from '../core/state';
+import { creditQuest, questNow, questStatus } from '../core/quests';
 import { services } from '../services';
 import { choose, fade, pickNumber, think } from '../ui/overlays';
 import { cook } from './kitchen';
@@ -42,9 +43,17 @@ import { chatAbout } from './chat';
 const say = (lines: readonly string[]) =>
   new Promise<void>((resolve) => services().dialog.show(lines, resolve));
 
+/** The objects of the house where a chore is done (interaction id -> quest id, quests.ts). */
 const CHORE_OF: Record<string, string> = {
   doccia: 'doccia',
   letto: 'letto',
+  pianta: 'annaffiare',
+  armadio: 'armadio',
+  tavolino: 'apparecchiare',
+  stendino: 'stendere',
+  lavandino: 'piatti',
+  water: 'bagno',
+  lavandinoBagno: 'bagno',
 };
 
 /** Recipes she can cook: cooking level + the ones unlocked early by perfect deliveries. */
@@ -54,14 +63,10 @@ export function openRecipes() {
 
 /** Objects (interaction ids) that still have something to do today: they sparkle in the house. */
 export function pendingQuestObjects(): Set<string> {
-  const objectOf: Record<string, string> = { scheda: 'poltrona' };
-  for (const [obj, chore] of Object.entries(CHORE_OF)) objectOf[chore] = obj;
-  const pending = new Set(
-    questStatus(store.state, gameNow(), now())
-      .filter((q) => !q.done)
-      .map((q) => objectOf[q.id])
-      .filter((o): o is string => Boolean(o)),
-  );
+  const todo = new Set(questStatus(store.state, gameNow(), now()).filter((q) => !q.done).map((q) => q.id));
+  // every object of a chore still to do sparkles (all the plants, both the toilet and the basin)
+  const pending = new Set<string>(todo.has('scheda') ? ['poltrona'] : []);
+  for (const [obj, chore] of Object.entries(CHORE_OF)) if (todo.has(chore)) pending.add(obj);
   // meal time: the stove sparkles; in the evening, the bed (sleep moves on to the next day)
   if (mealDue(store.state.calendar)) pending.add('fornelli');
   else pending.add('letto');
@@ -225,13 +230,31 @@ async function registerScheda(): Promise<void> {
 const CHORE_TEXT: Record<string, { fade: string; done: string[] }> = {
   doccia: { fade: 'splash, splash…', done: ['Ah, che bello. Rinata.'] },
   letto: { fade: 'sprimaccia, tira, liscia…', done: ['Letto fatto. Sembra un albergo.'] },
+  annaffiare: { fade: 'glu, glu, glu…', done: ['Ecco, le piante sono contente.'] },
+  armadio: { fade: 'piega, appende, sistema…', done: ["L'armadio è in ordine. Per ora."] },
+  apparecchiare: { fade: 'tovaglia, piatti, posate…', done: ['Tavola apparecchiata.'] },
+  stendere: { fade: "una molletta, un'altra…", done: ['Panni stesi. Col sole asciugano in un attimo.'] },
+  piatti: { fade: 'sciacqua, strofina, sciacqua…', done: ['Piatti lavati e messi a scolare.'] },
+  bagno: { fade: 'spruzza, strofina, lucida…', done: ['Il bagno brilla.'] },
+};
+
+/** An afternoon chore tried in the morning: she knows it is for later. */
+const LATER: Record<string, string> = {
+  stendere: 'I panni li stendo nel pomeriggio.',
+  piatti: 'I piatti li lavo dopo pranzo.',
+  bagno: 'Il bagno lo pulisco nel pomeriggio.',
 };
 
 async function doChore(objectId: string, chore: string): Promise<void> {
   const g = gameNow();
   const flavor = variantLines(objectId, FLAVOR[objectId] ?? []);
-  if (!todaysQuests(g).some((q) => q.id === chore)) {
-    await say([...flavor, 'Per oggi non serve.']);
+  const when = questNow(store.state, chore, g);
+  if (when === 'no') {
+    await say(flavor.length ? flavor : ['Per oggi non serve.']);
+    return;
+  }
+  if (when === 'later') {
+    await say([...flavor, LATER[chore] ?? 'Lo faccio nel pomeriggio.']);
     return;
   }
   if (questStatus(store.state, g, now()).find((q) => q.id === chore)?.done) {
@@ -240,12 +263,14 @@ async function doChore(objectId: string, chore: string): Promise<void> {
   }
   const text = CHORE_TEXT[chore];
   if (!text) return;
-  if (chore === 'doccia') sfx.splash();
+  if (chore === 'doccia' || chore === 'annaffiare') sfx.splash();
   else sfx.whoosh();
   await fade(services().hud, text.fade);
-  const r = applyChore(store.state, chore, g);
-  store.set(r.state);
-  await say([...variantLines(`chore.${chore}`, text.done), '+8 XP, +3 monetine']);
+  const next = creditQuest(store.state, chore, g);
+  if (next) store.set(next);
+  // doing it, she says only the chore's line (an object's own line can say the opposite:
+  // "the dishes are already washed")
+  await say([...variantLines(`chore.${chore}`, text.done), `+${CHORE_REWARD.xp} XP, +${CHORE_REWARD.coins} monetine`]);
   await nudge();
 }
 
@@ -272,7 +297,9 @@ async function announceRecipes(titles: readonly string[], ingredientIds: readonl
 /** After a meal the day moves on: a new phase, a new light, a little thought. */
 async function phaseChanged(): Promise<void> {
   const c = store.state.calendar;
-  services().toast(`Giorno ${c.day} · ${PHASE_LABEL[c.phase]}`);
+  // after lunch the afternoon's quests appear in the reminders: say so
+  const fresh = c.phase === 'pomeriggio' && questStatus(store.state, gameNow(), now()).some((q) => q.phase === 'pomeriggio' && !q.done);
+  services().toast(`Giorno ${c.day} · ${PHASE_LABEL[c.phase]}${fresh ? ' · nuove cose da fare' : ''}`);
   if (store.state.tutorialDone) await greet(); // during the tutorial its own lines guide her
 }
 
@@ -314,8 +341,11 @@ async function cookAtStove(): Promise<void> {
   if (!played) return;
   const xpBefore = store.state.xp;
   const openBefore = new Set(openRecipes().map((r) => r.id));
+  // the day's "Cucinare un piatto da 2 stelle": an afternoon quest, so the lunch dish does not count
+  const forQuest = questNow(store.state, 'cucina', gameNow()) === 'yes';
   const r = applyCooking(store.state, { recipeId: recipe.id, stepStars: played, uses: recipe }, meal, now());
   store.set(r.state);
+  if (forQuest && r.dish >= 2) store.set(applyChore(store.state, 'cucina', gameNow()).state);
   const portrait = content().portraits?.['lei-contenta'];
   const verdict = r.dish === 3 ? 'Perfetto!' : r.dish === 2 ? 'Buono!' : 'Mangiabile. Dai, la prossima viene meglio.';
   const lines = [

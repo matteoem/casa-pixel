@@ -1,5 +1,6 @@
 import { gameNowOf, mealDue, PHASE_LABEL, quizToday } from '../core/calendar';
-import { QUIZ_GOAL, questStatus, type GameState } from '../core/state';
+import { QUIZ_GOAL, type GameState } from '../core/state';
+import { questStatus } from '../core/quests';
 import { now } from '../game/store';
 import { h } from './modal';
 
@@ -14,6 +15,17 @@ const SHORT: Record<string, string> = {
   chiama: 'Telefonata',
   letto: 'Rifare il letto',
   pulire: 'Aspirapolvere',
+  annaffiare: 'Annaffiare le piante',
+  armadio: 'Riordinare l\'armadio',
+  apparecchiare: 'Apparecchiare',
+  stendere: 'Stendere i panni',
+  piatti: 'Lavare i piatti',
+  bagno: 'Pulire il bagno',
+  amica: 'Sentire un\'amica',
+  spesa: 'Fare la spesa',
+  cartelli: 'Allenamento cartelli',
+  pesca: 'Pescare 3 pesci',
+  cucina: 'Piatto da 2 stelle',
 };
 
 const FOLD_KEY = 'casa:quests-folded';

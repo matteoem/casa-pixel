@@ -1,5 +1,5 @@
 import { CHORE_REWARD } from './economy';
-import { applyChore, todaysQuests, type GameState } from './state';
+import type { GameState } from './state';
 import { dayKey } from './time';
 
 /**
@@ -80,9 +80,9 @@ export function quickMeal(state: GameState, meal: Meal): { state: GameState; rew
 /** Calling him (the phone, at any time of the game day): a little reward once per game day. */
 export const CALL_REWARD = { xp: 5, coins: 2 } as const;
 
-export function callHim(state: GameState, gameNow: Date): { state: GameState; reward: { xp: number; coins: number } | null } {
+export function callHim(state: GameState, _gameNow: Date): { state: GameState; reward: { xp: number; coins: number } | null } {
   if (state.calledDay === state.calendar.day) return { state, reward: null };
-  let s: GameState = { ...state, calledDay: state.calendar.day, xp: state.xp + CALL_REWARD.xp, coins: state.coins + CALL_REWARD.coins };
-  if (todaysQuests(gameNow).some((q) => q.id === 'chiama')) s = applyChore(s, 'chiama', gameNow).state;
+  // the day's "Fare una telefonata" is marked by the caller (quests.ts creditQuest)
+  const s: GameState = { ...state, calledDay: state.calendar.day, xp: state.xp + CALL_REWARD.xp, coins: state.coins + CALL_REWARD.coins };
   return { state: s, reward: { ...CALL_REWARD } };
 }

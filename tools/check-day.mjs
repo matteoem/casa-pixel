@@ -42,20 +42,39 @@ await A(); // 5 errors, confirmed
 await settle();
 check((await st(() => window.__casa.store.state.schede.length)) === schede0 + 1, 'scheda registrata');
 
-// 1b) still the morning: a call to him counts (it once answered "only in the afternoon" while
-// the day's quest already asked for it)
+// 1b) still the morning: the morning's quests only; the call waits for the afternoon; the
+// morning chore done at its object
 check((await st(() => window.__casa.store.state.calendar.phase)) === 'mattina', 'ancora mattina');
+const morning = await st(() => window.__casa.quests());
+check(!morning.some((q) => q.phase === 'pomeriggio'), `di mattina niente missioni del pomeriggio (${morning.map((q) => q.id).join(', ')})`);
 void page.evaluate(() => void window.__casa.phone().call('lui'));
 await page.waitForTimeout(400);
 await settle();
-check(await st(() => window.__casa.store.state.calledDay === window.__casa.store.state.calendar.day), 'telefonata di mattina fatta');
+check(await st(() => window.__casa.store.state.calledDay !== window.__casa.store.state.calendar.day), 'telefonata di mattina: "lo chiamo nel pomeriggio"');
 await page.evaluate(() => window.__casa.phone().close());
+const OBJECT = { doccia: 'doccia', letto: 'letto', annaffiare: 'pianta', armadio: 'armadio', apparecchiare: 'tavolino' };
+const chore = morning.find((q) => q.phase === 'mattina' && OBJECT[q.id]);
+if (chore) {
+  void page.evaluate((o) => void window.__casa.interact(o), OBJECT[chore.id]);
+  await page.waitForTimeout(400);
+  await settle();
+  check((await st(() => window.__casa.quests())).find((q) => q.id === chore.id)?.done === true, `faccenda del mattino fatta: ${chore.id}`);
+}
 
 // 2) the afternoon: the bell, the guest at the gate, welcomed
 await st(() => {
   const s = window.__casa.store;
   s.set({ ...s.state, calendar: { ...s.state.calendar, phase: 'pomeriggio' } });
 });
+// after lunch: the afternoon's quests show up, and now the call counts
+const afternoon = await st(() => window.__casa.quests());
+check(afternoon.some((q) => q.phase === 'pomeriggio'), `dopo pranzo le missioni del pomeriggio (${afternoon.filter((q) => q.phase === 'pomeriggio').map((q) => q.id).join(', ')})`);
+void page.evaluate(() => void window.__casa.phone().call('lui'));
+await page.waitForTimeout(400);
+await settle();
+check(await st(() => window.__casa.store.state.calledDay === window.__casa.store.state.calendar.day), 'telefonata del pomeriggio fatta');
+if (afternoon.some((q) => q.id === 'chiama')) check((await st(() => window.__casa.quests())).find((q) => q.id === 'chiama')?.done === true, 'missione telefonata segnata');
+await page.evaluate(() => window.__casa.phone().close());
 await st(() => { void window.__casa.ring(); });
 await settle();
 const guest = await st(() => window.__casa.store.state.visit?.guest ?? null);

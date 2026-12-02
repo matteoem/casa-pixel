@@ -8,7 +8,8 @@ import { loadBank } from '../quiz/bank';
 import { services } from '../services';
 import { think } from '../ui/overlays';
 import { runQuiz } from '../ui/quizRunner';
-import { now, store } from './store';
+import { gameNow, now, store } from './store';
+import { creditQuest } from '../core/quests';
 import { tipOnce, TIPS } from './tips';
 
 /** The quiz flows: the in-game scheda (armchair) and the practice on a chapter (phone). */
@@ -91,7 +92,9 @@ export async function runPracticeFlow(chapterId: string): Promise<void> {
     questions,
     onFinish: (grade) => {
       const r = applyPractice(store.state, grade, now());
-      store.set(addQuizAnswers(r.state, questions.length));
+      const s = addQuizAnswers(r.state, questions.length);
+      // a round of training counts for the day's "Allenarsi sui cartelli"
+      store.set(creditQuest(s, 'cartelli', gameNow()) ?? s);
       return rewardText(r.reward, 'Il premio è per il primo allenamento del giorno.');
     },
   });

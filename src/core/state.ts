@@ -1,12 +1,12 @@
 import type { BooksState } from './books';
 import type { HomeItem, HomeState } from './home';
 import { CHORE_REWARD, levelForXp, schedaReward, type SchedaReward } from './economy';
-import { newCalendar, quizToday, type Calendar } from './calendar';
+import { newCalendar, type Calendar } from './calendar';
 import type { ChatLogEntry } from './chat';
 import type { TreeState } from './ornaments';
 import type { ContactId } from './contacts';
 import type { Friendship, Visit } from './visits';
-import { dayKey, dayNumber, isWeekend } from './time';
+import { dayKey } from './time';
 
 /** Everything that is saved. Pure data: every change returns a new object. */
 export interface GameState {
@@ -101,6 +101,8 @@ export interface GameState {
   readonly fishTickets: number;
   /** real days a joker was given as a prize (the streak counts it from that day) */
   readonly jokerGifts: readonly string[];
+  /** fish caught for the day's "Pescare 3 pesci" (game day) */
+  readonly questFish: { readonly day: string; readonly n: number } | null;
   /** trophies won, in order */
   readonly trophies: readonly string[];
   /** today's vacuuming (game day): the dusty rooms, fixed when she starts, and what is clean */
@@ -135,7 +137,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {} } };
+  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {} } };
 }
 
 export const MAX_ERRORS = 30;
@@ -184,58 +186,9 @@ export function markFullDay(state: GameState, day: string): GameState {
   return { ...state, streakDays: [...state.streakDays, day], coins: state.coins + FULL_DAY_COINS };
 }
 
-// ---- daily quests ---------------------------------------------------------------------
+// ---- daily quests: chosen in quests.ts; here only the reward of a chore ------------------
 
-export interface Quest {
-  readonly id: string;
-  readonly title: string;
-  /** where in the house it is done (shown in the reminders app) */
-  readonly where: string;
-}
-
-export const SCHEDA_QUEST: Quest = { id: 'scheda', title: 'Fare una scheda della patente', where: 'sull\'app, poi la registri in poltrona' };
-export const QUIZ_QUEST: Quest = { id: 'quiz', title: 'Fare 10 quiz', where: 'spesa, allenamento o scheda nel gioco' };
 export const QUIZ_GOAL = 10;
-
-/**
- * Everyday chores, done in the game by the character (like The Sims). Lunch and dinner are not
- * here: they are the meals that move the day on (calendar.ts).
- */
-export const CHORES: readonly Quest[] = [
-  { id: 'doccia', title: 'Farsi la doccia', where: 'bagno' },
-  { id: 'letto', title: 'Rifare il letto', where: 'camera' },
-  { id: 'pulire', title: 'Pulire casa', where: "l'aspirapolvere è nel ripostiglio, dietro l'armadio in camera" },
-  { id: 'chiama', title: 'Fare una telefonata', where: 'Rubrica, sul telefono' },
-];
-
-function hash(n: number): number {
-  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-/**
- * The scheda, 10 quiz, the vacuuming every day, and 2 more chores on weekdays (all 3 at the
- * weekend); fixed for the whole day.
- */
-export function questsForDay(day: string, weekend = false): Quest[] {
-  const n = dayNumber(day);
-  const pool = CHORES.filter((c) => c.id !== 'pulire');
-  const cleaning = CHORES.find((c) => c.id === 'pulire') as Quest;
-  const picked: Quest[] = [];
-  const count = weekend ? 3 : 2;
-  for (let i = 0; i < count; i++) {
-    const k = hash(n * 31 + i) % pool.length;
-    const [q] = pool.splice(k, 1);
-    if (q) picked.push(q);
-  }
-  return [SCHEDA_QUEST, QUIZ_QUEST, cleaning, ...picked];
-}
-
-export function todaysQuests(now: Date): Quest[] {
-  return questsForDay(dayKey(now), isWeekend(now));
-}
 
 export interface ChoreResult {
   readonly ok: boolean;
@@ -255,20 +208,6 @@ export function applyChore(state: GameState, choreId: string, now: Date): ChoreR
       chores: { ...state.chores, [day]: [...done, choreId] },
     },
   };
-}
-
-/**
- * Today's quests and whether they are done. `now` is the game day (chores); the official scheda
- * follows the real date (`realNow`).
- */
-export function questStatus(state: GameState, now: Date, realNow: Date = now): (Quest & { done: boolean })[] {
-  const chores = state.chores[dayKey(now)] ?? [];
-  const realDay = dayKey(realNow);
-  return todaysQuests(now).map((q) => ({
-    ...q,
-    done:
-      q.id === 'scheda' ? state.schede.some((s) => s.day === realDay) : q.id === 'quiz' ? quizToday(state) >= QUIZ_GOAL : chores.includes(q.id),
-  }));
 }
 
 export function schedeToday(state: GameState, now: Date): number {

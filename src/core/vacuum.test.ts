@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLEAN_ENOUGH, dustOf, DUSTY_ROOMS, dustyRooms, houseProgress, vacuum } from './vacuum';
-import { newState, questStatus, type GameState } from './state';
+import { newState, type GameState } from './state';
+import { questStatus } from './quests';
 import { gameNowOf } from './calendar';
 import { missedDays, wakeAfterAbsence } from './daily';
 import { dayKey } from './time';

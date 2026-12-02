@@ -13,7 +13,8 @@ import { firstReadyPrizeDay, monthView, type CalendarCell } from '../core/streak
 import { hasSprite } from '../art/sprites';
 import { content, line, unlock } from '../content/bundle';
 import { levelForXp, PASS_MAX_ERRORS, progressInLevel } from '../core/economy';
-import { applyChore, questStatus, schedeToday, todaysQuests, type GameState } from '../core/state';
+import { schedeToday, type GameState } from '../core/state';
+import { creditQuest, questStatus } from '../core/quests';
 import { backupNow, backupStatus, device, hasManualToken, renameDevice, setCloudToken } from '../game/cloudSync';
 import { gameNow, now, store } from '../game/store';
 import { sfx } from '../audio/sfx';
@@ -1641,7 +1642,9 @@ export class Phone implements Modal {
                 const b = h('button', 'chat-choice', o);
                 b.onclick = () => {
                   // answering in someone's chat: a point for their hearts (once a day)
-                  store.set(chatReply(pickChoice(store.state, m.id, i), contact, now()));
+                  const replied = chatReply(pickChoice(store.state, m.id, i), contact, now());
+                  // answering a friend counts for the day's "Sentire un'amica"
+                  store.set(contact !== 'lui' ? (creditQuest(replied, 'amica', gameNow()) ?? replied) : replied);
                   sfx.confirm();
                   this.go('messaggi');
                 };
@@ -1786,9 +1789,14 @@ export class Phone implements Modal {
 
   /** A phone call: their portrait, one of their lines; with him a little reward, with a friend a point of heart. */
   private async call(c: ContactId): Promise<void> {
-    // any time of the game day (it used to be the afternoon only, while the day's quest asked
-    // for it from the morning): once a game day per person
+    // calls are for the afternoon (the morning has its own chores; the day's "Fare una
+    // telefonata" shows up after lunch); once a game day per person
     const s = store.state;
+    if (s.calendar.phase === 'mattina') {
+      sfx.cancel();
+      await think(this.hud, this.modals, [c === 'lui' ? 'Lo chiamo nel pomeriggio.' : 'La chiamo nel pomeriggio.']);
+      return;
+    }
     const portrait = content().portraits?.[`${c}-normale`];
     const done = c === 'lui' ? s.calledDay === s.calendar.day : s.friends[c]?.lastCall === s.calendar.day;
     if (done) {
@@ -1809,13 +1817,16 @@ export class Phone implements Modal {
     logEvent('call', c);
     if (c === 'lui') {
       const r = callHim(store.state, gameNow());
-      store.set(r.state);
+      store.set(creditQuest(r.state, 'chiama', gameNow()) ?? r.state);
       if (r.reward) this.toastReward(r.reward);
     } else {
       const before = heartsOf(store.state, c);
       const next = callFriend(store.state, c, now());
-      // a call to anyone counts for the day's "Fare una telefonata"
-      if (next) store.set(todaysQuests(gameNow()).some((q) => q.id === 'chiama') ? applyChore(next, 'chiama', gameNow()).state : next);
+      // a call to anyone counts for the day's "Fare una telefonata"; to a friend, for "Sentire un'amica" too
+      if (next) {
+        const a = creditQuest(next, 'chiama', gameNow()) ?? next;
+        store.set(creditQuest(a, 'amica', gameNow()) ?? a);
+      }
       const after = heartsOf(store.state, c);
       if (after > before) {
         sfx.sparkle();

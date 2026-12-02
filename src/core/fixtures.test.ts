@@ -7,7 +7,7 @@ import { SPOILS_AFTER, RECIPE_BOOK } from '../content/cookbook';
 import { gameNowOf } from './calendar';
 import { toCollect } from './collect';
 import { spoil, wakeAfterAbsence } from './daily';
-import { questStatus } from './state';
+import { questStatus } from './quests';
 import { recordAnswers } from './stats';
 import { monthView, nextPrize } from './streakCalendar';
 import { checkTrophies } from './trophies';

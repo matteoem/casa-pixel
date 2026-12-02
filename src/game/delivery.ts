@@ -10,7 +10,8 @@ import { services } from '../services';
 import { think } from '../ui/overlays';
 import { runQuiz } from '../ui/quizRunner';
 import { emit } from './signals';
-import { now, store } from './store';
+import { gameNow, now, store } from './store';
+import { creditQuest } from '../core/quests';
 
 /**
  * Patentino Delivery: groceries delivered at home for whoever is tired after work. You don't
@@ -62,6 +63,9 @@ export async function payOrder(recipe: Recipe): Promise<Order | null> {
   if (!grade || !order) return null;
   sfx.doorbell();
   services().toast('Ding dong! Il rider ha lasciato le buste alla porta');
+  // a shopping done counts for the day's "Fare la spesa"
+  const credited = creditQuest(store.state, 'spesa', gameNow());
+  if (credited) store.set(credited);
   emit('delivered');
   return order;
 }
