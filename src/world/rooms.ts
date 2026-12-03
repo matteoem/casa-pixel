@@ -200,6 +200,19 @@ const cortile: RoomDef = {
 /** Rooms built so far. Doors to missing rooms show a "coming soon" line instead. */
 /** The crystal cave (Hall of Fame): reached only through the magic portal in the bedroom. Ten
  *  pedestals, one per trophy (the trophies are drawn by the scene, from what she won). */
+/**
+ * How high a trophy stands above its pedestal's tile: on the middle of the top face, not on its
+ * back edge (the 20 px pedestal's face spans rows 4-8, the golden one's rows 4-6).
+ */
+export function pedestalDy(gold: boolean): number {
+  return gold ? -14 : -13;
+}
+
+/** How far to shift a trophy `width` px wide so it stands in the middle of its 16 px pedestal. */
+export function pedestalDx(width: number): number {
+  return Math.floor((16 - width) / 2);
+}
+
 export const HALL_PEDESTALS: readonly { x: number; y: number }[] = [
   { x: 2, y: 5 }, { x: 4, y: 5 }, { x: 10, y: 5 }, { x: 12, y: 5 },
   { x: 2, y: 7 }, { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 8, y: 7 }, { x: 10, y: 7 }, { x: 12, y: 7 },

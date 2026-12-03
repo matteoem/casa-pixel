@@ -34,7 +34,7 @@ import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable, isWa
 import { composeRoom, homeOf } from '../core/home';
 import { setArrangeLauncher, setRoomGetter } from '../game/arrange';
 import { ArrangeMode } from './ArrangeMode';
-import { GOLD_PEDESTALS, HALL_ARRIVE, HALL_PEDESTALS, ROOMS, startPosition } from '../world/rooms';
+import { GOLD_PEDESTALS, HALL_ARRIVE, HALL_PEDESTALS, pedestalDx, pedestalDy, ROOMS, startPosition } from '../world/rooms';
 import { PORTAL, PORTAL_SPOT, TROPHIES } from '../core/trophies';
 import type { PieceSprite } from '../art/furniture';
 import { lessMotionNow } from '../game/motion';
@@ -410,7 +410,10 @@ export class HouseScene extends Phaser.Scene {
       const spots = def.id === 'grotta' ? HALL_PEDESTALS : GOLD_PEDESTALS;
       list.forEach((t, i) => {
         const spot = spots[i];
-        if (spot && store.state.trophies.includes(t.id)) extra.push({ sprite: t.sprite, x: spot.x, y: spot.y, layer: 'surface', dy: -16, depthRow: spot.y + 1, shadow: false });
+        if (!spot || !store.state.trophies.includes(t.id)) return;
+        // in the middle of the pedestal (sprites are drawn from the tile's left edge)
+        const width = this.textures.get(furnitureTexture(this, t.sprite)).getSourceImage().width;
+        extra.push({ sprite: t.sprite, x: spot.x, y: spot.y, layer: 'surface', dx: pedestalDx(width), dy: pedestalDy(def.id === 'alaOro'), depthRow: spot.y + 1, shadow: false });
       });
     }
     if (def.id === PARCEL_ROOM && store.state.parcels.length) {
