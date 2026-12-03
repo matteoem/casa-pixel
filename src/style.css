@@ -4005,6 +4005,11 @@ body.arranging .tutorial-goal {
   z-index: 21 !important;
 }
 
+/* the tree is a whole screen of its own: the pads stay above it, or on the phone there is no B to leave */
+.tree-open .pad {
+  z-index: 22;
+}
+
 .veil-tree {
   background: radial-gradient(ellipse at 35% 55%, #2b3a5a 0%, #171428 70%) !important;
 }
