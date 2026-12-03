@@ -107,8 +107,9 @@ describe('a catch', () => {
   it('the piece is new 1 time out of 5: otherwise a duplicate, that becomes coins', () => {
     expect(NEW_PIECE_CHANCE).toBe(1 / 5);
     const s = withPieces([allLakePieces[5] as string]);
-    expect(catchFish(s, seq(0.19, 0)).got[0]?.duplicate).toBe(false);
-    const r = catchFish(s, seq(0.2, 0));
+    // first the book (0: the Indian one, where the piece is), then new or duplicate
+    expect(catchFish(s, seq(0, 0.19, 0)).got[0]?.duplicate).toBe(false);
+    const r = catchFish(s, seq(0, 0.2, 0));
     expect(r.got).toEqual([{ piece: allLakePieces[5], duplicate: true }]);
     expect(r.coins).toBe(DUPLICATE_COINS);
     expect(r.state.coins).toBe(s.coins + DUPLICATE_COINS);
@@ -138,6 +139,25 @@ describe('a catch', () => {
   it('one piece per fish, whatever its rarity', () => {
     const r = catchFish(newState(), seq(0, 0));
     expect(r.got).toHaveLength(1);
+  });
+
+  it('every lake book comes up alike, even with the pieces of one book only (bug: always the same book)', () => {
+    // her save on 3 Dec 2026: one piece, of the Indian book; fish after fish showed the same book
+    const s = withPieces(['india:1:1']);
+    let seed = 7;
+    const rng = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const n: Record<string, number> = {};
+    for (let i = 0; i < 400; i++) {
+      const book = catchFish(s, rng).got[0]!.piece.split(':')[0]!;
+      n[book] = (n[book] ?? 0) + 1;
+    }
+    for (const b of lakeBooks) expect(n[b.id] ?? 0, `${b.id}: ${JSON.stringify(n)}`).toBeGreaterThan(400 * 0.15);
+  });
+
+  it('the first piece of a book is always new; then new 1 time out of 5', () => {
+    const s = withPieces(['india:1:1']);
+    // the dice pick the Mexican book (the 2nd of 4): she has none of it, so new (no dice for new or duplicate)
+    expect(catchFish(s, seq(0.3, 0)).got[0]).toEqual({ piece: 'messico:0:0', duplicate: false });
   });
 
   it('everything found: all duplicates, all coins', () => {

@@ -149,12 +149,15 @@ const pageKey = (piece: string) => piece.split(':').slice(0, 2).join(':');
 
 /** The pieces a landed fish brings, applied: new ones kept, duplicates paid in coins. */
 export function catchFish(state: GameState, rng: () => number): Catch {
-  const lake = BOOKS.filter((b) => b.lake).flatMap((b) => pieceIds(b.id));
-  const owned = state.books.pieces.filter((p) => lake.includes(p));
-  const missing = lake.filter((p) => !state.books.pieces.includes(p));
-  // the piece in its mouth: new now and then (always the first one), otherwise one she has
+  // first the book, all the lake's alike (duplicates drawn from her pieces only kept showing the
+  // one book she had started); then in that book the piece: new now and then (always the
+  // book's first one), otherwise one she has
+  const book = pick(BOOKS.filter((b) => b.lake), rng);
+  const all = pieceIds(book.id);
+  const owned = all.filter((p) => state.books.pieces.includes(p));
+  const missing = all.filter((p) => !state.books.pieces.includes(p));
   const fresh = missing.length > 0 && (owned.length === 0 || rng() < NEW_PIECE_CHANCE);
-  const got = [{ piece: fresh ? pick(missing, rng) : pick(owned.length ? owned : lake, rng), duplicate: !fresh }];
+  const got = [{ piece: fresh ? pick(missing, rng) : pick(owned, rng), duplicate: !fresh }];
   const coins = got.filter((g) => g.duplicate).length * DUPLICATE_COINS;
   const r = addPieces({ ...state, coins: state.coins + coins }, got.filter((g) => !g.duplicate).map((g) => g.piece));
   return { ...r, got, coins };
