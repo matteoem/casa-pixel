@@ -9,6 +9,9 @@
   /* status: still to do / all done (the "Oggi" counter) */
   --todo: #c0533f;
   --done: #5e8a3c;
+  /* a quiz answer: right / wrong (always with the ring, the stamp and the words) */
+  --right: #4f8a63;
+  --wrong: #b4473f;
 }
 
 html,
@@ -778,8 +781,9 @@ body {
 
 .app-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: calc(var(--px) * 3);
+  grid-template-columns: repeat(6, 1fr);
+  grid-auto-rows: 1fr;
+  gap: calc(var(--px) * 1) calc(var(--px) * 3);
   padding: 0 calc(var(--px) * 4);
 }
 
@@ -826,6 +830,7 @@ body {
   color: #fff;
   border-radius: 99px;
   font-size: calc(var(--px) * 4.5);
+  text-align: center;
 }
 
 .phone-hint {
@@ -926,9 +931,20 @@ body {
 }
 
 .gallery {
-  display: grid !important;
-  grid-template-columns: repeat(5, 1fr);
-  align-content: start;
+  /* rows as tall as the square photos: a grid in this fixed-height body squeezed its rows and
+     every row covered the bottom of the one above (the photos were cut) */
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  --gallery-gap: calc(var(--px) * 3.5);
+  gap: var(--gallery-gap);
+  overflow-y: auto;
+}
+
+.gallery > .photo {
+  flex: none;
+  width: calc((100% - 4 * var(--gallery-gap)) / 5);
 }
 
 .photo {
@@ -1414,10 +1430,10 @@ body {
 .tutorial-goal {
   position: absolute;
   /* top, right of the level badge and its "Oggi" button, left of the phone: never over the dialog box */
-  left: 62%;
+  left: 46%;
   top: 2%;
-  translate: -50% 0;
-  max-width: 42%;
+  width: max-content;
+  max-width: 52%;
   padding: calc(var(--px) * 2) calc(var(--px) * 4);
   background: rgba(62, 39, 49, 0.92);
   color: #ffe9ad;
@@ -1645,24 +1661,25 @@ body {
   font-size: calc(var(--px) * 7) !important;
 }
 
-.quiz-answer.vero.chosen {
-  background: #4f8a63;
-  color: #fff !important;
-}
-
-.quiz-answer.falso.chosen {
-  background: #b4473f;
-  color: #fff !important;
+/* the choice: neutral (in the exam it says nothing about right or wrong); once revealed, the
+   choice turns green if right or red if wrong, and the right answer is always ringed in green */
+.quiz-answer.chosen {
+  background: var(--wood);
+  color: var(--paper-light) !important;
 }
 
 .quiz-answer.right {
-  outline: calc(var(--px) * 1) solid #4f8a63;
+  outline: calc(var(--px) * 1) solid var(--right);
   outline-offset: calc(var(--px) * 0.8);
 }
 
-.quiz-answer.wrong {
-  background: #b4473f;
-  color: #fff !important;
+.quiz-answer.chosen.right {
+  background: var(--right);
+}
+
+.quiz-answer.chosen.wrong {
+  background: var(--wrong);
+  color: var(--paper-light) !important;
 }
 
 .quiz-submit {
@@ -1733,6 +1750,94 @@ body {
 .quiz-review-answer {
   font-size: calc(var(--px) * 4.8);
   color: var(--wood-dark);
+}
+
+/* ---- the quiz as an object: a sheet of paper on a wooden desk (Art Bible §1) ---------- */
+.quiz {
+  background: var(--wood);
+  border-color: #4a2621;
+  box-shadow: inset 0 0 0 calc(var(--px) * 2) #94532f, 0 calc(var(--px) * 1.5) 0 #4a2621;
+}
+
+.quiz-title,
+.quiz-clock,
+.quiz .quiz-exit,
+.quiz-hint {
+  color: var(--paper-light) !important;
+}
+
+.quiz-feedback.ok,
+.quiz-feedback.ko {
+  color: var(--paper-light);
+  font-size: calc(var(--px) * 7);
+}
+
+.quiz-main,
+.quiz-start,
+.quiz-result {
+  position: relative;
+  background: var(--paper-light);
+  border: calc(var(--px) * 1) solid #2a1719;
+  border-radius: calc(var(--px) * 3);
+  box-shadow: 0 calc(var(--px) * 1.5) 0 #6e3a27;
+  padding: calc(var(--px) * 3) calc(var(--px) * 4);
+}
+
+.quiz-media {
+  border-color: #2a1719;
+}
+
+.quiz-pips {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--px) * 1.5);
+}
+
+.quiz-pip {
+  width: calc(var(--px) * 5);
+  height: calc(var(--px) * 5);
+  border-radius: 50%;
+  background: #94532f;
+  border: calc(var(--px) * 0.6) solid #4a2621;
+}
+
+.quiz-pip.done {
+  background: var(--gold);
+}
+
+.quiz-pip.current {
+  background: var(--paper-light);
+  box-shadow: 0 0 0 calc(var(--px) * 0.8) var(--gold);
+}
+
+.quiz-stamp {
+  position: absolute;
+  right: 5%;
+  top: 8%;
+  transform: rotate(-10deg);
+  padding: calc(var(--px) * 1) calc(var(--px) * 3);
+  border: calc(var(--px) * 1.2) solid currentColor;
+  border-radius: calc(var(--px) * 2);
+  background: rgba(255, 246, 227, 0.88);
+  font-size: calc(var(--px) * 9);
+  letter-spacing: calc(var(--px) * 0.5);
+  pointer-events: none;
+  animation: quiz-stamp 0.22s ease-out;
+}
+
+.quiz-stamp.ok {
+  color: var(--right);
+}
+
+.quiz-stamp.ko {
+  color: var(--wrong);
+}
+
+@keyframes quiz-stamp {
+  from {
+    transform: rotate(-10deg) scale(1.6);
+    opacity: 0;
+  }
 }
 
 /* ---- phone: practice chapters and stats -------------------------------------------------- */
@@ -4700,4 +4805,133 @@ body.arranging .tutorial-goal {
 }
 .book-nav:disabled {
   opacity: 0.25;
+}
+
+/* ---- information is never small, nor in the warning colour (Art Bible §6, §9.6) -----------
+   What to do, what is missing, where it went: at least --px * 6, in dark ink. Secondary hints
+   ("A apri · B chiudi") may stay smaller. Red stays only for what is really missing. */
+.app-sub,
+.quest-where,
+.delivery-pay,
+.delivery-claim,
+.recipe-sub,
+.order-status,
+.recipe-sub.missing,
+.recipe-sub.ready,
+.shop-price,
+.stats-chart-title,
+.book-cover-sub {
+  font-size: calc(var(--px) * 6);
+  line-height: 1.15;
+}
+
+.app-sub,
+.quest-where,
+.delivery-pay,
+.shop-price,
+.stats-chart-title,
+.book-cover-sub,
+.recipe-sub {
+  color: var(--wood-dark);
+}
+
+.phone-hint {
+  color: var(--wood-dark);
+}
+
+/* the contacts list: the friendship on its own line, hearts + bar + the word */
+.friend-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  margin-top: calc(var(--px) * 1);
+}
+
+.friend-hearts.small {
+  gap: calc(var(--px) * 0.8);
+  font-size: calc(var(--px) * 6);
+}
+
+.friend-row .friend-bar.small {
+  flex: 1;
+  width: auto;
+  margin-top: 0;
+}
+
+.friend-label {
+  font-size: calc(var(--px) * 5);
+  color: var(--wood-dark);
+}
+
+/* calendar legend: what the marks on the days mean */
+.cal-legend {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--px) * 5);
+  font-size: calc(var(--px) * 5);
+  color: var(--wood-dark);
+}
+.cal-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--px) * 1.5);
+}
+.cal-legend-pic {
+  width: calc(var(--px) * 7);
+  height: calc(var(--px) * 7);
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.cal-legend-tick {
+  color: var(--done);
+  font-weight: bold;
+}
+.cal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.settings .pass-msg:empty {
+  display: none;
+}
+
+/* the gallery is a wall of frames: a photo still to come is an empty frame with its level */
+.gallery > .photo {
+  padding: calc(var(--px) * 1.5);
+  background: var(--paper-light);
+  border: calc(var(--px) * 1.5) solid var(--wood);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 calc(var(--px) * 0.8) var(--wood-dark), 0 0 0 calc(var(--px) * 0.8) var(--wood-dark), 0 calc(var(--px) * 1.5) 0 rgba(0, 0, 0, 0.25);
+}
+.gallery > .photo.locked {
+  background: var(--paper);
+  color: var(--wood-dark) !important;
+}
+.gallery > .photo.locked::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--px) * 3);
+  border: calc(var(--px) * 0.6) dashed rgba(115, 62, 57, 0.35);
+}
+.gallery > .photo.locked .lock-level {
+  font-size: calc(var(--px) * 6);
+}
+
+/* an empty list: a picture and one line, not a paragraph */
+.empty-state {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 4);
+  margin: calc(var(--px) * 2) 0;
+  padding: calc(var(--px) * 3) calc(var(--px) * 4);
+  border: calc(var(--px) * 0.6) dashed rgba(115, 62, 57, 0.4);
+  border-radius: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 6);
+  color: var(--wood-dark);
+}
+.empty-pic {
+  width: calc(var(--px) * 16);
+  height: calc(var(--px) * 16);
+  image-rendering: pixelated;
+  flex: none;
 }

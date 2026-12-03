@@ -100,7 +100,14 @@ export function runQuiz(hud: HTMLElement, modals: ModalStack, opts: QuizOptions)
                 return d;
               }),
             )
-          : h('div', 'quiz-progress', `Domanda ${i + 1} di ${questions.length}`);
+          : // practice: one pip per question, the done ones gold, the current one ringed
+            h(
+              'div',
+              'quiz-pips',
+              undefined,
+              questions.map((_, k) => h('i', `quiz-pip${k < i ? ' done' : ''}${k === i ? ' current' : ''}`)),
+            );
+      if (mode === 'practice') top.title = `Domanda ${i + 1} di ${questions.length}`;
       if (mode === 'exam') tick();
 
       const exit = h('button', 'quiz-exit', '✕');
@@ -110,6 +117,8 @@ export function runQuiz(hud: HTMLElement, modals: ModalStack, opts: QuizOptions)
       const media = q.image ? h('div', 'quiz-media', undefined, [Object.assign(h('img', 'quiz-img'), { src: imageSrc(q.image), alt: '' })]) : null;
       const text = h('div', 'quiz-text', q.text);
       const main = h('div', `quiz-main${media ? '' : ' no-media'}`, undefined, media ? [media, text] : [text]);
+      // practice: the answer stamped on the sheet (words, not only colour)
+      if (revealed) main.append(h('div', `quiz-stamp ${answered === q.answer ? 'ok' : 'ko'}`, answered === q.answer ? 'GIUSTO!' : 'SBAGLIATO'));
 
       const btn = (value: boolean) => {
         const cls = ['quiz-answer', value ? 'vero' : 'falso'];

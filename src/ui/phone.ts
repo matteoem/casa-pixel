@@ -192,7 +192,7 @@ function byAvailability<T>(items: readonly T[], req: (t: T) => Requirement | nul
 }
 
 /** Columns of the home screen (the phone is held sideways). */
-const HOME_COLS = 5;
+const HOME_COLS = 6;
 /** The phone turns in her hand once per session, then it just pops up. */
 let turnedThisSession = false;
 
@@ -532,7 +532,7 @@ export class Phone implements Modal {
       h('div', 'quest-title', 'Audio'),
       volRow('Musica', a.music, (v) => music.setVolume(v)),
       volRow('Effetti', a.sfx, (v) => saveAudioSettings({ sfx: v })),
-      trackBtn,
+      h('div', 'panel-buttons settings-buttons', undefined, [trackBtn]),
     ];
     // "Meno animazioni": the small signs of life (her breathing…) stay still; per phone
     const motionLabel = () => (lessMotionNow() ? 'Animazioni: meno' : 'Animazioni: tutte');
@@ -562,18 +562,24 @@ export class Phone implements Modal {
         if (content().portraits || content().messages) window.location.reload();
       });
     };
-    const body = h('div', 'app-body settings', undefined, [
-      ...(locked ? [h('div', 'quest-title', 'Foto, messaggi e musica'), h('div', 'app-sub', 'Non hai ancora inserito la frase segreta.'), enterPhrase] : []),
-      ...audioBlock,
-      h('div', 'quest-title', 'Schermo'),
-      motionBtn,
-      h('div', 'quest-title', 'Guida'),
-      h('div', 'panel-buttons settings-buttons', undefined, [replayIntro, replayTutorial]),
+    const saveBlock = [
       h('div', 'quest-title', 'Salvataggio'),
       status,
       h('div', 'panel-buttons settings-buttons', undefined, [switchGame, advToggle]),
       advanced,
       msg,
+    ];
+    // a warning about her progress comes first, where she sees it
+    const warn = status.classList.contains('warn');
+    const body = h('div', 'app-body settings', undefined, [
+      ...(locked ? [h('div', 'quest-title', 'Foto, messaggi e musica'), h('div', 'app-sub', 'Non hai ancora inserito la frase segreta.'), enterPhrase] : []),
+      ...(warn ? saveBlock : []),
+      ...audioBlock,
+      h('div', 'quest-title', 'Schermo'),
+      h('div', 'panel-buttons settings-buttons', undefined, [motionBtn]),
+      h('div', 'quest-title', 'Guida'),
+      h('div', 'panel-buttons settings-buttons', undefined, [replayIntro, replayTutorial]),
+      ...(warn ? [] : saveBlock),
       h('div', 'quest-title', 'Domande della patente'),
       h('div', 'app-sub credits', 'Quesiti del Ministero delle Infrastrutture e dei Trasporti (Portale dell\'Automobilista), listato del 23/04/2025, dal progetto open source patente-zero. Non affiliato al Ministero. Le schede ufficiali restano quelle dell\'app.'),
     ]);
@@ -1076,7 +1082,8 @@ export class Phone implements Modal {
     }
     const body = h('div', 'app-body');
     const jokers = st.jokers ? ` · ${'🛡️'.repeat(st.jokers)}` : '';
-    body.append(h('div', 'quest-title', `🔥 ${st.current} ${st.current === 1 ? 'giorno' : 'giorni'} di fila${jokers}`));
+    const streakLine = h('div', 'cal-top', undefined, [h('div', 'quest-title', `🔥 ${st.current} ${st.current === 1 ? 'giorno' : 'giorni'} di fila${jokers}`)]);
+    body.append(streakLine);
     const prev = h('button', `cal-arrow${v.canPrev ? '' : ' off'}`, '◀');
     const next = h('button', `cal-arrow${v.canNext ? '' : ' off'}`, '▶');
     prev.onclick = () => this.moveMonth(-1, false);
@@ -1102,6 +1109,14 @@ export class Phone implements Modal {
       grid.append(el);
     }
     body.append(grid);
+    const pic = (src: string) => Object.assign(h('img', 'cal-legend-pic'), { src, alt: '' });
+    streakLine.append(
+      h('div', 'cal-legend', undefined, [
+        h('span', '', undefined, [h('span', 'cal-legend-tick', '✓'), 'giornata completa']),
+        h('span', '', undefined, [pic(giftUrl('medium')), 'premio della serie']),
+        ...(v.cells.some((c) => c.gift?.kind === 'advent') ? [h('span', '', undefined, [pic(giftUrl('small')), 'Avvento di oggi'])] : []),
+      ]),
+    );
     this.screen.append(this.header('Calendario'), body);
     const todayIdx = v.cells.findIndex((c) => c.key === key);
     const readyIdx = v.cells.findIndex((c) => c.gift?.kind === 'streak' && c.gift.ready);
@@ -1113,8 +1128,8 @@ export class Phone implements Modal {
   private calendarPic(c: CalendarCell): HTMLElement | null {
     const g = c.gift;
     if (!g) return null;
-    // the advent boxes still to open: small, the streak prizes stay the stars of the month
-    if (g.kind === 'advent') return !g.opened && (c.mark === 'future' || c.mark === 'today') ? Object.assign(h('img', 'cal-pic advent'), { src: giftUrl('small'), alt: '' }) : null;
+    // only today's advent box: the month belongs to the streak prizes (the Avvento app has the rest)
+    if (g.kind === 'advent') return !g.opened && c.mark === 'today' ? Object.assign(h('img', 'cal-pic advent'), { src: giftUrl('small'), alt: '' }) : null;
     // the prize itself when won, or when it is the next one; wrapped otherwise
     if (g.claimed) return Object.assign(h('img', 'cal-pic won'), { src: g.sprite ? furnitureDataUrl(g.sprite) : giftUrl(g.big ? 'big' : 'medium', true), alt: '' });
     // reached: the box waits, glowing, to be opened
@@ -1344,7 +1359,13 @@ export class Phone implements Modal {
     body.append(reset);
     if (store.state.parcels.length) body.append(h('div', 'app-sub', `📦 ${store.state.parcels.length} ${store.state.parcels.length === 1 ? 'pacco' : 'pacchi'} da aprire in cortile, vicino al cancello.`));
     body.append(h('div', 'quest-title', `Nello zaino (${home.backpack.length})`));
-    if (!home.backpack.length) body.append(h('div', 'app-sub', 'Vuoto. Quello che compri arriva qui (dopo aver aperto il pacco in cortile); in Arreda puoi anche metterci un mobile per spostarlo in un\'altra stanza.'));
+    if (!home.backpack.length)
+      body.append(
+        h('div', 'empty-state', undefined, [
+          Object.assign(h('img', 'empty-pic'), { src: spriteUrl('ui', 'app-zaino'), alt: '' }),
+          h('div', '', 'Lo zaino è vuoto: quello che compri arriva qui, dopo aver aperto il pacco in cortile.'),
+        ]),
+      );
     // what just arrived comes first, marked new (the dot on the app goes away)
     // new: by the single piece (older saves marked the kind)
     const newSet = new Set(store.state.newPieces);
@@ -1581,7 +1602,7 @@ export class Phone implements Modal {
   }
 
   private contactName(c: ContactId): string {
-    if (c === 'lui') return line('chat.name', ['Amo ❤️'])[0] ?? 'Amo';
+    if (c === 'lui') return line('chat.name', ['Amo'])[0] ?? 'Amo';
     return content().chats?.[c]?.name ?? (c === 'cugina' ? 'Cugina' : 'Amica');
   }
 
@@ -1595,7 +1616,7 @@ export class Phone implements Modal {
       const avatar = face ? Object.assign(h('img', 'chat-avatar'), { src: face, alt: '' }) : h('span', 'chat-avatar empty', t.contact === 'lui' ? '❤️' : '💬');
       const row = h('button', `chat-row${t.unread ? ' unread' : ''}`, undefined, [
         avatar,
-        h('span', 'chat-row-text', undefined, [h('span', 'chat-row-name', `${this.contactName(t.contact)} `, [h('span', 'hearts', heartsText(heartsOf(store.state, t.contact)))]), h('span', 'chat-row-last', t.last?.text ?? 'Nessun messaggio oggi')]),
+        h('span', 'chat-row-text', undefined, [h('span', 'chat-row-name', this.contactName(t.contact)), h('span', 'chat-row-last', t.last?.text ?? 'Nessun messaggio oggi')]),
         h('span', 'chat-row-side', undefined, [h('span', 'chat-row-time', t.last?.time ?? ''), ...(t.unread ? [h('span', 'app-badge chat-badge', String(t.unread))] : [])]),
       ]);
       row.onclick = () => {
@@ -1741,7 +1762,15 @@ export class Phone implements Modal {
       const bar = friendBar(v, 'small');
       const row = h('button', 'chat-row', undefined, [
         avatar,
-        h('span', 'chat-row-text', undefined, [h('span', 'chat-row-name', `${this.contactName(c)} `, [h('span', 'hearts', heartsText(v.hearts) || '♡')]), bar]),
+        h('span', 'chat-row-text', undefined, [
+          h('span', 'chat-row-name', this.contactName(c)),
+          // the friendship: three hearts and the way to the next one, said in words (not a second heart by the name)
+          h('span', 'friend-row', undefined, [
+            h('span', 'friend-hearts small', undefined, [0, 1, 2].map((i) => h('span', `heart-slot ${v.hearts >= i + 1 ? 'full' : v.hearts >= i + 0.5 ? 'half' : 'off'}`, '♥'))),
+            bar,
+            h('span', 'friend-label', 'cuori'),
+          ]),
+        ]),
       ]);
       row.onclick = () => {
         this.contactOpen = c;
@@ -1843,7 +1872,7 @@ export class Phone implements Modal {
     if (photos.length === 0) grid.append(h('div', 'empty', 'La galleria è vuota.'));
     photos.forEach((p, i) => {
       const unlocked = level >= p.level;
-      const cell = h('button', `photo ${unlocked ? '' : 'locked'}`, undefined, unlocked ? [Object.assign(h('img'), { src: p.src, alt: p.title })] : [h('span', 'lock', '🔒'), h('span', 'lock-level', `Liv. ${p.level}`)]);
+      const cell = h('button', `photo ${unlocked ? '' : 'locked'}`, undefined, unlocked ? [Object.assign(h('img'), { src: p.src, alt: p.title })] : [h('span', 'lock-level', `Liv. ${p.level}`)]);
       cell.onclick = () => {
         if (!unlocked) return;
         this.photoIndex = i;
