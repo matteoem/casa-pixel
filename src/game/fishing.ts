@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { ALL_RECIPES, RECIPE_BOOK } from '../content/cookbook';
 import { FISH_SPECIES } from '../content/fish';
-import { drawSpecies, recordCatch } from '../core/bestiary';
+import { drawSize, drawSpecies, recordCatch } from '../core/bestiary';
 import { BOOKS, DUPLICATE_COINS, FISH, PIECES_PER_PAGE, TICKET_CASTS, cast, castsLeft, catchFish, drawFish, landed, useFishTicket, withLakePortal, type FishKind } from '../core/books';
 import { addQuizAnswers } from '../core/calendar';
 import { cookLevelFor } from '../core/cooking';
@@ -18,6 +18,7 @@ import { castLine, fishingStage } from './fishingCast';
 import { recordCatchForQuests } from '../core/quests';
 import { logEvent } from './log';
 import { gameNow, now, store } from './store';
+import { dayKey } from '../core/time';
 
 const FISH_NAME: Record<FishKind, string> = { comune: 'Un pesce comune', noncomune: 'Un pesce non comune', raro: 'Un pesce raro ✦', leggendario: 'Un pesce leggendario ✦✦✦' };
 const AURA: Record<FishKind, string | undefined> = { comune: undefined, noncomune: 'rara', raro: 'epica', leggendario: 'leggendaria' };
@@ -175,9 +176,10 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
       got = landed(kind, answers) || Boolean(dev?.has('preso'));
       if (got) {
         const r = catchFish(s, Math.random);
-        const b = recordCatch(r.state, species);
+        const size = drawSize(species, Math.random);
+        const b = recordCatch(r.state, species, { size, day: dayKey(now()) });
         s = recordCatchForQuests(b.state, gameNow());
-        lastCatch = { ...r, first: b.first, complete: b.complete };
+        lastCatch = { ...r, first: b.first, record: b.record, size, complete: b.complete };
       }
       store.set(s);
       return got ? 'Preso!' : 'Il pesce è scappato…';
@@ -197,7 +199,7 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
   const name = sp?.name ?? FISH_NAME[kind];
   // two collections caught together: first the fish, out of the water (no box)...
   await stage?.landed();
-  await unbox(hud, modals, { name: r.first ? `Nuovo! ${name}` : `${name}!`, image: fishImage(species, kind), note: 'Ha qualcosa in bocca…', aura: AURA[kind], nobox: true });
+  await unbox(hud, modals, { name: r.first ? `Nuovo! ${name}` : `${name}!`, image: fishImage(species, kind), note: `${r.size} cm${r.record && !r.first ? ' · il tuo record!' : ''}. Ha qualcosa in bocca…`, aura: AURA[kind], nobox: true });
   if (r.first && sp) await think(hud, modals, [sp.note, 'L’ho segnato nel Bestiario.']);
   // ...then what it had in its mouth: each piece its own moment, sparkling when it is new
   const mine = store.state.books.pieces;
@@ -219,7 +221,7 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
   }
 }
 
-let lastCatch: (ReturnType<typeof catchFish> & { first: boolean; complete: boolean }) | null = null;
+let lastCatch: (ReturnType<typeof catchFish> & { first: boolean; record: boolean; size: number; complete: boolean }) | null = null;
 
 /** The drawing of a species, or the one of its rarity until it has its own. */
 export function fishImage(species: string, kind: FishKind): string {

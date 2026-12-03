@@ -154,6 +154,10 @@ const okLake = await d.finish();
   await b.run('clear');
   const fish = await p.evaluate(() => window.__casa.store.state.bestiary.fish);
   check(b, fish.readingAngler === 1, `specie nel Bestiario: ${JSON.stringify(fish)}`);
+  // its size (cm, inside the range of the species) is the record, and today is its first day
+  const best = await p.evaluate(() => window.__casa.store.state.bestiary);
+  check(b, best.records.readingAngler >= 40 && best.records.readingAngler <= 90, `record in cm: ${JSON.stringify(best.records)}`);
+  check(b, /^\d{4}-\d{2}-\d{2}$/.test(best.firstDay.readingAngler ?? ''), `prima volta: ${JSON.stringify(best.firstDay)}`);
   await b.run('app bestiario');
   check(b, (await has(p, '.bestiary-cell')) === 40, 'Bestiario: 40 creature');
   check(b, (await has(p, '.bestiary-cell.won')) === 1, 'Bestiario: uno pescato, gli altri sagome');

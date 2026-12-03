@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FISH_SPECIES } from '../content/fish';
-import { AQUARIUM, bestiaryView, drawSpecies, recordCatch } from './bestiary';
+import { AQUARIUM, bestiaryView, drawSize, drawSpecies, recordCatch } from './bestiary';
 import { FISH, type FishKind } from './books';
 import { migrate } from './saves';
 import { newState, type GameState } from './state';
@@ -55,7 +55,7 @@ describe('the Bestiario', () => {
 
   it('the last missing species completes the collection: the aquarium, new, in the backpack (once)', () => {
     const all = Object.fromEntries(FISH_SPECIES.slice(1).map((s) => [s.id, 1]));
-    const s: GameState = { ...newState(), bestiary: { fish: all } };
+    const s: GameState = { ...newState(), bestiary: { fish: all, records: {}, firstDay: {} } };
     const r = recordCatch(s, FISH_SPECIES[0]!.id);
     expect(r.complete).toBe(true);
     const prize = (r.state.home?.backpack ?? []).filter((p) => p.sprite === AQUARIUM);
@@ -82,7 +82,79 @@ describe('the Bestiario', () => {
 
   it('an older save gets an empty bestiary; one with fish keeps them', () => {
     const { bestiary: _b, ...old } = newState();
-    expect(migrate(old).bestiary).toEqual({ fish: {} });
+    expect(migrate(old).bestiary).toEqual({ fish: {}, records: {}, firstDay: {} });
     expect(migrate({ ...newState(), bestiary: { fish: { loafFish: 3 } } }).bestiary.fish).toEqual({ loafFish: 3 });
+  });
+
+  it('a save from before records and dates (fish caught, nothing else) opens: no record, no date, yet', () => {
+    const s = migrate({ ...newState(), bestiary: { fish: { loafFish: 3 } } });
+    expect(s.bestiary.records).toEqual({});
+    const v = bestiaryView(s).find((x) => x.id === 'loafFish')!;
+    expect(v.caught).toBe(3);
+    expect(v.record).toBeNull();
+    expect(v.firstDay).toBeNull();
+  });
+});
+
+describe('size, record and first day', () => {
+  it('every species has a hint for when it is still a silhouette, and a size range', () => {
+    for (const f of FISH_SPECIES) {
+      expect(f.hint.length, f.id).toBeGreaterThan(10);
+      expect(f.hint, f.id).not.toContain(f.name);
+      expect(f.size[0], f.id).toBeGreaterThan(0);
+      expect(f.size[1], f.id).toBeGreaterThan(f.size[0]);
+    }
+    // the legends are the big ones
+    const max = (k: FishKind) => Math.max(...FISH_SPECIES.filter((s) => s.kind === k).map((s) => s.size[1]));
+    const min = (k: FishKind) => Math.min(...FISH_SPECIES.filter((s) => s.kind === k).map((s) => s.size[0]));
+    expect(min('leggendario')).toBeGreaterThan(max('comune'));
+  });
+
+  it('a size is a whole number of cm inside the range of its species, both ends reachable', () => {
+    const f = FISH_SPECIES.find((x) => x.id === 'loafFish')!;
+    expect(drawSize('loafFish', seq(0))).toBe(f.size[0]);
+    expect(drawSize('loafFish', seq(0.9999))).toBe(f.size[1]);
+    for (let i = 0; i < 100; i++) {
+      const n = drawSize('loafFish', Math.random);
+      expect(Number.isInteger(n)).toBe(true);
+      expect(n).toBeGreaterThanOrEqual(f.size[0]);
+      expect(n).toBeLessThanOrEqual(f.size[1]);
+    }
+    // an unknown species (later version): a size anyway
+    expect(drawSize('notAFish', seq(0.5))).toBeGreaterThan(0);
+  });
+
+  it('the first catch sets the record and the day; a bigger one beats the record, a smaller one does not', () => {
+    const a = recordCatch(newState(), 'loafFish', { size: 20, day: '2026-12-01' });
+    expect(a.record).toBe(true);
+    expect(a.state.bestiary.records.loafFish).toBe(20);
+    expect(a.state.bestiary.firstDay.loafFish).toBe('2026-12-01');
+    const b = recordCatch(a.state, 'loafFish', { size: 15, day: '2026-12-02' });
+    expect(b.record).toBe(false);
+    expect(b.state.bestiary.records.loafFish).toBe(20);
+    const c = recordCatch(b.state, 'loafFish', { size: 25, day: '2026-12-03' });
+    expect(c.record).toBe(true);
+    expect(c.state.bestiary.records.loafFish).toBe(25);
+    // the first day stays the first
+    expect(c.state.bestiary.firstDay.loafFish).toBe('2026-12-01');
+  });
+
+  it('a species caught before dates existed gets its date and record at the next catch', () => {
+    const old = migrate({ ...newState(), bestiary: { fish: { loafFish: 3 } } });
+    const r = recordCatch(old, 'loafFish', { size: 12, day: '2026-12-04' });
+    expect(r.first).toBe(false);
+    expect(r.record).toBe(true);
+    expect(r.state.bestiary.firstDay.loafFish).toBeUndefined();
+    expect(r.state.bestiary.records.loafFish).toBe(12);
+  });
+
+  it('the view numbers the species from 1 and carries record and first day', () => {
+    const s = recordCatch(newState(), 'grandChef', { size: 210, day: '2026-12-02' }).state;
+    const v = bestiaryView(s);
+    expect(v[0]!.number).toBe(1);
+    expect(v[v.length - 1]!.number).toBe(FISH_SPECIES.length);
+    const g = v.find((x) => x.id === 'grandChef')!;
+    expect(g.record).toBe(210);
+    expect(g.firstDay).toBe('2026-12-02');
   });
 });

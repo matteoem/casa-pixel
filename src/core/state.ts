@@ -73,8 +73,15 @@ export interface GameState {
   readonly bonusRecipes: readonly string[];
   /** recipe books: pieces found in the lake (and Christmas), casts of the day (core/books.ts) */
   readonly books: BooksState;
-  /** the Bestiario: how many times she caught each species (core/bestiary.ts) */
-  readonly bestiary: { readonly fish: Readonly<Record<string, number>> };
+  /**
+   * the Bestiario (core/bestiary.ts): how many times she caught each species, the biggest one in
+   * cm, and the day of the first catch (species caught before records existed have neither)
+   */
+  readonly bestiary: {
+    readonly fish: Readonly<Record<string, number>>;
+    readonly records: Readonly<Record<string, number>>;
+    readonly firstDay: Readonly<Record<string, string>>;
+  };
   /** dishes in a row made only with the cupboard basics (pasta in bianco): time to shop */
   readonly plainStreak: number;
   /** how she arranged the house (null: the default one, as in the real floor plan) */
@@ -137,7 +144,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {} } };
+  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {} } };
 }
 
 export const MAX_ERRORS = 30;

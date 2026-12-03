@@ -19,26 +19,51 @@ export function drawSpecies(kind: FishKind, rng: () => number): string {
   return (list[Math.min(list.length - 1, Math.floor(rng() * list.length))] as Species).id;
 }
 
+/** How big this one is, in whole cm, anywhere in the range of its species (both ends included). */
+export function drawSize(id: string, rng: () => number): number {
+  const [lo, hi] = FISH_SPECIES.find((s) => s.id === id)?.size ?? [10, 30];
+  return lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
+}
+
 const allCaught = (fish: Readonly<Record<string, number>>) => FISH_SPECIES.every((s) => (fish[s.id] ?? 0) > 0);
 
-/** She caught one: counted; `first` the first time, `complete` when it was the last one missing. */
-export function recordCatch(state: GameState, id: string): { state: GameState; first: boolean; complete: boolean } {
+/**
+ * She caught one: counted; with its size and the day, the record and the first day too. `first`
+ * the first time, `record` when it is her biggest of that species, `complete` when it was the last
+ * one missing. A species caught before dates existed keeps no first day (it was not that one).
+ */
+export function recordCatch(
+  state: GameState,
+  id: string,
+  catchOf?: { size: number; day: string },
+): { state: GameState; first: boolean; record: boolean; complete: boolean } {
   const before = state.bestiary.fish;
   const fish = { ...before, [id]: (before[id] ?? 0) + 1 };
-  let s: GameState = { ...state, bestiary: { ...state.bestiary, fish } };
+  const best = state.bestiary.records[id];
+  const record = catchOf !== undefined && (best === undefined || catchOf.size > best);
+  const records = record ? { ...state.bestiary.records, [id]: catchOf.size } : state.bestiary.records;
+  const firstDay = catchOf && !before[id] ? { ...state.bestiary.firstDay, [id]: catchOf.day } : state.bestiary.firstDay;
+  let s: GameState = { ...state, bestiary: { ...state.bestiary, fish, records, firstDay } };
   const complete = !allCaught(before) && allCaught(fish);
   if (complete) {
     const uid = newUid(s, AQUARIUM);
     s = markNew(receivePiece(s, { uid, sprite: AQUARIUM }), uid);
   }
-  return { state: s, first: !before[id], complete };
+  return { state: s, first: !before[id], record, complete };
 }
 
 export interface SpeciesView extends Species {
+  /** its number in the Bestiario, from 1 */
+  readonly number: number;
   readonly caught: number;
+  /** the biggest she caught, in cm (null: none since records exist) */
+  readonly record: number | null;
+  /** the day of the first catch, YYYY-MM-DD (null: not caught, or before dates existed) */
+  readonly firstDay: string | null;
 }
 
-/** Every species in order, with how many times she caught it (0: still a silhouette). */
+/** Every species in order, numbered, with how many times she caught it (0: still a silhouette). */
 export function bestiaryView(state: GameState): SpeciesView[] {
-  return FISH_SPECIES.map((s) => ({ ...s, caught: state.bestiary.fish[s.id] ?? 0 }));
+  const b = state.bestiary;
+  return FISH_SPECIES.map((s, i) => ({ ...s, number: i + 1, caught: b.fish[s.id] ?? 0, record: b.records[s.id] ?? null, firstDay: b.firstDay[s.id] ?? null }));
 }

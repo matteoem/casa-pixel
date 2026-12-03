@@ -150,7 +150,7 @@ function stampMark(fresh = false): HTMLElement {
 
 /** columns of the trophy grid (the arrows move on it) */
 const TROPHY_COLS = 5;
-const BESTIARY_COLS = 4;
+const BESTIARY_COLS = 8;
 
 /** true while a gift is opening: taps and keys wait (the show is not skipped) */
 let unwrapping = false;
@@ -386,6 +386,11 @@ export class Phone implements Modal {
       if (k === 'a') this.items[this.sel]?.click();
       return this.highlight();
     }
+    if (this.view === 'bestiario' && this.fishPage !== null) {
+      if (k === 'left' || k === 'up') this.flipFish(-1);
+      if (k === 'right' || k === 'down') this.flipFish(1);
+      return;
+    }
     if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery' || this.view === 'trofei' || this.view === 'bestiario') {
       const cols = this.view === 'galleria' ? 5 : this.view === 'trofei' ? TROPHY_COLS : this.view === 'bestiario' ? BESTIARY_COLS : this.view === 'negozio' ? 2 : 1;
       const n = this.items.length;
@@ -406,6 +411,7 @@ export class Phone implements Modal {
     logEvent('app', view);
     if (view !== 'messaggi') this.chatWith = null;
     if (view !== 'rubrica') this.contactOpen = null;
+    if (view !== 'bestiario' || this.view !== 'bestiario') this.fishPage = null;
     if (view === 'avvento') emit('adventOpened');
     if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
@@ -1207,14 +1213,40 @@ export class Phone implements Modal {
     this.highlight();
   }
 
-  /** The Bestiario: every fish of the lake by rarity, a dark silhouette until she catches it. */
+  /** the fish page open in the Bestiario (index in the list), null: the index */
+  private fishPage: number | null = null;
+
+  /**
+   * The Bestiario: every creature of the lake numbered in one grid, a dark silhouette until she
+   * catches it; A opens its page (◀ ▶ leaf through it like a book, B back to the index).
+   */
   private renderBestiario(): void {
     const all = bestiaryView(store.state);
+    if (this.fishPage !== null) return this.renderFishPage(all, this.fishPage);
     const body = h('div', 'app-body');
-    // the painting of the lake from the pier (it was the old fishing screen): the Bestiario's cover
-    const cover = spriteUrl('ui', 'fishingBg');
-    if (cover) body.append(Object.assign(h('img', 'bestiary-cover'), { src: cover, alt: '' }));
-    body.append(h('div', 'app-sub', `Creature del lago: ${all.filter((f) => f.caught).length}/${all.length}. Tutte quante: un regalo.`));
+    const caught = all.filter((f) => f.caught).length;
+    const fill = h('span', 'collection-fill');
+    fill.style.width = `${Math.round((caught / all.length) * 100)}%`;
+    body.append(h('div', 'collection-bar', undefined, [h('span', 'collection-label', 'Bestiario'), h('span', 'collection-track', undefined, [fill]), h('b', '', `${caught}/${all.length}`)]));
+    const grid = h('div', 'bestiary-index');
+    const mark = { comune: '', noncomune: '', raro: '✦', leggendario: '✦✦✦' } as const;
+    all.forEach((f, i) => {
+      const ok = f.caught > 0;
+      const cell = h('button', `bestiary-cell${ok ? ' won' : ' unknown'} ${f.kind}`, undefined, [
+        h('span', 'bestiary-num', String(f.number).padStart(2, '0')),
+        ...(mark[f.kind] ? [h('span', 'bestiary-mark', mark[f.kind])] : []),
+        Object.assign(h('img', 'bestiary-pic'), { src: fishImage(f.id, f.kind), alt: '' }),
+        h('span', 'bestiary-name', ok ? f.name : '???'),
+      ]);
+      cell.onclick = () => {
+        this.fishPage = i;
+        sfx.page();
+        this.redraw();
+      };
+      this.items.push(cell);
+      grid.append(cell);
+    });
+    body.append(grid);
     // fishing tickets (a streak prize): she sees she has them, and uses one whenever she likes
     const tickets = store.state.fishTickets;
     if (tickets > 0) {
@@ -1231,24 +1263,52 @@ export class Phone implements Modal {
       this.items.push(use);
       body.append(h('div', 'app-sub', `Biglietti di pesca: ${tickets} · ognuno ti dà ${TICKET_CASTS} lanci in più, il giorno che vuoi`), use);
     }
-    for (const [kind, title] of [['comune', 'Comuni'], ['noncomune', 'Non comuni'], ['raro', 'Rari ✦'], ['leggendario', 'Leggendari ✦✦✦']] as const) {
-      const list = all.filter((f) => f.kind === kind);
-      body.append(h('div', 'quest-title', `${title} (${list.filter((f) => f.caught).length}/${list.length})`));
-      const grid = h('div', 'trophy-grid bestiary-grid');
-      for (const f of list) {
-        const ok = f.caught > 0;
-        const cell = h('button', `trophy-cell bestiary-cell${ok ? ' won' : ' unknown'}`, undefined, [
-          h('span', 'trophy-frame', undefined, [Object.assign(h('img', 'trophy-pic'), { src: fishImage(f.id, f.kind), alt: '' })]),
-          h('span', 'trophy-name', ok ? f.name : '???'),
-        ]);
-        cell.onclick = () => void think(this.hud, this.modals, ok ? [f.name, f.note, `Pescato ${f.caught === 1 ? 'una volta' : `${f.caught} volte`}.`] : ['???', 'Un pesce che non hai ancora pescato. Chissà cosa nuota nel lago…']);
-        this.items.push(cell);
-        grid.append(cell);
-      }
-      body.append(grid);
-    }
     this.screen.append(this.header('Bestiario'), body);
     this.highlight();
+  }
+
+  /** One creature: in its tank, its line (or a hint while unknown), record, first day, how many. */
+  private renderFishPage(all: ReturnType<typeof bestiaryView>, i: number): void {
+    const f = all[i];
+    if (!f) {
+      this.fishPage = null;
+      return this.renderBestiario();
+    }
+    const ok = f.caught > 0;
+    const rarity = { comune: 'Comune', noncomune: 'Non comune', raro: 'Raro ✦', leggendario: 'Leggendario ✦✦✦' }[f.kind];
+    const date = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+    const row = (label: string, value: string) => h('div', 'fish-stat', undefined, [h('span', 'fish-stat-label', label), h('span', '', value)]);
+    const tank = h('div', `fish-tank${ok ? '' : ' unknown'}`, undefined, [h('span', 'fish-tank-num', `#${String(f.number).padStart(2, '0')}`), Object.assign(h('img', 'fish-tank-pic'), { src: fishImage(f.id, f.kind), alt: '' })]);
+    const info = h('div', 'fish-info', undefined, [
+      h('div', 'fish-name', ok ? f.name : '???'),
+      h('span', `fish-rarity ${f.kind}`, rarity),
+      ok ? h('div', 'fish-note', f.note) : h('div', 'fish-hint', `Indizio: «${f.hint}»`),
+      h('div', 'fish-stats', undefined, [
+        row('Record', f.record !== null ? `${f.record} cm` : '—'),
+        row('Prima volta', f.firstDay ? date(f.firstDay) : ok ? 'prima dei record' : '—'),
+        row('Pescato', ok ? (f.caught === 1 ? 'una volta' : `${f.caught} volte`) : 'mai'),
+      ]),
+      h('div', 'phone-hint fish-foot', '◀ ▶ sfoglia · B indice'),
+    ]);
+    // touch: the two halves of the tank leaf through the book
+    tank.onclick = (e) => this.flipFish((e as MouseEvent).offsetX < tank.clientWidth / 2 ? -1 : 1);
+    this.screen.append(this.header('Bestiario'), h('div', 'app-body fish-page', undefined, [tank, info]));
+  }
+
+  private flipFish(step: number): void {
+    if (this.fishPage === null) return;
+    const n = bestiaryView(store.state).length;
+    this.fishPage = (this.fishPage + step + n) % n;
+    this.sel = this.fishPage;
+    sfx.page();
+    this.redraw();
+  }
+
+  /** Draws the current app again, keeping where she is (selection, open page). */
+  private redraw(): void {
+    this.items = [];
+    this.screen.replaceChildren();
+    if (this.view === 'bestiario') this.renderBestiario();
   }
 
   private async openBox(day: number, st: string, cell?: HTMLElement): Promise<void> {
@@ -1524,6 +1584,12 @@ export class Phone implements Modal {
     if (this.view === 'rubrica' && this.contactOpen) {
       this.contactOpen = null;
       return this.go('rubrica');
+    }
+    if (this.view === 'bestiario' && this.fishPage !== null) {
+      // back to the index, on the fish she was looking at
+      this.fishPage = null;
+      this.redraw();
+      return;
     }
     this.go(this.view === 'foto' ? 'galleria' : 'home');
   }

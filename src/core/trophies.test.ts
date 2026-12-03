@@ -96,7 +96,7 @@ describe('the hard trophies (the golden wing)', () => {
 });
 
 describe('the lake trophies', () => {
-  const fished = (fish: Record<string, number>, pieces: string[] = []): GameState => ({ ...newState(), bestiary: { fish }, books: { pieces, casts: null, seen: [] } });
+  const fished = (fish: Record<string, number>, pieces: string[] = []): GameState => ({ ...newState(), bestiary: { fish, records: {}, firstDay: {} }, books: { pieces, casts: null, seen: [] } });
   const won = (s: GameState) => check(s).newly;
   const ids = (n: number) => FISH_SPECIES.filter((f) => f.kind !== 'leggendario').slice(0, n).map((f) => f.id);
   const lake = BOOKS.filter((b) => b.lake);
