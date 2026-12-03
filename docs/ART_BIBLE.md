@@ -139,6 +139,39 @@ Cold colours (blue, violet) appear only for magic, night or rarity.
   smaller line.
 - The player always knows what happened and why: every reward names what it is and where it went.
 
+**Collections** (the Bestiario, the trophies, any later one) share one template:
+- *Top:* the collection bar: name, gold bar, "N/total".
+- *Index:* everything in one view, a numbered grid or a shelf. What she does not have yet is a
+  **dark silhouette**, never an empty box. The selected item has a **gold outline**.
+- *Page:* left, the object in its place (the fish in its tank, the trophy on its pedestal).
+  Right, in this order: name; a status pill (rarity, "Vinto!", "Da vincere"); its line, or a
+  hint while it is unknown; a card with the numbers (record, first time, how far she is); at
+  the bottom "◀ ▶ sfoglia · B …". ◀ ▶ leaf through like a book, B goes back to the index on
+  the same item.
+
+**Everything is an object, menus too:** the quiz is a sheet on a wooden desk; gallery photos
+are framed pictures, the ones still locked are empty frames with their level; trophies stand on
+wooden shelves with a name plate.
+
+**Correcting an answer:** the chosen answer stays neutral until it is corrected; then green
+(`--right`) if right, red (`--wrong`) if wrong, the right one outlined in green, and a stamp
+"GIUSTO!" / "SBAGLIATO", so colour is never the only signal.
+
+**Empty states:** a pixel-art picture and one line, never a paragraph; no emoji where a drawing
+exists.
+
+**Buttons and indicators:** one button style; a button is as wide as its text, in a row, never
+full width on its own. Every indicator has its label (the hearts say "cuori"). The same symbol
+never means two things in one row.
+
+**Warnings** about her progress (saved only on this phone, a newer copy online) go **at the
+top** of the screen, not at the bottom.
+
+**One thing at a time on screen:** the dialog finishes first; then the celebrations (trophy,
+full day, level) **in line, one at a time**, never over a dialog, a window or another
+celebration (the open phone is the exception: a celebration sits on top of it). A toast never
+shows over a celebration: it waits for it to go.
+
 ## 7. Animation and feedback
 
 Pair with the `game-feel` skill. This section sets the scale and the direction to grow in, and
@@ -244,3 +277,6 @@ scaling. No memory, texture or particle budget has been set yet: not stated, not
     only sealed.
 12. No "flat" asset called finished: every asset is looked at in the game, with a screenshot,
     before moving on.
+13. No grid whose cells overlap or cut the photos: every grid is checked with a screenshot.
+14. No apps hidden behind a second page: the phone home shows every app.
+15. No two celebrations together, and no celebration over text she is reading.
