@@ -5,7 +5,7 @@ import { newState, type GameState } from './state';
 import { FISH_SPECIES } from '../content/fish';
 import { GOLD_PEDESTALS, HALL_PEDESTALS } from '../world/rooms';
 import { BOOKS, pieceIds } from './books';
-import { checkTrophies, QUIZ_CHAPTERS, TROPHIES } from './trophies';
+import { checkTrophies, QUIZ_CHAPTERS, TROPHIES, trophyProgress } from './trophies';
 
 const now = new Date(2026, 11, 3, 18);
 const recipes = ['a', 'b'];
@@ -122,5 +122,43 @@ describe('the lake trophies', () => {
     const books = lake.flatMap((b) => pieceIds(b.id));
     expect(won(fished({}, books.slice(1)))).not.toContain('biblioteca-lago');
     expect(won(fished({}, books))).toContain('biblioteca-lago');
+  });
+});
+
+describe('how far she is from a trophy', () => {
+  const today = '2026-12-03';
+  const prog = (s: GameState, id: string) => trophyProgress(s, id, today, recipes);
+  it('the counted ones say how many out of how many', () => {
+    expect(prog({ ...newState(), quizTotal: 312 }, 'cinquecento-quiz')).toEqual({ have: 312, need: 500, unit: 'quiz' });
+    expect(prog({ ...newState(), cookBook: { a: { best: 3, times: 4 } } }, 'dieci-piatti')).toEqual({ have: 4, need: 10, unit: 'piatti' });
+    expect(prog({ ...newState(), cookBook: { a: { best: 3, times: 1 } } }, 'tutte-ricette')).toEqual({ have: 1, need: 2, unit: 'ricette' });
+    expect(prog({ ...newState(), deliveriesTotal: 7 }, 'corriere')).toEqual({ have: 7, need: 50, unit: 'ordini' });
+  });
+  it('never past the goal', () => {
+    expect(prog({ ...newState(), quizTotal: 2000 }, 'cento-quiz')).toEqual({ have: 100, need: 100, unit: 'quiz' });
+  });
+  it('the one-off ones have no count', () => {
+    for (const id of ['prima-scheda', 'scheda-perfetta', 'esame-superato', 'tre-stelle', 'primo-pesce', 'pagina-lago', 'leggendario', 'esame-perfetto']) expect(prog(newState(), id), id).toBeNull();
+    expect(prog(newState(), 'nonEsiste')).toBeNull();
+  });
+  it('a count that reaches its goal is the same as winning the trophy', () => {
+    // states where each counted trophy is just reached, and just missed
+    const states: GameState[] = [
+      newState(),
+      { ...newState(), quizTotal: 99 },
+      { ...newState(), quizTotal: 100 },
+      { ...newState(), quizTotal: 1000 },
+      { ...newState(), cookBook: { a: { best: 3, times: 9 } } },
+      { ...newState(), cookBook: { a: { best: 3, times: 5 }, b: { best: 3, times: 5 } } },
+      { ...newState(), deliveriesTotal: 50 },
+      { ...newState(), bestiary: { fish: Object.fromEntries(FISH_SPECIES.map((f) => [f.id, 5])), records: {}, firstDay: {} } },
+      { ...newState(), chores: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, ['pulire']])) },
+      { ...newState(), exams: Array.from({ length: 5 }, () => ({ day: today, errors: 1, at: '' })) },
+    ];
+    for (const s of states)
+      for (const t of TROPHIES) {
+        const p = prog(s, t.id);
+        if (p) expect(p.have >= p.need, `${t.id} ${p.have}/${p.need}`).toBe(t.when(s, today, recipes));
+      }
   });
 });

@@ -6,8 +6,8 @@ import { services } from '../services';
 import { logEvent, logText } from '../game/log';
 import HAND_URL from '../assets/title/hand.png';
 import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
-import { TROPHIES } from '../core/trophies';
-import { claimStreakReward, STREAK_REWARDS, streakOf, type StreakGift } from '../core/streak';
+import { TROPHIES, trophyProgress } from '../core/trophies';
+import { claimStreakReward, streakOf, type StreakGift } from '../core/streak';
 import { markStampSeen, toCollect } from '../core/collect';
 import { firstReadyPrizeDay, monthView, type CalendarCell } from '../core/streakCalendar';
 import { hasSprite } from '../art/sprites';
@@ -386,6 +386,11 @@ export class Phone implements Modal {
       if (k === 'a') this.items[this.sel]?.click();
       return this.highlight();
     }
+    if (this.view === 'trofei' && this.trophyPage !== null) {
+      if (k === 'left' || k === 'up') this.flipTrophy(-1);
+      if (k === 'right' || k === 'down') this.flipTrophy(1);
+      return;
+    }
     if (this.view === 'bestiario' && this.fishPage !== null) {
       if (k === 'left' || k === 'up') this.flipFish(-1);
       if (k === 'right' || k === 'down') this.flipFish(1);
@@ -412,6 +417,7 @@ export class Phone implements Modal {
     if (view !== 'messaggi') this.chatWith = null;
     if (view !== 'rubrica') this.contactOpen = null;
     if (view !== 'bestiario' || this.view !== 'bestiario') this.fishPage = null;
+    if (view !== 'trofei' || this.view !== 'trofei') this.trophyPage = null;
     if (view === 'avvento') emit('adventOpened');
     if (view === 'ricettario' && this.view !== 'ricettario') sfx.page();
     if (this.view === 'home') this.homeSel = this.sel;
@@ -1178,39 +1184,87 @@ export class Phone implements Modal {
     if (c.mark === 'today') return think(this.hud, this.modals, ['Oggi: 10 quiz e una scheda per il timbro ✓']);
   }
 
-  /** Trophies and the streak: what she won, what is still to win, and how. */
+  /** the trophy page open in Trofei (index in TROPHIES), null: the shelves */
+  private trophyPage: number | null = null;
+
+  /**
+   * Trophies on wooden shelves, five a shelf with their name plate: the won ones in colour, the
+   * others in shadow; the golden wing (the hard ones) on its own shelves. A opens a trophy's page.
+   */
   private renderTrofei(): void {
-    const st = streakOf(store.state.streakDays, dayKey(now()), store.state.jokerGifts);
+    if (this.trophyPage !== null) return this.renderTrophyPage(this.trophyPage);
     const body = h('div', 'app-body');
-    const jokers = st.jokers ? ` · jolly: ${'🛡️'.repeat(st.jokers)}` : '';
-    body.append(
-      h('div', 'quest-title', `Serie: ${st.current} ${st.current === 1 ? 'giorno' : 'giorni'} di fila${jokers}`),
-      h('div', 'app-sub', st.doneToday ? 'Oggi fatto! ✓' : `Fai i ${QUIZ_GOAL} quiz e una scheda oggi per allungarla.${st.best > st.current ? ` Record: ${st.best}.` : ''}`),
-    );
-    const next = STREAK_REWARDS.find((r) => r.days > st.best);
-    if (next) body.append(h('div', 'app-sub', `Prossimo premio a ${next.days} giorni: ${next.sprite ? next.name : 'una sorpresa'}.`));
-    // two grids: the everyday trophies, and the golden wing (the hard ones), big enough to see them
     const won = (t: (typeof TROPHIES)[number]) => store.state.trophies.includes(t.id);
+    const count = TROPHIES.filter(won).length;
+    const fill = h('span', 'collection-fill');
+    fill.style.width = `${Math.round((count / TROPHIES.length) * 100)}%`;
+    body.append(h('div', 'collection-bar', undefined, [h('span', 'collection-label', 'Trofei'), h('span', 'collection-track', undefined, [fill]), h('b', '', `${count}/${TROPHIES.length}`)]));
     for (const [title, list] of [
-      ['Trofei', TROPHIES.filter((t) => !t.hard)],
-      ["🏆 Ala d'oro: le sfide più difficili", TROPHIES.filter((t) => t.hard)],
+      ['', TROPHIES.filter((t) => !t.hard)],
+      ["Ala d'oro: le sfide più difficili", TROPHIES.filter((t) => t.hard)],
     ] as const) {
-      body.append(h('div', 'quest-title', `${title} (${list.filter(won).length}/${list.length})`));
-      const grid = h('div', 'trophy-grid');
-      for (const t of list) {
-        const ok = won(t);
-        const cell = h('button', `trophy-cell${ok ? ' won' : ' locked'}${t.hard ? ' hard' : ''}`, undefined, [
-          h('span', 'trophy-frame', undefined, [Object.assign(h('img', 'trophy-pic'), { src: furnitureDataUrl(t.sprite), alt: '' })]),
-          h('span', 'trophy-name', t.name),
-        ]);
-        cell.onclick = () => void think(this.hud, this.modals, ok ? [t.name, 'Lo trovi nella Hall of Fame, oltre il portale.'] : [t.name, t.how]);
-        this.items.push(cell);
-        grid.append(cell);
+      if (title) body.append(h('div', 'quest-title shelf-title', `${title} (${list.filter(won).length}/${list.length})`));
+      for (let r = 0; r < list.length; r += TROPHY_COLS) {
+        const row = list.slice(r, r + TROPHY_COLS);
+        const stand = h('div', 'shelf-stand');
+        const plates = h('div', 'shelf-plates');
+        for (const t of row) {
+          const ok = won(t);
+          const cell = h('button', `shelf-trophy${ok ? ' won' : ' locked'}`, undefined, [Object.assign(h('img', 'shelf-pic'), { src: furnitureDataUrl(t.sprite), alt: '' })]);
+          const at = TROPHIES.indexOf(t);
+          cell.onclick = () => {
+            this.trophyPage = at;
+            sfx.page();
+            this.redraw();
+          };
+          this.items.push(cell);
+          stand.append(cell);
+          plates.append(h('span', `shelf-plate${ok ? ' won' : ''}`, t.name));
+        }
+        body.append(h('div', `shelf${title ? ' gold' : ''}`, undefined, [stand, h('div', 'shelf-plank'), plates]));
       }
-      body.append(grid);
     }
     this.screen.append(this.header('Trofei'), body);
     this.highlight();
+  }
+
+  /** One trophy: on its pedestal, how it is won, and how far she is (for the counted ones). */
+  private renderTrophyPage(i: number): void {
+    const t = TROPHIES[i];
+    if (!t) {
+      this.trophyPage = null;
+      return this.renderTrofei();
+    }
+    const ok = store.state.trophies.includes(t.id);
+    const p = trophyProgress(store.state, t.id, dayKey(now()), RECIPE_BOOK.map((r) => r.id));
+    const show = h('div', `trophy-show${ok ? '' : ' locked'}${t.hard ? ' gold' : ''}`, undefined, [Object.assign(h('img', 'trophy-show-pic'), { src: furnitureDataUrl(t.sprite), alt: '' }), h('span', 'trophy-show-base')]);
+    show.onclick = (e) => this.flipTrophy((e as MouseEvent).offsetX < show.clientWidth / 2 ? -1 : 1);
+    const info = h('div', 'fish-info trophy-info', undefined, [
+      h('div', 'fish-name', t.name),
+      h('span', `fish-rarity${ok ? ' won' : ''}${t.hard ? ' leggendario' : ''}`, ok ? 'Vinto!' : t.hard ? "Da vincere · ala d'oro" : 'Da vincere'),
+      h('div', 'fish-note', ok ? `${t.how} Lo trovi nella Hall of Fame, oltre il portale.` : t.how),
+      ...(p && !ok
+        ? [
+            h('div', 'trophy-progress-title', `A che punto sei: ${p.have} / ${p.need}`),
+            (() => {
+              const f = h('span', 'collection-fill');
+              f.style.width = `${Math.round((p.have / p.need) * 100)}%`;
+              return h('span', 'collection-track trophy-progress', undefined, [f]);
+            })(),
+            h('div', 'trophy-left', `Ancora ${p.need - p.have} ${p.unit}.`),
+          ]
+        : []),
+      h('div', 'phone-hint fish-foot', '◀ ▶ sfoglia · B mensola'),
+    ]);
+    this.screen.append(this.header('Trofei'), h('div', 'app-body fish-page', undefined, [show, info]));
+  }
+
+  private flipTrophy(step: number): void {
+    if (this.trophyPage === null) return;
+    this.trophyPage = (this.trophyPage + step + TROPHIES.length) % TROPHIES.length;
+    this.sel = this.trophyPage;
+    sfx.page();
+    this.redraw();
   }
 
   /** the fish page open in the Bestiario (index in the list), null: the index */
@@ -1309,6 +1363,7 @@ export class Phone implements Modal {
     this.items = [];
     this.screen.replaceChildren();
     if (this.view === 'bestiario') this.renderBestiario();
+    if (this.view === 'trofei') this.renderTrofei();
   }
 
   private async openBox(day: number, st: string, cell?: HTMLElement): Promise<void> {
@@ -1584,6 +1639,11 @@ export class Phone implements Modal {
     if (this.view === 'rubrica' && this.contactOpen) {
       this.contactOpen = null;
       return this.go('rubrica');
+    }
+    if (this.view === 'trofei' && this.trophyPage !== null) {
+      this.trophyPage = null;
+      this.redraw();
+      return;
     }
     if (this.view === 'bestiario' && this.fishPage !== null) {
       // back to the index, on the fish she was looking at

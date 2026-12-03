@@ -5120,3 +5120,114 @@ body.arranging .tutorial-goal {
   outline: calc(var(--px) * 1) solid var(--gold);
   outline-offset: calc(var(--px) * 0.3);
 }
+
+/* ---------- Trofei: wooden shelves with name plates, and a page per trophy ---------- */
+.shelf {
+  margin-bottom: calc(var(--px) * 3);
+}
+.shelf-title {
+  margin-top: calc(var(--px) * 2);
+}
+.shelf-stand,
+.shelf-plates {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  justify-items: center;
+}
+.shelf-trophy {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: calc(var(--px) * 26);
+  padding: calc(var(--px) * 1);
+  background: transparent;
+  border: calc(var(--px) * 0.8) solid transparent;
+  border-radius: calc(var(--px) * 2);
+  touch-action: manipulation;
+}
+.shelf-trophy.selected {
+  border-color: var(--gold);
+  background: rgba(255, 255, 255, 0.4);
+}
+.shelf-pic {
+  height: calc(var(--px) * 22);
+  width: auto;
+  image-rendering: pixelated;
+}
+.shelf-trophy.locked .shelf-pic {
+  filter: brightness(0) opacity(0.2);
+}
+.shelf-plank {
+  height: calc(var(--px) * 5);
+  background: var(--wood);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-bottom-width: calc(var(--px) * 2.5);
+  border-radius: calc(var(--px) * 1);
+}
+.shelf.gold .shelf-plank {
+  background: #e8b04a;
+  border-color: #8a5a1c;
+}
+.shelf-plate {
+  margin-top: calc(var(--px) * 1.5);
+  padding: 0 calc(var(--px) * 1);
+  font-size: calc(var(--px) * 5);
+  line-height: 1.15;
+  text-align: center;
+  color: var(--wood);
+}
+.shelf-plate.won {
+  color: var(--ink);
+}
+
+.trophy-show {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #3d6b55;
+  border: calc(var(--px) * 1) solid var(--plum);
+  border-radius: calc(var(--px) * 2);
+  box-shadow: inset 0 0 0 calc(var(--px) * 1.5) #2f5644;
+  min-height: 0;
+}
+.trophy-show.gold {
+  background: #6b4f2a;
+  box-shadow: inset 0 0 0 calc(var(--px) * 1.5) #4f391c;
+}
+.trophy-show-pic {
+  height: 55%;
+  width: auto;
+  image-rendering: pixelated;
+}
+.trophy-show.locked .trophy-show-pic {
+  filter: brightness(0) opacity(0.45);
+}
+.trophy-show-base {
+  width: 50%;
+  height: calc(var(--px) * 5);
+  background: #efb877;
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 1);
+}
+.fish-rarity.won {
+  border-color: var(--done);
+  color: var(--done);
+}
+.trophy-progress-title {
+  font-size: calc(var(--px) * 6);
+  color: var(--ink);
+}
+.trophy-progress {
+  display: block;
+  align-self: stretch;
+  flex: none;
+}
+.trophy-left {
+  font-size: calc(var(--px) * 6);
+  color: var(--wood-dark);
+}
+.trophy-info .fish-foot {
+  margin-top: auto;
+}
