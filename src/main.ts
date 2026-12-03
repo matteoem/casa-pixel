@@ -26,7 +26,7 @@ import { provideServices, services } from './services';
 import { mountBadge } from './ui/badge';
 import { mountGiftButton } from './ui/giftButton';
 import { mountQuestHud } from './ui/questHud';
-import { celebrate, floatReward, mountJuice, sparkleBurst } from './ui/juice';
+import { celebrate, floatReward, mountJuice, sparkleBurst, whenNoCelebration } from './ui/juice';
 import { levelForXp } from './core/economy';
 import { cookLevelFor } from './core/cooking';
 import { gameNowOf } from './core/calendar';
@@ -96,12 +96,14 @@ provideServices({
   modals,
   phone: new Phone(hud, modals),
   hud,
-  toast: (text) => {
-    toastEl.textContent = text;
-    toastEl.classList.add('show');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1600);
-  },
+  // after a celebration on screen, not behind it
+  toast: (text) =>
+    void whenNoCelebration().then(() => {
+      toastEl.textContent = text;
+      toastEl.classList.add('show');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1600);
+    }),
   // the "turn the phone" overlay waits for this: the phrase is typed holding the phone upright
   ready: initContent().finally(() => document.body.classList.add('ready')),
 });

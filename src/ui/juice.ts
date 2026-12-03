@@ -58,11 +58,50 @@ export function sparkleBurst(target: Element | { x: number; y: number }, count =
   }
 }
 
-/** Full-screen celebration: rays, sparkles, a big title. Tap (or wait) to continue. */
+/** the celebrations waiting their turn: one at a time */
+let line: Promise<void> = Promise.resolve();
+
+/**
+ * True when nothing else talks or asks: no dialog open, no window (the phone excepted: a
+ * celebration over an app is fine, it sits on top of it).
+ */
+function quiet(root: HTMLElement): boolean {
+  const dialog = root.querySelector('.dialog');
+  if (dialog && !(dialog as HTMLElement).hidden) return false;
+  return !document.querySelector('.veil:not(.veil-phone)');
+}
+
+/** Waits until the screen is free (checked a few times a second). */
+function whenQuiet(root: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => (quiet(root) ? resolve() : window.setTimeout(check, 150));
+    check();
+  });
+}
+
+/** Resolves once no celebration is on screen (a toast waits for it, or it would be lost behind). */
+export function whenNoCelebration(): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => (document.querySelector('.juice-celebrate') ? window.setTimeout(check, 150) : resolve());
+    check();
+  });
+}
+
+/**
+ * Full-screen celebration: rays, sparkles, a big title. Tap (or wait) to continue. Several at
+ * once (a trophy, the full day, a level, all from one scheda) go one after the other, and each
+ * waits for the dialog or window on screen to close: they never pile up over what she is reading.
+ */
 export function celebrate(title: string, subtitle = ''): Promise<void> {
   logEvent('party', title);
   if (!hudRoot) return Promise.resolve();
   const root = hudRoot;
+  const turn = line.then(() => whenQuiet(root)).then(() => showCelebration(root, title, subtitle));
+  line = turn;
+  return turn;
+}
+
+function showCelebration(root: HTMLElement, title: string, subtitle: string): Promise<void> {
   return new Promise((resolve) => {
     sfx.levelUp();
     const box = h('div', 'juice-celebrate', undefined, [
