@@ -134,8 +134,11 @@ function driver(page, browser, since, pageErrors, outDir) {
       else if (cmd === 'key') await page.keyboard.press(KEYS[arg] ?? arg, { delay: 60 });
       else if (cmd === 'walk') {
         const [dir, n] = rest;
+        // a tap towards another direction only turns her (input/walk.ts): turn her first, so
+        // every press is one step
+        await page.evaluate((f) => window.__casa.game.scene.getScene('House').face(f), { U: 'up', D: 'down', L: 'left', R: 'right' }[dir]);
         for (let i = 0; i < Number(n ?? 1); i++) {
-          await page.keyboard.press(KEYS[dir]);
+          await page.keyboard.press(KEYS[dir], { delay: 60 });
           await page.waitForTimeout(260);
         }
       } else if (cmd === 'interact') page.evaluate((a) => window.__casa.interact(a), arg).catch(() => {});

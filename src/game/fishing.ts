@@ -1,10 +1,11 @@
 import { spriteUrl } from '../art/sprites';
+import type { GameState } from '../core/state';
 import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { ALL_RECIPES, RECIPE_BOOK } from '../content/cookbook';
 import { FISH_SPECIES } from '../content/fish';
-import { drawSize, drawSpecies, recordCatch } from '../core/bestiary';
-import { BOOKS, DUPLICATE_COINS, FISH, PIECES_PER_PAGE, TICKET_CASTS, cast, castsLeft, catchFish, drawFish, landed, useFishTicket, withLakePortal, type FishKind } from '../core/books';
+import { drawCatch, drawSize, drawSpecies, recordCatch } from '../core/bestiary';
+import { BOOKS, DUPLICATE_COINS, FISH, PIECES_PER_PAGE, TICKET_CASTS, cast, castsLeft, catchFish, landed, useFishTicket, withLakePortal, type FishKind } from '../core/books';
 import { addQuizAnswers } from '../core/calendar';
 import { cookLevelFor } from '../core/cooking';
 import { buildMixed } from '../core/exam';
@@ -117,17 +118,20 @@ export async function goFishing(): Promise<void> {
   const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
   const forced = dev?.get('pesce') as FishKind | null | undefined;
   const species0 = FISH_SPECIES.find((x) => x.id === dev?.get('specie'));
-  const kind = species0?.kind ?? (forced && forced in FISH ? forced : drawFish(Math.random));
-  const species = species0?.id ?? drawSpecies(kind, Math.random);
+  // the rules of 4/12 (core/draws.ts): never-caught species preferred, a missing legendary after
+  // a long run without one; the count of casts since the last legendary is saved with the cast
+  const drawn = drawCatch(store.state, Math.random);
+  const kind = species0?.kind ?? (forced && forced in FISH ? forced : drawn.kind);
+  const species = species0?.id ?? (kind === drawn.kind ? drawn.species : drawSpecies(kind, Math.random));
   const stage = fishingStage();
   try {
-    await fishFor(kind, species, dev);
+    await fishFor(kind, species, dev, drawn.state.pity);
   } finally {
     stage?.reset();
   }
 }
 
-async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | null): Promise<void> {
+async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | null, pity: GameState['pity']): Promise<void> {
   const { hud, modals } = services();
   const stage = fishingStage();
   const how = await castLine(
@@ -135,7 +139,7 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
     modals,
     kind,
     () => {
-      const next = cast(store.state, now());
+      const next = cast({ ...store.state, pity }, now());
       if (!next) return false;
       store.set(next);
       return true;

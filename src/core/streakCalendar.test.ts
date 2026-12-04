@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { firstReadyPrizeDay, monthView, nextPrize } from './streakCalendar';
-import { applyScheda, FULL_DAY_COINS, newState, type GameState } from './state';
+import { applyScheda, FULL_DAY_COINS, newState, QUIZ_GOAL, type GameState } from './state';
 import { recordAnswers } from './stats';
 import { STREAK_REWARDS } from './streak';
 
@@ -95,7 +95,7 @@ describe('moving between months', () => {
 describe('a full day is a small party', () => {
   it('the day the quizzes and the scheda are both done brings a few coins, once', () => {
     const t = at('2026-12-03');
-    const s0 = recordAnswers(newState(), { '1': { answered: 10, wrong: 0 } }, t);
+    const s0 = recordAnswers(newState(), { '1': { answered: QUIZ_GOAL, wrong: 0 } }, t);
     const r1 = applyScheda(s0, 2, t);
     expect(r1.state.coins - s0.coins).toBe(r1.reward.coins + FULL_DAY_COINS);
     // a second scheda the same day: no second party
@@ -103,7 +103,7 @@ describe('a full day is a small party', () => {
     expect(r2.state.streakDays).toEqual(['2026-12-03']);
     expect(r2.state.coins - r1.state.coins).toBe(r2.reward.coins);
     // the quizzes after the scheda complete it too
-    const r3 = recordAnswers(applyScheda(newState(), 2, t).state, { '1': { answered: 10, wrong: 0 } }, t);
+    const r3 = recordAnswers(applyScheda(newState(), 2, t).state, { '1': { answered: QUIZ_GOAL, wrong: 0 } }, t);
     expect(r3.coins - applyScheda(newState(), 2, t).state.coins).toBe(FULL_DAY_COINS);
   });
 });

@@ -34,6 +34,15 @@ export class Input {
   get aHeld(): boolean {
     return this.aSources.size > 0;
   }
+  /** B held down (keyboard X or the touch button): she runs while it is held. */
+  private readonly bSources = new Set<string>();
+  setBHeld(source: string, held: boolean): void {
+    if (held) this.bSources.add(source);
+    else this.bSources.delete(source);
+  }
+  get bHeld(): boolean {
+    return this.bSources.size > 0;
+  }
   pressB(): void {
     this.bQueued = true;
   }
@@ -100,6 +109,7 @@ export function bindKeyboard(target: Input): void {
       return;
     }
     if (e.code === 'KeyZ') target.setAHeld('key', true);
+    if (e.code === 'KeyX') target.setBHeld('key', true);
     if (e.repeat) return;
     if (e.code === 'KeyZ') target.pressA();
     else if (e.code === 'KeyX') target.pressB();
@@ -107,10 +117,12 @@ export function bindKeyboard(target: Input): void {
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'KeyZ') target.setAHeld('key', false);
+    if (e.code === 'KeyX') target.setBHeld('key', false);
     if (KEY_DIRS[e.code]) target.setDir(`key:${e.code}`, null);
   });
   window.addEventListener('blur', () => {
     target.setAHeld('key', false);
+    target.setBHeld('key', false);
     for (const code of Object.keys(KEY_DIRS)) target.setDir(`key:${code}`, null);
   });
 }

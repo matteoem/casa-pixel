@@ -6,6 +6,7 @@
   --wood: #b86f50;
   --wood-dark: #733e39;
   --gold: #feae34;
+  --heart: #e2574c; /* the hearts of the insect minigame (always with the label "cuori") */
   /* status: still to do / all done (the "Oggi" counter) */
   --todo: #c0533f;
   --done: #5e8a3c;
@@ -2013,6 +2014,7 @@ body {
 #app.cooking .badge,
 #app.cooking .btn-phone,
 #app.cooking .toast,
+#app.cooking .gift-button,
 #app.cooking .tutorial-goal {
   display: none !important;
 }
@@ -5235,4 +5237,167 @@ body.arranging .tutorial-goal {
 }
 .trophy-info .fish-foot {
   margin-top: auto;
+}
+
+/* the Bestiario's insect page: a glass case with grass instead of a tank of water */
+.fish-tank.insect {
+  background: #dfeedd;
+  border-bottom-color: #5e8a3c;
+  box-shadow: inset 0 calc(var(--px) * 1.5) 0 #f3faf1;
+}
+.fish-tank.insect .fish-tank-num { color: #4c6638; }
+
+/* the Zaino: one row per thing she carries */
+.backpack-item { display: flex; align-items: center; gap: 8px; cursor: default; }
+.backpack-pic { width: 32px; height: 32px; flex: none; object-fit: contain; display: grid; place-items: center; font-size: 22px; image-rendering: pixelated; }
+
+/* ---- insect minigame "Segui il volo" (texts over the chase scene) -------------------------- */
+.chase-meters {
+  display: flex;
+  gap: calc(var(--px) * 3);
+  align-items: center;
+}
+
+.chase-life,
+.chase-hearts {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 0.8);
+  padding: calc(var(--px) * 0.8) calc(var(--px) * 2);
+  background: rgba(62, 39, 49, 0.9);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+}
+
+.chase-life.pop,
+.chase-hearts.pop {
+  animation: chase-pop 0.3s ease-out;
+}
+
+@keyframes chase-pop {
+  40% {
+    transform: scale(1.12);
+  }
+}
+
+.chase-label {
+  color: var(--paper);
+  font-size: calc(var(--px) * 4.5);
+  margin-right: calc(var(--px) * 1);
+}
+
+.chase-seg {
+  width: calc(var(--px) * 2.4);
+  height: calc(var(--px) * 4);
+  border-radius: calc(var(--px) * 0.6);
+  background: var(--plum);
+  border: calc(var(--px) * 0.4) solid var(--ink);
+}
+
+.chase-seg.on {
+  background: var(--gold);
+}
+
+.chase-heart {
+  font-size: calc(var(--px) * 5.5);
+  color: var(--paper);
+  line-height: 1;
+}
+
+.chase-heart.on {
+  color: var(--heart);
+}
+
+.chase-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40%;
+  text-align: center;
+  font-size: calc(var(--px) * 12);
+  color: var(--paper-light);
+  text-shadow: calc(var(--px) * 0.6) calc(var(--px) * 0.6) 0 var(--ink);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.chase-banner.show {
+  opacity: 1;
+}
+
+.chase-banner.win {
+  color: var(--gold);
+}
+
+.chase-numbers {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  min-width: 46%;
+}
+
+.chase-row {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--px) * 6);
+  font-size: calc(var(--px) * 6);
+  padding: 0 calc(var(--px) * 4);
+}
+
+/* Segui il volo: the word of every note, small, next to the circle (4/12) */
+.chase-word {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: calc(var(--px) * 9);
+  color: var(--paper-light);
+  /* a dark outline all round (the sprites' outline rule): readable on grass, path and woods */
+  --o: calc(var(--px) * 0.7);
+  text-shadow:
+    var(--o) 0 0 var(--ink), calc(var(--o) * -1) 0 0 var(--ink), 0 var(--o) 0 var(--ink), 0 calc(var(--o) * -1) 0 var(--ink),
+    var(--o) var(--o) 0 var(--ink), calc(var(--o) * -1) var(--o) 0 var(--ink), var(--o) calc(var(--o) * -1) 0 var(--ink),
+    calc(var(--o) * -1) calc(var(--o) * -1) 0 var(--ink), calc(var(--o) * 1.6) calc(var(--o) * 1.6) 0 var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: chase-word 0.5s ease-out forwards;
+}
+
+.chase-word.below {
+  transform: translate(-50%, 0);
+}
+
+@keyframes chase-word {
+  0% { opacity: 0; margin-top: calc(var(--px) * 2); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; margin-top: calc(var(--px) * -4); }
+}
+
+.chase-word.calm {
+  animation-name: chase-word-calm;
+}
+
+@keyframes chase-word-calm {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* the run of "Perfetto!" beside the hearts: 3 lit pips give a heart back (4/12) */
+.chase-streak-label {
+  margin-left: calc(var(--px) * 2);
+}
+
+.chase-pip {
+  width: calc(var(--px) * 2.4);
+  height: calc(var(--px) * 2.4);
+  border-radius: 50%;
+  border: calc(var(--px) * 0.5) solid var(--paper);
+  opacity: 0.6;
+}
+
+.chase-pip.on {
+  background: var(--gold);
+  border-color: var(--gold);
+  opacity: 1;
 }

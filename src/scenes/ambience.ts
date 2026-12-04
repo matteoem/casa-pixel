@@ -203,13 +203,16 @@ export function ivy(img: Phaser.GameObjects.Image, keys: readonly [string, strin
 }
 
 /** A tuft of grass on the meadow, bending in the wind (three little blades, leaf ramp). */
-export function grassTuft(a: Ambience, x: number, y: number, depth: number): Swayer {
-  const keys = tuftTextures(a.scene);
+export function grassTuft(a: Ambience, x: number, y: number, depth: number, kind: 'grass' | 'wheat' = 'grass'): Swayer {
+  const keys = tuftTextures(a.scene, kind);
   const img = a.add(a.scene.add.image(Math.round(x), Math.round(y), keys[0]).setOrigin(0.5, 1).setDepth(depth));
   return { x, pose: (k) => img.active && img.setTexture(keys[k]) };
 }
 
-function tuftTextures(scene: Phaser.Scene): [string, string, string] {
+/** the colours of a tuft: lit tip, blade, root (grass: the leaf ramp; wheat: golden, with its ear) */
+const TUFT = { grass: ['#6fae4c', '#44833c', '#2a5732'], wheat: ['#f6df85', '#ddb33f', '#a8822a'] } as const;
+
+function tuftTextures(scene: Phaser.Scene, kind: 'grass' | 'wheat'): [string, string, string] {
   // four blades from a shared root; in the wind the tips lean k pixels, the roots stay
   // (leaf ramp of art/ramps.ts: F lit tip, D blade, S root)
   const W = 12;
@@ -221,7 +224,8 @@ function tuftTextures(scene: Phaser.Scene): [string, string, string] {
     { x: 9, h: 4 },
   ];
   return ([0, 1, 2] as const).map((k) => {
-    const key = `tuft-${k}`;
+    const key = kind === 'grass' ? `tuft-${k}` : `tuft-${kind}-${k}`;
+    const [tip, blade, root] = TUFT[kind];
     if (scene.textures.exists(key)) return key;
     const c = document.createElement('canvas');
     c.width = W;
@@ -230,11 +234,11 @@ function tuftTextures(scene: Phaser.Scene): [string, string, string] {
     for (const b of blades) {
       for (let y = H - b.h; y < H; y++) {
         const lean = Math.round((k * (H - 1 - y)) / (H - 1));
-        g.fillStyle = y === H - b.h ? '#6fae4c' : y === H - 1 ? '#2a5732' : '#44833c';
+        g.fillStyle = y <= H - b.h + (kind === 'wheat' ? 1 : 0) ? tip : y === H - 1 ? root : blade;
         g.fillRect(b.x + lean, y, 1, 1);
       }
     }
-    g.fillStyle = '#2a5732';
+    g.fillStyle = root;
     g.fillRect(3, H - 1, 7, 1);
     scene.textures.addCanvas(key, c);
     return key;
@@ -383,4 +387,40 @@ export function waterGlints(a: Ambience, spots: () => { x: number; y: number }, 
 export function floatOnWater(a: Ambience, img: Phaser.GameObjects.Image): void {
   if (a.calm) return;
   a.scene.tweens.add({ targets: img, y: img.y + 1, duration: rand(1100, 1600), delay: rand(0, 900), yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [1] });
+}
+
+/**
+ * Rings on the water: now and then, here and there, a little ring opens on the surface and fades
+ * (a fish under it, a drop). One pixel thick, whole pixels, a few at a time.
+ */
+export function ripples(a: Ambience, spots: () => { x: number; y: number }, n: number, depth: number): void {
+  if (a.calm) return;
+  for (let i = 0; i < n; i++) {
+    const g = a.add(a.scene.add.graphics().setDepth(depth));
+    const k = { r: 0 };
+    const again = () => {
+      if (!g.active) return;
+      const p = spots();
+      const x = Math.round(p.x);
+      const y = Math.round(p.y);
+      a.scene.tweens.add({
+        targets: k,
+        r: 1,
+        duration: rand(1400, 1900),
+        delay: rand(2500, 7000),
+        onUpdate: () => {
+          // wide and flat (seen from above at an angle), from 2 to 10 px across
+          const w = 2 + Math.round(k.r * 8);
+          const h = Math.max(1, Math.round(w / 3));
+          g.clear().lineStyle(1, 0xcdeff2, 0.7 * (1 - k.r)).strokeEllipse(x, y, w, h);
+        },
+        onComplete: () => {
+          g.clear();
+          k.r = 0;
+          again();
+        },
+      });
+    };
+    again();
+  }
 }

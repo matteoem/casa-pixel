@@ -2,7 +2,7 @@ import type { PieceSprite } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Dir } from '../input/input';
 
-export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro' | 'lago';
+export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro' | 'lago' | 'museo' | `museo${string}`;
 
 /** Key into the flavour/interaction texts (src/content). */
 export type InteractionId = string;
@@ -30,6 +30,14 @@ export interface RoomDef {
   /** a rectangle of water (x1, y1 excluded): not walkable, A facing it is `waterInteract` */
   readonly water?: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
   readonly waterInteract?: InteractionId;
+  /**
+   * An outdoor map with no walls (the lake): one character per tile, rows of `width` characters.
+   * 'T' is forest (she cannot go), 'w' and 'r' are water; the other letters are ground of some
+   * kind (content/lake.ts). With it the room has no back wall and no frame: the forest closes it.
+   */
+  readonly terrain?: readonly string[];
+  /** patches of another floor (x1, y1 excluded), the later ones over the earlier: the corners of the museum */
+  readonly areas?: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly floor: readonly TileKey[] }[];
 }
 
 /**
@@ -93,4 +101,6 @@ export interface Placement {
   readonly fixed?: boolean;
   /** Colour variant (a ramp swap of the sprite), chosen in the arrange mode. */
   readonly tint?: string;
+  /** a museum case: the creature it shows (world/museum.ts) */
+  readonly exhibit?: string;
 }

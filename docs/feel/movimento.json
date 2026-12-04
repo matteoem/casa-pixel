@@ -1,0 +1,82 @@
+{
+  "contract_version": 1,
+  "mechanic": {
+    "name": "walking, turning on the spot and running",
+    "build": "Casa Pixel dev server (Vite, port 5179), main working tree, 2026-12-03",
+    "scene": "HouseScene, every room; checked on the lake map (51x41 tiles, camera following her)",
+    "target_devices": [
+      "phone in landscape, touch D-pad and B button",
+      "desktop browser, keyboard arrows and X as B"
+    ],
+    "network_state": "offline single-player simulation",
+    "camera": "top-down camera following her, clamped to the room"
+  },
+  "goal": "Let her face a tile without stepping onto it (a tap turns, a hold walks) and cross the big maps faster while B is held, without changing collision, doors, interactions or what A does.",
+  "baseline": {
+    "capture": "Headless Edge driven by tools/_feel.mjs (keyboard down/up with timestamps), tile and facing read from the scene after each input.",
+    "observations": [
+      "Any press of a direction turned her and started a 170 ms step in the same read, so facing an adjacent tile needed a detour.",
+      "Holding a direction for one second moved her 6 tiles.",
+      "B held had no effect outside dialogs and menus."
+    ],
+    "measured_stages": ["input read", "simulation decision", "trusted state change"],
+    "inferred_stages": ["player intent", "perceived precision"]
+  },
+  "response_chain": [
+    { "stage": "intent", "owner": "player", "evidence": "Request: face the insect's tile without walking through it; run on the bigger maps.", "status": "observed" },
+    { "stage": "input", "owner": "src/input/input.ts", "evidence": "Directions are held per source; B gains a held state (keyboard X, touch B) beside its press.", "status": "measured" },
+    { "stage": "simulation", "owner": "src/input/walk.ts nextMove", "evidence": "Unit tests: a tap turns, a hold past TURN_HOLD_MS steps, towards the facing direction it steps at once, a change mid-walk keeps walking.", "status": "measured" },
+    { "stage": "state", "owner": "HouseScene.tryStep", "evidence": "Tile after a 50 ms tap to the left: unchanged, facing left.", "status": "measured" },
+    { "stage": "render", "owner": "HouseScene step tween", "evidence": "Step tween 170 ms walking, 95 ms running; the two-frame step animation keeps its half-step swap.", "status": "measured" },
+    { "stage": "feedback", "owner": "sfx.step and the facing frame", "evidence": "Turning shows the standing frame of the new direction at once; each step still plays its sound.", "status": "observed" },
+    { "stage": "recovery", "owner": "nextMove REST", "evidence": "Releasing the direction resets the hold; the next tap towards another direction turns again (unit test).", "status": "measured" }
+  ],
+  "primary_hypothesis": {
+    "weak_link": "state-machine gating between turning and walking",
+    "problem": "Turning and stepping were one action, so a precise facing was impossible without moving.",
+    "change": "Gate the first step towards a new direction behind a short hold (TURN_HOLD_MS = 110 ms); steps towards the facing direction and steps while already walking are not delayed.",
+    "expected_signal": "A tap faces the neighbouring tile; walking still starts at once when she already faces that way.",
+    "falsifier": "Walking feels delayed in normal play, or taps meant as steps only turn her too often.",
+    "competing_explanation": "The insect could instead block her tile; turning on the spot solves the facing for every object, not only insects."
+  },
+  "event_channels": [
+    { "event": "turn on the spot", "importance": "routine", "channels": ["standing frame of the new direction"], "necessary_information": "Which tile she faces now (what A will examine).", "accessibility_alternative": "No motion involved: the facing frame is static." },
+    { "event": "run", "importance": "routine", "channels": ["shorter step", "faster step animation", "step sound per tile"], "necessary_information": "She moves faster while B is held.", "accessibility_alternative": "With Meno animazioni the step is the same tween; nothing flashes or shakes." }
+  ],
+  "safety": {
+    "simulation_truth": "Collision, doors, water, interactions and saves are unchanged: running only shortens the tween of a normal step; a step still ends on a tile.",
+    "input_policy": "No input lock added. A press of B is still consumed as before (dialogs and menus); B held only matters while she walks. Running is off while vacuuming and slowed when she is tired (three days away).",
+    "return_to_rest": "Releasing the direction resets the hold state; releasing B returns to the walking step at the next step; window blur releases X.",
+    "multiplayer_authority": "Not applicable: offline single player."
+  },
+  "accessibility": {
+    "settings": [
+      { "control": "Meno animazioni", "affected_channels": ["insect twinkle"], "behavior": "The twinkle over a catchable insect stays still but visible; movement timing is the same.", "persistence": "The existing setting in Impostazioni." }
+    ],
+    "redundant_signals": "A catchable insect has a halo and a twinkle (shape), not colour alone; turning is shown by the facing frame, not by colour or sound."
+  },
+  "comparison": {
+    "control": "Before: every press steps; B held does nothing.",
+    "variant": "After: tap turns, hold walks, B held runs.",
+    "matched_conditions": ["same lake map and start tile", "same keyboard path in headless Edge", "same ?veloce parameters"],
+    "repetition_basis": "Unit tests on nextMove for tap, hold, same-direction, mid-walk change and release; one scripted in-game run for tap and for one second walking versus running.",
+    "acceptance": [
+      "A 50 ms tap towards another direction turns her without moving.",
+      "One second held: 6 tiles walking, at least 1.5 times as many running (measured 11).",
+      "The pilot's walk command still makes exactly one step per press."
+    ]
+  },
+  "performance": {
+    "budgets": "No new per-frame work beyond one pure function call when she is still.",
+    "basis": "Same scene objects; the insect twinkle adds one image and one tween per insect out (three at most).",
+    "measurement": "check-monkey for stalls; frame pacing not profiled."
+  },
+  "decisions": [
+    { "decision": "TURN_HOLD_MS 110 ms", "basis": "Shorter than a walking step (170 ms), long enough for a deliberate tap; to be tuned on her phone.", "owner": "developer" },
+    { "decision": "Running step 95 ms", "basis": "About twice the walk; the 51x41 lake crosses in about 5 seconds instead of 9.", "owner": "developer" }
+  ],
+  "route_out": {
+    "next_owner": "developer, on the phone",
+    "reason": "Tap timing on a touch D-pad differs from keys: if taps feel sluggish or turn too often, only TURN_HOLD_MS changes."
+  }
+}

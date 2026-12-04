@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { missedDays, neglectOf, spoil, todayGoal } from './daily';
-import { applyScheda, newState, type GameState } from './state';
+import { applyScheda, newState, QUIZ_GOAL, type GameState } from './state';
 import { recordAnswers } from './stats';
 
 const at = (day: string, hour = 18) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`);
-const quizzes = (s: GameState, day: string, n = 10) => recordAnswers(s, { '1': { answered: n, wrong: 0 } }, at(day));
+const quizzes = (s: GameState, day: string, n = QUIZ_GOAL) => recordAnswers(s, { '1': { answered: n, wrong: 0 } }, at(day));
 const scheda = (s: GameState, day: string) => applyScheda(s, 2, at(day)).state;
 const fullDay = (s: GameState, day: string) => scheda(quizzes(s, day), day);
 
-describe('the day goal: 10 quizzes and a scheda, both on the same real day', () => {
+describe('the day goal: the quizzes and a scheda, both on the same real day', () => {
   it('counts the quizzes and sees the scheda', () => {
     let s = quizzes(newState(), '2026-12-03', 6);
     expect(todayGoal(s, at('2026-12-03'))).toEqual({ quizzes: 6, scheda: false, done: false });
-    s = scheda(quizzes(s, '2026-12-03', 4), '2026-12-03');
-    expect(todayGoal(s, at('2026-12-03'))).toEqual({ quizzes: 10, scheda: true, done: true });
+    s = scheda(quizzes(s, '2026-12-03', QUIZ_GOAL - 6), '2026-12-03');
+    expect(todayGoal(s, at('2026-12-03'))).toEqual({ quizzes: QUIZ_GOAL, scheda: true, done: true });
   });
   it('the streak now counts only full days (quizzes alone are not enough any more)', () => {
     const s = quizzes(newState(), '2026-12-03');

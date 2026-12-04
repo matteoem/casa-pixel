@@ -61,7 +61,7 @@ export interface ContentBundle {
   readonly shop?: readonly ShopItem[];
   /** music tracks: encrypted mp3 files in public/music; price 0 = free */
   // `gift`: a present (a streak prize): hidden from the shop and the track list until it is hers
-  readonly music?: readonly { readonly id: string; readonly title: string; readonly price: number; readonly file: string; readonly gift?: boolean }[];
+  readonly music?: readonly { readonly id: string; readonly title: string; readonly price: number; readonly file: string; readonly gift?: boolean; /** a place track (core/placeMusic.ts): on sale once heard there */ readonly place?: boolean }[];
   /** the online backup's token (fine-grained, only the saves repo): sealed, never in the public code */
   readonly backup?: { readonly token: string };
   /** the personal subtitle of the title screen (the public one is in the code) */

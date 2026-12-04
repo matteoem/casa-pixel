@@ -7,6 +7,14 @@ import { PLAYER_SHEET_KEY, furnitureTexture } from '../art/textures';
 import { hasSprite } from '../art/sprites';
 import type { TileKey } from '../art/tiles';
 import { GAME_HEIGHT, GAME_WIDTH, SCREEN_TILES_H, SCREEN_TILES_W, TILE_SIZE as T, WALL_ROWS } from '../config';
+import { cameraFor, roomOrigin } from '../world/camera';
+import { nextMove, REST, type Hold } from '../input/walk';
+import { groundAt, paintLake } from '../art/lakeGround';
+
+const SCREEN_TILES = { w: SCREEN_TILES_W, h: SCREEN_TILES_H };
+const SCREEN_PX = { w: GAME_WIDTH, h: GAME_HEIGHT };
+/** the camera keeps her middle, not her feet, in the middle of the screen */
+const HEAD = 12;
 import { FLAVOR } from '../content/flavor';
 import { lightingAt, roomLighting, type Lighting } from '../core/lighting';
 import { sfx, vacuumHum } from '../audio/sfx';
@@ -18,6 +26,7 @@ import { content } from '../content/bundle';
 import { receiveGifts } from '../core/shop';
 import { greet, houseCleaned, interact, maybeEvent, pendingQuestObjects } from '../game/interactions';
 import { setKitchenLauncher } from '../game/kitchen';
+import { setChaseLauncher, type ChaseResult } from '../game/chase';
 import { christmasWelcomeIfDue, introIfNeeded, runTutorial } from '../game/onboarding';
 import { emit, on } from '../game/signals';
 import { maybeVisit, meetGuest, sheetFor } from '../game/visits';
@@ -27,24 +36,35 @@ import { inBox, ornamentOf, TREE_SPRITE } from '../core/ornaments';
 /** The Christmas lights: the coloured ones twinkle in turns, the warm ones breathe. */
 const LIGHT_STRANDS: Readonly<Record<string, 'chase' | 'breathe'>> = { 'gen:xmasLights': 'chase', 'gen:fairyLightsBlue': 'chase', 'gen:fairyLights': 'breathe', 'gen:fairyLightsLong': 'breathe' };
 import { music } from '../audio/music';
+import { hearTrack, PLACES } from '../core/placeMusic';
 import { gameNow, now, store } from '../game/store';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
-import { DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable, isWater } from '../world/geometry';
+import { covers, DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable, isWater } from '../world/geometry';
+import { caseFor, CORNERS, MUSEUM_ARRIVE, MUSEUM_ENTRANCE, swimBox } from '../world/museum';
+import { CRACK_SPOT } from '../world/rooms';
+import { creaturePx } from '../content/museum';
+import { atCrack, leaveMuseum, lookAtCase, readPlaque, museumWelcome, talkToGuide, talkToWorker } from '../game/museum';
+import { spriteKey } from '../art/sprites';
 import { composeRoom, homeOf } from '../core/home';
 import { setArrangeLauncher, setRoomGetter } from '../game/arrange';
 import { ArrangeMode } from './ArrangeMode';
-import { GOLD_PEDESTALS, HALL_ARRIVE, HALL_PEDESTALS, pedestalDx, pedestalDy, ROOMS, startPosition } from '../world/rooms';
+import { GOLD_PEDESTALS, HALL_ARRIVE, HALL_PEDESTALS, INSECT_SPOTS, pedestalDx, pedestalDy, ROOMS, startPosition } from '../world/rooms';
 import { PORTAL, PORTAL_SPOT, TROPHIES } from '../core/trophies';
 import type { PieceSprite } from '../art/furniture';
 import { lessMotionNow } from '../game/motion';
 import { setFishingStage } from '../game/fishingCast';
 import { LakeStage } from './fishingStage';
+import { insectsOut } from '../core/insects';
+import { INSECTS } from '../content/insects';
+import { huntInsect, FIELD_HALO, fieldTexture, insectTexture } from '../game/insects';
 import { mealDue } from '../core/calendar';
-import { butterflies, clothes, cloudShadows, fireflies, flame, floatOnWater, grassTuft, ivy, nightGlass, steam, sunPatch, swirl, waterGlints, wind, type Ambience, type Swayer } from './ambience';
+import { butterflies, clothes, cloudShadows, fireflies, flame, floatOnWater, grassTuft, ivy, nightGlass, ripples, steam, sunPatch, swirl, waterGlints, wind, type Ambience, type Swayer } from './ambience';
 import type { Door, Placement, RoomDef, RoomId } from '../world/types';
 
 const STEP_MS = 170;
+/** a step running (B held): about twice as fast */
+const RUN_MS = 95;
 /** her breathing while standing still: one breath every BREATH_MS (tired: BREATH_TIRED_MS) */
 const BREATH_MS = 2500;
 const BREATH_TIRED_MS = 4000;
@@ -62,6 +82,7 @@ const FLAMES: Readonly<Record<string, { always?: boolean; color?: number; ember?
   'gen:candleJar': {},
 };
 const GLASS_DOOR = 'gen:slidingGlass';
+const ANT_CRACK = 'gen:antCrack';
 const DRYING_RACK = 'gen:dryingRack';
 /** the clothes under the drying rack's bar (its picture's pixels): they sway, the rack does not */
 const CLOTHES = { x0: 7, x1: 42, y0: 14, y1: 29 };
@@ -69,6 +90,8 @@ const CLOTHES = { x0: 7, x1: 42, y0: 14, y1: 29 };
 const IVY = ['tile:hedgeMid', 'tile:hedgeMidWind1', 'tile:hedgeMidWind2'] as const;
 /** pieces floating on the lake: they rock with the water */
 const FLOATING: ReadonlySet<string> = new Set(['gen:lakeLily', 'gen:lakeBoat']);
+/** what the wind moves at the lake: how much of the drawing, from the top (the crown, the tips of the reeds) */
+const SWAYS: Readonly<Record<string, number>> = { 'gen:shoreReeds': 0.6, 'gen:lakeReeds': 0.6, 'gen:shoreOak': 0.55, 'gen:shoreBirch': 0.5, 'gen:lakePine': 0.5, 'gen:shoreLemonTree': 0.5 };
 
 /** Where bought things are delivered: just inside the courtyard gate. */
 const PARCEL_ROOM = 'cortile';
@@ -111,6 +134,8 @@ interface LoadedRoom {
   regionY: number;
   /** the dusty tiles ("x,y") still to vacuum, with their drawing */
   dust: Map<string, Phaser.GameObjects.Image>;
+  /** the insect out on this shore ("x,y" -> its id), caught with A */
+  insects: Map<string, string>;
 }
 
 /** Plants droop when she stays away. */
@@ -169,6 +194,7 @@ export class HouseScene extends Phaser.Scene {
     this.playerShadow = this.add.image(0, 0, this.shadowTexture(12, 5)).setOrigin(0.5, 0.5).setAlpha(0.35).setDepth(DEPTH_SHADOW + 1);
     this.player = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 'down-0').setOrigin(0.5, 1);
     this.placePlayer(start.x, start.y, start.facing);
+    this.follow();
     this.vacuumImg = this.add.image(0, 0, this.vacuumTexture('down')).setVisible(false);
     this.mountVacuumHud();
     setVacuumHolder({ holding: () => this.vacuumOn, take: () => this.takeVacuum(), putAway: () => this.putAwayVacuum() });
@@ -220,7 +246,8 @@ export class HouseScene extends Phaser.Scene {
       })
       .then(() => this.loadPosterTextures())
       .then(() => introIfNeeded())
-      .then(() => music.start(store.state.owned))
+      .then(() => music.start(store.state.owned, this.room.def.id))
+      .then(() => this.heardHere())
       .finally(() => {
         this.busy = false;
         // first time: the tutorial guides her while she plays; afterwards the usual greeting
@@ -243,6 +270,20 @@ export class HouseScene extends Phaser.Scene {
             onDone: (stars: number[] | null) => {
               this.scene.resume();
               resolve(stars);
+            },
+          });
+        }),
+    );
+    // the insect minigame, the same way: the house waits, paused
+    setChaseLauncher(
+      (req) =>
+        new Promise((resolve) => {
+          this.scene.pause();
+          this.scene.launch('Chase', {
+            ...req,
+            onDone: (r: ChaseResult) => {
+              this.scene.resume();
+              resolve(r);
             },
           });
         }),
@@ -298,7 +339,7 @@ export class HouseScene extends Phaser.Scene {
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
     const c = store.state.calendar;
-    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode + `|${store.state.visit?.guest ?? ''}:${store.state.visit?.stage ?? ''}`;
+    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode + `|${store.state.visit?.guest ?? ''}:${store.state.visit?.stage ?? ''}|${store.state.insectsTaken?.ids.length ?? 0}`;
   }
 
   private updateHint(): void {
@@ -308,7 +349,8 @@ export class HouseScene extends Phaser.Scene {
       const { dx, dy } = DELTA[this.facing];
       const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
       const guestThere = this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy;
-      show = Boolean((id && id !== 'muro') || guestThere);
+      const bug = this.room.insects.has(`${this.tx + dx},${this.ty + dy}`);
+      show = Boolean((id && id !== 'muro') || guestThere || bug);
     }
     this.hint.setVisible(show);
     if (show) this.hint.setPosition(this.player.x, this.player.y - this.player.height - 1);
@@ -352,6 +394,95 @@ export class HouseScene extends Phaser.Scene {
         ctx.fillRect(x, y, 1, 1);
       }
     }));
+    this.textures.addCanvas(key, c);
+    return key;
+  }
+
+  /**
+   * A creature in its museum case (world/museum.ts): moving inside the glass (or over an open
+   * display) at its museum size; a "?" while the ants have not shown it yet.
+   */
+  private showExhibit(id: string, img: Phaser.GameObjects.Image, add: <O extends Phaser.GameObjects.GameObject>(o: O) => O): void {
+    const c = caseFor(id);
+    // the drawing's top-left corner: the case's water is measured from there
+    const ox = Math.round(img.x - img.displayOriginX);
+    const oy = Math.round(img.y - img.displayOriginY);
+    const depth = img.depth + 0.1;
+    if (!store.state.museum.shown.includes(id)) {
+      add(this.add.image(ox + (c.inside.x0 + c.inside.x1) / 2, oy + (c.inside.y0 + c.inside.y1) / 2, this.questionTexture()).setDepth(depth).setAlpha(0.8));
+      return;
+    }
+    const bug = INSECTS.find((i) => i.id === id);
+    // fish: the museum drawing (two poses), the Bestiario one if it is missing
+    const museum = this.textures.exists(spriteKey('museum', id));
+    const tex = bug
+      ? insectTexture(this, id, bug.family)
+      : { a: museum ? spriteKey('museum', id) : spriteKey('fish', id), b: this.textures.exists(spriteKey('museum', `${id}-2`)) ? spriteKey('museum', `${id}-2`) : null };
+    if (!this.textures.exists(tex.a)) return;
+    const pic = add(this.add.image(0, 0, tex.a).setDepth(depth));
+    // the museum drawings are cut to the size they are shown at (they fit their case's water):
+    // never scaled, or the pixels of the two poses would come out uneven
+    if (!bug && !museum) pic.setScale(Math.max(1, Math.floor(creaturePx(id) / Math.max(pic.width, pic.height))));
+    const sizeOf = (key: string) => {
+      const f = this.textures.getFrame(key);
+      return { w: f.width * pic.scaleX, h: f.height * pic.scaleY };
+    };
+    const a = sizeOf(tex.a);
+    const b = tex.b ? sizeOf(tex.b) : a;
+    const box = swimBox(c, { w: Math.max(a.w, b.w), h: Math.max(a.h, b.h) });
+    // where its middle is now (moves smoothly); drawn with its corner on a whole pixel
+    const at = { x: (box.left + box.right) / 2, y: box.y };
+    const draw = () => {
+      pic.setPosition(ox + Math.round(at.x - pic.displayWidth / 2) + pic.displayWidth / 2, oy + Math.round(at.y - pic.displayHeight / 2) + pic.displayHeight / 2);
+    };
+    draw();
+    let frame = 0;
+    if (tex.b)
+      add(
+        this.time.addEvent({
+          delay: 280,
+          loop: true,
+          callback: () => {
+            pic.setTexture((frame ^= 1) ? tex.b! : tex.a);
+            draw();
+          },
+        }) as unknown as Phaser.GameObjects.GameObject,
+      );
+    if (lessMotionNow()) return;
+    // swimming (or flying) from side to side in its water, turning at each end, bobbing a little
+    const room = box.right - box.left;
+    if (room >= 2) {
+      at.x = box.left;
+      add(
+        this.tweens.add({
+          targets: at,
+          x: box.right,
+          duration: 1800 + room * 60,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.inOut',
+          onUpdate: draw,
+          onYoyo: () => pic.setFlipX(true),
+          onRepeat: () => pic.setFlipX(false),
+        }) as unknown as Phaser.GameObjects.GameObject,
+      );
+    }
+    // the bob stays inside the water: half a pixel of margin each way is not enough, so only down
+    const bob = Math.min(2, Math.floor(c.inside.y1 - (box.y + Math.max(a.h, b.h) / 2)));
+    if (bob >= 1) add(this.tweens.add({ targets: at, y: box.y + bob, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', onUpdate: draw }) as unknown as Phaser.GameObjects.GameObject);
+  }
+
+  /** The "?" on an empty museum case. */
+  private questionTexture(): string {
+    const key = 'hint:question';
+    if (this.textures.exists(key)) return key;
+    const rows = ['.####.', '##..##', '....##', '...##.', '..##..', '..##..', '......', '..##..', '..##..'];
+    const c = document.createElement('canvas');
+    c.width = 6;
+    c.height = 9;
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    ctx.fillStyle = '#fff4dc';
+    rows.forEach((r, y) => [...r].forEach((ch, x) => ch === '#' && ctx.fillRect(x, y, 1, 1)));
     this.textures.addCanvas(key, c);
     return key;
   }
@@ -421,6 +552,19 @@ export class HouseScene extends Phaser.Scene {
       if (spot) extra.push({ sprite: 'gen:parcelClosed', x: spot.x, y: spot.y, interact: 'pacco' });
     }
     return extra.length ? { ...def, placements: [...def.placements, ...extra] } : def;
+  }
+
+  /** The music of the room she walked into (core/placeMusic.ts: the places have their own). */
+  private musicHere(): void {
+    void music.enter(this.room.def.id, store.state.owned);
+    this.heardHere();
+  }
+
+  /** Hearing a place's track in its place puts it on sale in the shop (once). */
+  private heardHere(): void {
+    if (music.choice !== PLACES) return;
+    const next = hearTrack(store.state, this.room.def.id);
+    if (next !== store.state) store.set(next);
   }
 
   /** Rebuilds the current room in place (e.g. after buying a poster). */
@@ -547,6 +691,7 @@ export class HouseScene extends Phaser.Scene {
     this.seeThroughHud();
     this.updateHint();
     if (this.sliding) return;
+    this.follow();
     const { dialog, modals, phone } = services();
     if (dialog.isOpen) {
       if (input.consumeA() || input.consumeB()) dialog.advance();
@@ -588,9 +733,15 @@ export class HouseScene extends Phaser.Scene {
       this.interact();
       return;
     }
-    const dir = input.dir;
-    if (dir) this.tryStep(dir);
+    // a tap turns her on the spot, holding walks (input/walk.ts)
+    const move = nextMove(this.hold, input.dir, this.facing, this.time.now);
+    this.hold = move.hold;
+    if (move.act === 'turn' && input.dir) this.face(input.dir);
+    else if (move.act === 'step' && input.dir) this.tryStep(input.dir);
   }
+
+  /** the direction held, as the last read saw it (tap or hold) */
+  private hold: Hold = REST;
 
   // --- movement -----------------------------------------------------------------
 
@@ -619,8 +770,9 @@ export class HouseScene extends Phaser.Scene {
     const to = this.worldOf(nx, ny);
     this.shadeFor(nx, ny);
     this.player.setDepth(Math.max(this.player.y, to.y) + 0.1);
-    // three days away: she drags her feet
-    const ms = this.neglect === 3 ? Math.round(STEP_MS * 1.4) : STEP_MS;
+    // three days away: she drags her feet; B held: she runs (not while vacuuming)
+    const running = input.bHeld && !this.vacuumOn;
+    const ms = this.neglect === 3 ? Math.round(STEP_MS * (running ? 0.9 : 1.4)) : running ? RUN_MS : STEP_MS;
     this.time.delayedCall(ms / 2, () => this.player.setFrame(`${this.facing}-0`));
     this.tweens.add({
       targets: this.player,
@@ -654,12 +806,20 @@ export class HouseScene extends Phaser.Scene {
       void meetGuest().finally(() => (this.busy = false));
       return;
     }
+    const bug = this.room.insects.get(`${this.tx + dx},${this.ty + dy}`);
+    if (bug) {
+      this.busy = true;
+      void huntInsect(bug)
+        .then(() => this.refreshRoom())
+        .finally(() => (this.busy = false));
+      return;
+    }
     const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
     if (!id) return;
     if (id === 'portale') return this.teleport('grotta', HALL_ARRIVE.x, HALL_ARRIVE.y, 'down');
     if (id === 'portaleRitorno') return this.backThrough(PORTAL, PORTAL_SPOT);
     if (id === 'portaleLago') {
-      this.teleport('lago', LAKE_ARRIVE.x, LAKE_ARRIVE.y, 'up');
+      this.teleport('lago', LAKE_ARRIVE.x, LAKE_ARRIVE.y, 'down');
       // the first time: he explains the lake, once she is there
       this.time.delayedCall(900, () => {
         this.busy = true;
@@ -668,12 +828,68 @@ export class HouseScene extends Phaser.Scene {
       return;
     }
     if (id === 'portaleLagoRitorno') return this.backThrough(LAKE_PORTAL, LAKE_PORTAL_SPOT);
+    // the ants' museum (game/museum.ts)
+    const museum = this.museumAction(id, this.tx + dx, this.ty + dy);
+    if (museum) {
+      this.busy = true;
+      void museum.finally(() => (this.busy = false));
+      return;
+    }
     this.busy = true;
     void interact(id)
       .then(() => emit('interacted'))
       .then(() => maybeEvent())
       .then(() => maybeVisit())
       .finally(() => (this.busy = false));
+  }
+
+  /** The crack, the cases, the guide ant, the way home: null for anything else. */
+  private museumAction(id: string, x: number, y: number): Promise<void> | null {
+    if (id === 'fessura') return atCrack().then((go) => (go ? this.shrinkInto() : undefined));
+    // the way home: the arch of the entrance, or the crack at the far end of a hall
+    if (id === 'uscitaMuseo' || id === 'fessuraMuseo') return leaveMuseum().then((go) => (go ? this.growOut() : undefined));
+    if (id === 'formicaGuida') return talkToGuide();
+    if (id.startsWith('formicaMuseo:')) return talkToWorker(id.slice('formicaMuseo:'.length));
+    if (id === 'targaSala') {
+      const corner = CORNERS[this.room.def.id]?.find((c) => x >= c.x0 && x < c.x1 && y >= c.y0 && y < c.y1);
+      return corner ? readPlaque(corner.hall) : null;
+    }
+    if (id === 'vetrina') {
+      const p = this.room.def.placements.find((q) => q.exhibit && covers(q, x, y));
+      return p?.exhibit ? lookAtCase(p.exhibit) : null;
+    }
+    return null;
+  }
+
+  /** She eats the portion: she shrinks to nothing in front of the crack and is in the museum. */
+  private shrinkInto(): Promise<void> {
+    return new Promise((resolve) => {
+      sfx.sparkle();
+      const done = () => {
+        this.teleport(MUSEUM_ENTRANCE, MUSEUM_ARRIVE.x, MUSEUM_ARRIVE.y, 'down', () => {
+          this.player.setScale(1);
+          this.busy = true;
+          void museumWelcome().finally(() => {
+            this.busy = false;
+            resolve();
+          });
+        });
+      };
+      if (lessMotionNow()) return done();
+      this.tweens.add({ targets: this.player, scaleX: 0.15, scaleY: 0.15, duration: 700, ease: 'Back.easeIn', onComplete: done });
+    });
+  }
+
+  /** Out of the museum: back in the kitchen in front of the crack, growing back to her size. */
+  private growOut(): Promise<void> {
+    return new Promise((resolve) => {
+      this.teleport(CRACK_SPOT.room, CRACK_SPOT.x, CRACK_SPOT.y, 'down', () => {
+        if (lessMotionNow()) return resolve();
+        this.player.setScale(0.15);
+        sfx.sparkle();
+        this.tweens.add({ targets: this.player, scaleX: 1, scaleY: 1, duration: 600, ease: 'Back.easeOut', onComplete: () => resolve() });
+      });
+    });
   }
 
   // --- rooms -------------------------------------------------------------------
@@ -685,12 +901,18 @@ export class HouseScene extends Phaser.Scene {
     const dir = exitDirection(this.room.def, door);
     const cam = this.cameras.main;
     const { dx, dy } = DELTA[dir];
-    const regionX = cam.scrollX + dx * GAME_WIDTH;
-    const regionY = cam.scrollY + dy * GAME_HEIGHT;
+    // the next room's region, just past the edge of the screen on the way out (a big room going
+    // left or up ends there); across the way out, lined up so that the camera only slides along it
+    const size = { w: target.width * T, h: target.height * T };
+    const view = cameraFor(size, SCREEN_PX, { x: door.arrive.x * T + T / 2, y: (door.arrive.y + 1) * T - HEAD });
+    const along = (scroll: number, d: number, screen: number, room: number) => (d > 0 ? scroll + screen : scroll - Math.max(screen, room));
+    const regionX = dx ? along(cam.scrollX, dx, GAME_WIDTH, size.w) : cam.scrollX - view.x;
+    const regionY = dy ? along(cam.scrollY, dy, GAME_HEIGHT, size.h) : cam.scrollY - view.y;
 
     const old = this.room;
     logEvent('room', target.id);
     this.room = this.buildRoom(target, regionX, regionY);
+    this.musicHere();
     this.placeGuest();
     const arrive = this.worldOf(door.arrive.x, door.arrive.y);
 
@@ -698,7 +920,7 @@ export class HouseScene extends Phaser.Scene {
     sfx.door();
     this.player.setDepth(DEPTH_TINT - 1);
     this.player.setFrame(`${dir}-1`);
-    this.tweens.add({ targets: cam, scrollX: regionX, scrollY: regionY, duration: SLIDE_MS, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: cam, scrollX: regionX + view.x, scrollY: regionY + view.y, duration: SLIDE_MS, ease: 'Sine.easeInOut' });
     this.tweens.add({
       targets: this.player,
       x: arrive.x,
@@ -732,7 +954,7 @@ export class HouseScene extends Phaser.Scene {
     this.teleport(room, at[0]!, at[1]!, 'down');
   }
 
-  private teleport(to: RoomId, x: number, y: number, facing: Dir): void {
+  private teleport(to: RoomId, x: number, y: number, facing: Dir, after?: () => void): void {
     const target = ROOMS[to];
     if (!target || this.sliding) return;
     this.sliding = true;
@@ -743,13 +965,16 @@ export class HouseScene extends Phaser.Scene {
       const old = this.room;
       this.lighting = lightingAt(gameNow());
       logEvent('room', target.id);
-    this.room = this.buildRoom(target, old.regionX, old.regionY);
+      this.room = this.buildRoom(target, old.regionX, old.regionY);
+      this.musicHere();
       for (const o of old.objects) o.destroy();
       this.placeGuest();
       this.placePlayer(x, y, facing);
+      this.follow();
       cam.fadeIn(350, 200, 170, 255);
       this.sliding = false;
       services().toast(target.name);
+      after?.();
     });
   }
 
@@ -761,6 +986,18 @@ export class HouseScene extends Phaser.Scene {
     this.shadeFor(x, y);
     this.facing = facing;
     this.player.setFrame(`${facing}-0`);
+  }
+
+  /**
+   * The camera on her room: still on a room that fits the screen, following her (never past the
+   * edges) in a bigger one.
+   */
+  private follow(): void {
+    const r = this.room;
+    const size = { w: r.def.width * T, h: r.def.height * T };
+    const at = cameraFor(size, SCREEN_PX, { x: this.player.x - r.ox, y: this.player.y - HEAD - r.oy });
+    const cam = this.cameras.main;
+    if (cam.scrollX !== r.regionX + at.x || cam.scrollY !== r.regionY + at.y) cam.setScroll(r.regionX + at.x, r.regionY + at.y);
   }
 
   /** World position of the feet of a character standing on tile (x, y) of the current room. */
@@ -817,8 +1054,10 @@ export class HouseScene extends Phaser.Scene {
     const def = this.withPosters(composeRoom(baseDef, homeOf(store.state.home, ROOMS), ROOMS, this.hiddenUid ?? undefined));
     const pending = pendingQuestObjects();
     this.neglect = neglectOf(store.state, now());
-    const ox = regionX + Math.floor((SCREEN_TILES_W - def.width) / 2) * T;
-    const oy = regionY + Math.floor((SCREEN_TILES_H - def.height) / 2) * T;
+    // a small room sits in the middle of its screen; a big one starts at the region's corner
+    const at = roomOrigin({ w: def.width, h: def.height }, SCREEN_TILES);
+    const ox = regionX + at.x * T;
+    const oy = regionY + at.y * T;
     const objects: Phaser.GameObjects.GameObject[] = [];
     const add = <O extends Phaser.GameObjects.GameObject>(o: O): O => {
       objects.push(o);
@@ -830,7 +1069,9 @@ export class HouseScene extends Phaser.Scene {
 
     // what the wind moves in this room (outdoors): one gust crosses them all
     const swayers: Swayer[] = [];
-    for (let y = 0; y < def.height; y++) {
+    // a map with no walls (the lake): its ground is one painted picture (art/lakeGround.ts)
+    if (def.terrain) add(this.add.image(ox, oy, this.groundTexture(def.id, def.terrain)).setOrigin(0, 0).setDepth(DEPTH_TILES));
+    for (let y = 0; y < (def.terrain ? 0 : def.height); y++) {
       for (let x = 0; x < def.width; x++) {
         const tile = this.tileFor(def, x, y);
         const img = add(this.add.image(ox + x * T, oy + y * T, `tile:${tile}`).setOrigin(0, 0).setDepth(DEPTH_TILES));
@@ -844,12 +1085,12 @@ export class HouseScene extends Phaser.Scene {
       dust.set(key, add(this.add.image(ox + x * T, oy + y * T, this.dustTexture((x * 5 + y * 3) % 3)).setOrigin(0, 0).setDepth(DEPTH_FLOOR_DECOR + 0.2)));
     }
     // days away: cobwebs in the top corners (indoors)
-    if (this.neglect >= 2 && !def.wall) {
+    if (this.neglect >= 2 && !def.wall && !def.terrain) {
       add(this.add.image(ox + T, oy, this.cobwebTexture()).setOrigin(0, 0).setDepth(DEPTH_WALL_DECOR + 1).setAlpha(0.85));
       add(this.add.image(ox + (def.width - 1) * T, oy, this.cobwebTexture()).setOrigin(1, 0).setFlipX(true).setDepth(DEPTH_WALL_DECOR + 1).setAlpha(0.85));
     }
     // soft shadow the back wall casts on the floor
-    add(this.add.rectangle(ox + T, oy + WALL_ROWS * T, (def.width - 2) * T, 5, SHADOW_COLOR, 0.22).setOrigin(0, 0).setDepth(DEPTH_SHADOW));
+    if (!def.terrain) add(this.add.rectangle(ox + T, oy + WALL_ROWS * T, (def.width - 2) * T, 5, SHADOW_COLOR, 0.22).setOrigin(0, 0).setDepth(DEPTH_SHADOW));
 
     // every way out is marked: two small light chevrons on the floor, pointing at the exit
     for (const door of def.doors) {
@@ -911,6 +1152,9 @@ export class HouseScene extends Phaser.Scene {
         else glassTiles.push(p.x);
       }
       if (p.sprite === DRYING_RACK) swayers.push(clothes(amb, img, CLOTHES));
+      // by the lake the wind moves the reeds and the crowns of the trees
+      const sway = def.terrain ? SWAYS[p.sprite] : undefined;
+      if (sway) swayers.push(clothes(amb, img, { x0: 0, x1: img.width, y0: 0, y1: Math.round(img.height * sway) }));
       // the lake's portal is one picture: its water turns in code (the cave's has four frames); its gem
       // sits in the top 8 rows
       if (p.sprite === LAKE_PORTAL) swirl(amb, img, 8);
@@ -927,6 +1171,33 @@ export class HouseScene extends Phaser.Scene {
         const key = `poster:${p.interact.slice(7)}`;
         if (this.textures.exists(key)) add(this.add.image(img.x + 2, img.y + 2, key).setOrigin(0, 0).setDepth(DEPTH_WALL_DECOR - 1));
       }
+      if (p.exhibit) this.showExhibit(p.exhibit, img, add);
+      // the guide ant shifts from foot to foot (her second pose, when drawn)
+      if (p.sprite === 'gen:antGuide' && this.textures.exists(spriteKey('furniture', 'antGuide-2'))) {
+        const a = spriteKey('furniture', 'antGuide');
+        const b = spriteKey('furniture', 'antGuide-2');
+        let frame = 0;
+        add(this.time.addEvent({ delay: 600, loop: true, callback: () => img.setTexture((frame ^= 1) ? b : a) }) as unknown as Phaser.GameObjects.GameObject);
+      }
+      // the crack in the skirting board: a faint violet light, brighter once she has magic dust
+      if (p.sprite === ANT_CRACK) this.addGlow(img.x + 8, img.y + 8, store.state.magic.dust > 0 || store.state.magic.gifted ? 22 : 14, add, 0xb070ff, 0.6);
+    }
+
+    // the legendary fish: beams of pale light fall from above on their corner, slowly breathing
+    const giants = CORNERS[def.id]?.find((c) => c.hall === 'museoGiganti');
+    if (giants) {
+      const x0 = ox + giants.x0 * T;
+      const w = (giants.x1 - giants.x0) * T;
+      const y0 = oy + WALL_ROWS * T;
+      const y1 = oy + giants.y1 * T;
+      [0.18, 0.5, 0.8].forEach((at, k) => {
+        const g = add(this.add.graphics().setDepth(DEPTH_TINT - 1).setBlendMode(Phaser.BlendModes.ADD));
+        const top = Math.round(x0 + w * at);
+        // a slanted band, wider at the floor: flat colour, no gradient (Art Bible)
+        g.fillStyle(0x9fd8ff, 1).fillPoints([new Phaser.Math.Vector2(top, y0), new Phaser.Math.Vector2(top + 22, y0), new Phaser.Math.Vector2(top + 58, y1), new Phaser.Math.Vector2(top + 12, y1)], true);
+        g.setAlpha(0.07);
+        if (!lessMotionNow()) this.tweens.add({ targets: g, alpha: 0.13, duration: 2600 + k * 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: k * 900 });
+      });
     }
 
     // windows glow in daylight, and the sun lies on the floor below them (morning: it leans
@@ -964,7 +1235,7 @@ export class HouseScene extends Phaser.Scene {
       waterGlints(amb, spot, 4, DEPTH_FLOOR_DECOR + 0.6);
     }
     // the meadow by the lake: tufts of grass here and there (the same places every time)
-    if (def.floor[0]?.startsWith('floorMeadow')) {
+    if (def.floor[0]?.startsWith('floorMeadow') && !def.terrain) {
       for (let y = WALL_ROWS; y < def.height; y++) {
         for (let x = 0; x < def.width; x++) {
           const h = (x * 73 + y * 151 + x * y * 7) % 100;
@@ -974,6 +1245,7 @@ export class HouseScene extends Phaser.Scene {
         }
       }
     }
+    if (def.terrain) this.lakeLife(def, ox, oy, amb, swayers);
     wind(amb, swayers, ox);
     // a meal is due: a wisp of steam over the stove
     const stove = def.id === 'cucina' ? def.placements.find((p) => p.interact === 'fornelli') : undefined;
@@ -985,13 +1257,59 @@ export class HouseScene extends Phaser.Scene {
     if (look.tintAlpha > 0) {
       add(
         this.add
-          .rectangle(regionX, regionY, GAME_WIDTH, GAME_HEIGHT, look.tint, look.tintAlpha)
+          .rectangle(regionX, regionY, Math.max(GAME_WIDTH, def.width * T), Math.max(GAME_HEIGHT, def.height * T), look.tint, look.tintAlpha)
           .setOrigin(0, 0)
           .setBlendMode(Phaser.BlendModes.MULTIPLY)
           .setDepth(DEPTH_TINT),
       );
     }
-    return { def, ox, oy, objects, regionX, regionY, dust };
+    // the insect out on this shore now (core/insects.ts): hovering, fluttering, A to catch it
+    const insects = new Map<string, string>();
+    for (const here of def.id === 'lago' ? insectsOut(store.state) : []) {
+      const spot = INSECT_SPOTS[here.shore];
+      if (!spot) continue;
+      const sp = INSECTS.find((i) => i.id === here.id);
+      if (sp) {
+        insects.set(`${spot.x},${spot.y}`, sp.id);
+        const flies = sp.family !== 'beetles' && sp.family !== 'hoppers';
+        const cx = ox + spot.x * T + T / 2;
+        const cy = oy + spot.y * T + T - 2;
+        const tex = fieldTexture(this, sp.id, sp.family);
+        const shadow = add(this.add.ellipse(cx, cy, 8, 3, SHADOW_COLOR, 0.25).setDepth(DEPTH_FLOOR_DECOR + 0.4));
+        const bug = add(this.add.image(cx, flies ? cy - 6 : cy, tex.a).setOrigin(0.5, 1).setDepth(oy + spot.y * T + T + 0.2));
+        // every insect she can catch has the twinkle of the things to do (the same as in the house),
+        // over its head and following it: the butterflies that are only scenery have none
+        const spark = add(this.add.image(bug.x + 5, bug.y - bug.height - 2, this.sparkleTexture()).setDepth(DEPTH_TINT + 5));
+        if (!lessMotionNow()) add(this.tweens.add({ targets: spark, alpha: 0.35, scale: 0.75, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Math.random() * 400 }) as unknown as Phaser.GameObjects.GameObject);
+        const keepOver = () => {
+          if (!bug.active || !spark.active) return void this.events.off('update', keepOver);
+          spark.setPosition(Math.round(bug.x + 5), Math.round(bug.y - bug.height - 2));
+        };
+        this.events.on('update', keepOver);
+        // the halo of its rarity, behind it and following it; the legendary one breathes
+        const halo = FIELD_HALO[sp.kind];
+        if (halo) {
+          const glow = add(this.add.image(bug.x, bug.y - bug.height / 2, this.glowTexture()).setScale(26 / 64).setTint(halo.color).setAlpha(halo.alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(bug.depth - 0.01));
+          bug.on('destroy', () => glow.destroy());
+          const follow = () => {
+            if (!bug.active || !glow.active) return void this.events.off('update', follow);
+            glow.setPosition(bug.x, bug.y - bug.height / 2);
+          };
+          this.events.on('update', follow);
+          if (sp.kind === 'leggendario' && !lessMotionNow()) add(this.tweens.add({ targets: glow, alpha: 0.25, scale: 22 / 64, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) as unknown as Phaser.GameObjects.GameObject);
+        }
+        // two poses when there are two drawings; the ones that fly also drift and bob over their spot
+        let frame = 0;
+        if (tex.b) add(this.time.addEvent({ delay: flies ? 160 : 260, loop: true, callback: () => bug.setTexture((frame ^= 1) ? tex.b! : tex.a) }) as unknown as Phaser.GameObjects.GameObject);
+        if (flies && !lessMotionNow()) {
+          add(this.tweens.add({ targets: bug, y: cy - 9, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) as unknown as Phaser.GameObjects.GameObject);
+          add(this.tweens.add({ targets: [bug, shadow], x: cx + 4, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) as unknown as Phaser.GameObjects.GameObject);
+        } else if (!lessMotionNow()) {
+          add(this.tweens.add({ targets: bug, x: cx + 2, duration: 900, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [2] }) as unknown as Phaser.GameObjects.GameObject);
+        }
+      }
+    }
+    return { def, ox, oy, objects, regionX, regionY, dust, insects };
   }
 
   // --- the vacuum ---------------------------------------------------------------
@@ -1353,6 +1671,62 @@ export class HouseScene extends Phaser.Scene {
   }
 
   /** 64x64 concentric light rings, white (tinted at draw time). */
+  /**
+   * The life of the lake: grass and wheat in the wind (the same places every time), rings and
+   * glints on the water, butterflies over the flowers by day, fireflies over the meadows at night.
+   */
+  private lakeLife(def: RoomDef, ox: number, oy: number, amb: Ambience, swayers: Swayer[]): void {
+    const terrain = def.terrain!;
+    for (let y = 1; y < def.height - 1; y++)
+      for (let x = 1; x < def.width - 1; x++) {
+        const c = terrain[y]![x]!;
+        const h = (x * 73 + y * 151 + x * y * 7) % 100;
+        if (!isWalkable(def, x, y) || !(c === 'h' ? h < 55 : 'gmo'.includes(c) ? h < 22 : false)) continue;
+        const px = x * T + 2 + (h % 12);
+        const py = y * T + 8 + (h % 8);
+        // only where the painted ground is that same ground (not on the edge of the path)
+        if (groundAt(terrain, px, py) !== c) continue;
+        swayers.push(grassTuft(amb, ox + px, oy + py, DEPTH_FLOOR_DECOR + 0.3, c === 'h' ? 'wheat' : 'grass'));
+      }
+    const w = def.water!;
+    const spot = () => {
+      for (let i = 0; i < 30; i++) {
+        const tx = w.x0 + Math.floor(Math.random() * (w.x1 - w.x0));
+        const ty = w.y0 + Math.floor(Math.random() * (w.y1 - w.y0));
+        if (terrain[ty]?.[tx] === 'w' && isWater(def, tx, ty)) return { x: ox + tx * T + 3 + Math.random() * 10, y: oy + ty * T + 4 + Math.random() * 8 };
+      }
+      return { x: ox + w.x0 * T + 8, y: oy + w.y0 * T + 8 };
+    };
+    ripples(amb, spot, 3, DEPTH_FLOOR_DECOR + 0.6);
+    // the zones of a ground, as rectangles in px (the box around its tiles)
+    const box = (c: string) => {
+      let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+      terrain.forEach((r, y) => [...r].forEach((ch, x) => {
+        if (ch !== c) return;
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      }));
+      return { x: ox + x0 * T, y: oy + y0 * T, w: (x1 - x0 + 1) * T, h: (y1 - y0 + 1) * T };
+    };
+    if (this.lighting.windowsNight) for (const c of ['f', 'h', 'm', 'o']) fireflies(amb, box(c), 5);
+    else {
+      butterflies(amb, box('f'), DEPTH_TINT - 2);
+      butterflies(amb, box('o'), DEPTH_TINT - 2);
+    }
+  }
+
+  /** The painted ground of a map room (the lake): painted once, then kept. */
+  private groundTexture(id: string, terrain: readonly string[]): string {
+    const key = `ground:${id}`;
+    if (this.textures.exists(key)) return key;
+    const p = paintLake(terrain);
+    const c = document.createElement('canvas');
+    c.width = p.w;
+    c.height = p.h;
+    (c.getContext('2d') as CanvasRenderingContext2D).putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0);
+    this.textures.addCanvas(key, c);
+    return key;
+  }
+
   private glowTexture(): string {
     const key = 'glow';
     if (this.textures.exists(key)) return key;
@@ -1377,6 +1751,9 @@ export class HouseScene extends Phaser.Scene {
     const last = def.height - 1;
     const right = def.width - 1;
     const door = doorAt(def, x, y);
+    // outdoors on the meadow a way out is a gap in the hedge or the border: more meadow
+    const open = def.floor[0]?.startsWith('floorMeadow') ?? false;
+    if (open && (door || (y < WALL_ROWS && doorAt(def, x, DOOR_ROW)))) return this.floorFor(def, x, y);
     if (x === 0 || x === right) {
       if (door) return x === 0 ? 'sideDoorLeft' : 'sideDoorRight';
       if (y === 0) return x === 0 ? 'trimTopLeft' : 'trimTopRight';
@@ -1404,7 +1781,8 @@ export class HouseScene extends Phaser.Scene {
   private floorFor(def: RoomDef, x: number, y: number): TileKey {
     const w = def.water;
     if (w && x >= w.x0 && x < w.x1 && y >= w.y0 && y < w.y1) return y === w.y0 ? 'waterShore' : (['water0', 'water1', 'water2'] as const)[(x * 5 + y * 3) % 3] ?? 'water0';
-    const variants = def.floor;
+    const area = [...(def.areas ?? [])].reverse().find((a) => x >= a.x0 && x < a.x1 && y >= a.y0 && y < a.y1);
+    const variants = area?.floor ?? def.floor;
     return variants[(x * 7 + y * 13) % variants.length] ?? 'floorCotto0';
   }
 }

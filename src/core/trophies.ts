@@ -3,7 +3,7 @@ import { ROOMS } from '../world/rooms';
 import { placeNear, registerPiece } from './catalog';
 import { PASS_MAX_ERRORS } from './economy';
 import { homeOf } from './home';
-import type { GameState } from './state';
+import { QUIZ_GOAL, type GameState } from './state';
 import { streakOf } from './streak';
 import { dayKey } from './time';
 import { hasSprite } from '../art/sprites';
@@ -78,8 +78,8 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'esame-superato', name: 'Esame simulato superato', how: `Supera un esame simulato (al massimo ${PASS_MAX_ERRORS} errori).`, sprite: 'gen:keyTrophy', when: (s) => s.exams.some((x) => x.errors <= PASS_MAX_ERRORS) },
   { id: 'cento-quiz', name: '100 quiz', how: 'Rispondi a 100 quiz in tutto.', sprite: 'gen:tCone', count: { unit: 'quiz', need: 100, have: quizzes }, when: (s) => (s.quizTotal ?? 0) >= 100 },
   { id: 'cinquecento-quiz', name: '500 quiz', how: 'Rispondi a 500 quiz in tutto.', sprite: 'gen:tWheel', count: { unit: 'quiz', need: 500, have: quizzes }, when: (s) => (s.quizTotal ?? 0) >= 500 },
-  { id: 'sette-giorni', name: '7 giorni di fila', how: 'Fai i 10 quiz del giorno per 7 giorni di fila.', sprite: 'gen:rosette', count: { unit: 'giorni', need: 7, have: bestRun }, when: (s, today) => streakOf(s.streakDays, today, s.jokerGifts).best >= 7 },
-  { id: 'trenta-giorni', name: '30 giorni di fila', how: 'Fai i 10 quiz del giorno per 30 giorni di fila.', sprite: 'gen:tCar', count: { unit: 'giorni', need: 30, have: bestRun }, when: (s, today) => streakOf(s.streakDays, today, s.jokerGifts).best >= 30 },
+  { id: 'sette-giorni', name: '7 giorni di fila', how: `Fai i ${QUIZ_GOAL} quiz del giorno per 7 giorni di fila.`, sprite: 'gen:rosette', count: { unit: 'giorni', need: 7, have: bestRun }, when: (s, today) => streakOf(s.streakDays, today, s.jokerGifts).best >= 7 },
+  { id: 'trenta-giorni', name: '30 giorni di fila', how: `Fai i ${QUIZ_GOAL} quiz del giorno per 30 giorni di fila.`, sprite: 'gen:tCar', count: { unit: 'giorni', need: 30, have: bestRun }, when: (s, today) => streakOf(s.streakDays, today, s.jokerGifts).best >= 30 },
   { id: 'tre-stelle', name: 'Tre stelle in cucina', how: 'Cucina un piatto con 3 stelle.', sprite: 'gen:medal', when: (s) => Object.values(s.cookBook).some((r) => r.best >= 3) },
   { id: 'dieci-piatti', name: 'Dieci piatti', how: 'Cucina 10 piatti.', sprite: 'gen:trophySilver', count: { unit: 'piatti', need: 10, have: dishes }, when: (s) => Object.values(s.cookBook).reduce((n, r) => n + r.times, 0) >= 10 },
   { id: 'tutte-ricette', name: 'Chef di casa', how: 'Tutte le ricette con 3 stelle.', sprite: 'gen:tSignCup', count: { unit: 'ricette', need: (r) => r.length, have: (s, _t, r) => threeStars(s, r) }, when: (s, _t, recipes) => recipes.length > 0 && recipes.every((id) => (s.cookBook[id]?.best ?? 0) >= 3) },
@@ -93,7 +93,7 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'esame-perfetto', hard: true, name: 'Esame perfetto', how: 'Un esame simulato senza nessun errore.', sprite: art('tPerfectExam'), when: (s) => s.exams.some((x) => x.errors === 0) },
   { id: 'cinque-di-fila', hard: true, name: 'Cinque di fila', how: "Supera 5 esami simulati uno dopo l'altro, senza bocciature in mezzo.", sprite: art('tFiveRow'), count: { unit: 'esami', need: 5, have: passedInARow }, when: (s) => passedInARow(s) >= 5 },
   { id: 'enciclopedia', hard: true, name: 'Enciclopedia della strada', how: `In tutti i ${QUIZ_CHAPTERS} capitoli, 50 risposte giuste.`, sprite: art('tEncyclopedia'), count: { unit: 'capitoli', need: QUIZ_CHAPTERS, have: fullChapters }, when: (s) => Object.values(s.chapterRight ?? {}).filter((n) => n >= 50).length >= QUIZ_CHAPTERS },
-  { id: 'sessanta-giorni', hard: true, name: 'Sessanta giorni', how: 'Fai i 10 quiz e una scheda per 60 giorni di fila.', sprite: art('tSixty'), count: { unit: 'giorni', need: 60, have: bestRun }, when: (s, today) => streakOf(s.streakDays, today, s.jokerGifts).best >= 60 },
+  { id: 'sessanta-giorni', hard: true, name: 'Sessanta giorni', how: `Fai i ${QUIZ_GOAL} quiz e una scheda per 60 giorni di fila.`, sprite: art('tSixty'), count: { unit: 'giorni', need: 60, have: bestRun }, when: (s, today) => streakOf(s.streakDays, today, s.jokerGifts).best >= 60 },
   { id: 'corriere', hard: true, name: 'Corriere instancabile', how: 'Consegna 50 ordini di Patentino Delivery.', sprite: art('tCourier'), count: { unit: 'ordini', need: 50, have: (s) => s.deliveriesTotal }, when: (s) => s.deliveriesTotal >= 50 },
   { id: 'avvento-completo', hard: true, name: 'Avvento completo', how: "Apri tutte le 24 caselle dell'Avvento nello stesso dicembre.", sprite: art('tAdvent'), count: { unit: 'caselle', need: 24, have: adventBest }, when: fullAdvent },
   { id: 'casa-splendente', hard: true, name: 'Casa splendente', how: "Passa l'aspirapolvere in 30 giorni diversi.", sprite: art('tSparkle'), count: { unit: 'giorni', need: 30, have: cleanDays }, when: (s) => Object.values(s.chores).filter((ids) => ids.includes('pulire')).length >= 30 },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { claimStreakReward, STREAK_REWARDS, streakOf } from './streak';
-import { applyScheda, newState } from './state';
+import { applyScheda, newState, QUIZ_GOAL } from './state';
 import { recordAnswers } from './stats';
 
 const days = (from: string, n: number, skip: number[] = []): string[] => {
@@ -14,7 +14,7 @@ const days = (from: string, n: number, skip: number[] = []): string[] => {
   return out;
 };
 
-describe('the streak: days in a row with the 10 quizzes', () => {
+describe('the streak: days in a row with the quizzes', () => {
   it('counts the days in a row up to today; today not done yet does not break it', () => {
     expect(streakOf(days('2026-12-01', 3), '2026-12-03')).toMatchObject({ current: 3, doneToday: true });
     expect(streakOf(days('2026-12-01', 3), '2026-12-04')).toMatchObject({ current: 3, doneToday: false });
@@ -46,16 +46,16 @@ describe('the streak: days in a row with the 10 quizzes', () => {
   });
 });
 
-describe('the days are recorded when the day is full (10 quizzes and a scheda)', () => {
+describe('the days are recorded when the day is full (the quizzes and a scheda)', () => {
   it('reaching the goal marks the real day; every quiz counts in the total', () => {
     const now = new Date(2026, 11, 3, 18);
     let s = recordAnswers(applyScheda(newState(), 3, now).state, { '1': { answered: 6, wrong: 1 } }, now);
     expect(s.streakDays).toEqual([]);
-    s = recordAnswers(s, { '2': { answered: 5, wrong: 0 } }, now);
+    s = recordAnswers(s, { '2': { answered: QUIZ_GOAL - 6, wrong: 0 } }, now);
     expect(s.streakDays).toEqual(['2026-12-03']);
     s = recordAnswers(s, { '2': { answered: 5, wrong: 0 } }, now);
     expect(s.streakDays).toEqual(['2026-12-03']);
-    expect(s.quizTotal).toBe(16);
+    expect(s.quizTotal).toBe(QUIZ_GOAL + 5);
   });
 });
 

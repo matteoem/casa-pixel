@@ -96,7 +96,7 @@ describe('the hard trophies (the golden wing)', () => {
 });
 
 describe('the lake trophies', () => {
-  const fished = (fish: Record<string, number>, pieces: string[] = []): GameState => ({ ...newState(), bestiary: { fish, records: {}, firstDay: {} }, books: { pieces, casts: null, seen: [] } });
+  const fished = (fish: Record<string, number>, pieces: string[] = []): GameState => ({ ...newState(), bestiary: { fish, records: {}, firstDay: {}, insects: {} }, books: { pieces, casts: null, seen: [] } });
   const won = (s: GameState) => check(s).newly;
   const ids = (n: number) => FISH_SPECIES.filter((f) => f.kind !== 'leggendario').slice(0, n).map((f) => f.id);
   const lake = BOOKS.filter((b) => b.lake);
@@ -151,7 +151,7 @@ describe('how far she is from a trophy', () => {
       { ...newState(), cookBook: { a: { best: 3, times: 9 } } },
       { ...newState(), cookBook: { a: { best: 3, times: 5 }, b: { best: 3, times: 5 } } },
       { ...newState(), deliveriesTotal: 50 },
-      { ...newState(), bestiary: { fish: Object.fromEntries(FISH_SPECIES.map((f) => [f.id, 5])), records: {}, firstDay: {} } },
+      { ...newState(), bestiary: { fish: Object.fromEntries(FISH_SPECIES.map((f) => [f.id, 5])), records: {}, firstDay: {}, insects: {} } },
       { ...newState(), chores: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, ['pulire']])) },
       { ...newState(), exams: Array.from({ length: 5 }, () => ({ day: today, errors: 1, at: '' })) },
     ];

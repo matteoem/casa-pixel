@@ -11,6 +11,15 @@ export function setKitchenLauncher(l: Launcher): void {
   launcher = l;
 }
 
+/** ?stelle=N (development only): the stove skips the minigame, N stars on every step (the test pilot). */
+function fakeStars(): number | null {
+  if (!import.meta.env.DEV) return null;
+  const n = Number(new URLSearchParams(location.search).get('stelle'));
+  return n >= 1 && n <= 3 ? n : null;
+}
+
 export function cook(recipe: Recipe): Promise<number[] | null> {
+  const fake = fakeStars();
+  if (fake) return Promise.resolve(recipe.steps.map(() => fake));
   return launcher ? launcher(recipe) : Promise.resolve(null);
 }

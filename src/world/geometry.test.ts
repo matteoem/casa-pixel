@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FISH_HALL, INSECT_HALL } from './museum';
 import { hasSprite } from '../art/sprites';
 import { FURNITURE } from '../art/furniture';
 import { TILES } from '../art/tiles';
@@ -49,10 +50,12 @@ describe('room geometry', () => {
 });
 
 describe('house data is consistent', () => {
-  it('rooms fit on one screen', () => {
+  it('rooms fit on one screen, except the big ones where the camera follows her (the museum halls, the lake)', () => {
+    const big = new Set<string>([FISH_HALL, INSECT_HALL, 'lago']);
     for (const r of rooms) {
-      expect(r.width).toBeLessThanOrEqual(SCREEN_TILES_W);
-      expect(r.height).toBeLessThanOrEqual(SCREEN_TILES_H);
+      if (big.has(r.id)) continue;
+      expect(r.width, r.id).toBeLessThanOrEqual(SCREEN_TILES_W);
+      expect(r.height, r.id).toBeLessThanOrEqual(SCREEN_TILES_H);
     }
   });
 

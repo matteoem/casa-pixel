@@ -81,7 +81,26 @@ export interface GameState {
     readonly fish: Readonly<Record<string, number>>;
     readonly records: Readonly<Record<string, number>>;
     readonly firstDay: Readonly<Record<string, string>>;
+    /** insects caught, by species (records and first days share the maps above: ids never clash) */
+    readonly insects: Readonly<Record<string, number>>;
   };
+  /**
+   * magic dust pinches (one per insect caught), magic portions (one per trip to the ants' museum),
+   * and whether the ant already gave her the first portion (core/magic.ts)
+   */
+  readonly magic: { readonly dust: number; readonly portions: number; readonly gifted: boolean };
+  /** the ants' museum: the creatures the guide ant already presented (core/museum.ts) */
+  readonly museum: { readonly shown: readonly string[] };
+  /** before 4/12: insects caught in this part of the day. Kept so older saves open; insectField does the job now */
+  readonly insectsTaken: { readonly key: string; readonly ids: readonly string[]; /** new lots drawn in this part of the day (dev: ?insetti) */ readonly roll?: number } | null;
+  /** the place tracks she has heard in their place (core/placeMusic.ts): then the shop sells them */
+  readonly musicHeard: readonly string[];
+  /** draws since the last legendary fish / insect (core/draws.ts: at LEGEND_PITY the next is one she misses) */
+  readonly pity: { readonly fish: number; readonly insects: number };
+  /** the insects out on the shores in this part of the game day (core/insects.ts); null: not drawn yet */
+  readonly insectField: { readonly key: string; readonly out: readonly { readonly id: string; readonly shore: number }[]; readonly roll?: number } | null;
+  /** strokes of the net used on a real day (core/insects.ts INSECT_NET a day) */
+  readonly insectNet: { readonly day: string; readonly count: number } | null;
   /** dishes in a row made only with the cupboard basics (pasta in bianco): time to shop */
   readonly plainStreak: number;
   /** how she arranged the house (null: the default one, as in the real floor plan) */
@@ -144,7 +163,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {} } };
+  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {}, insects: {} }, magic: { dust: 0, portions: 0, gifted: false }, museum: { shown: [] }, insectsTaken: null, musicHeard: [], pity: { fish: 0, insects: 0 }, insectField: null, insectNet: null };
 }
 
 export const MAX_ERRORS = 30;
@@ -195,7 +214,8 @@ export function markFullDay(state: GameState, day: string): GameState {
 
 // ---- daily quests: chosen in quests.ts; here only the reward of a chore ------------------
 
-export const QUIZ_GOAL = 10;
+/** the day's quizzes: 30 since 4/12 (a scheda in the game; she does 55-90 a day) */
+export const QUIZ_GOAL = 30;
 
 export interface ChoreResult {
   readonly ok: boolean;

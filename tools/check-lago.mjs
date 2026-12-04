@@ -40,7 +40,11 @@ const has = (page, sel) => page.locator(sel).count();
     await d.run('clear');
     await d.run('shot lago-arrivo');
     // and back: the portal of the lake takes her to the garden, in front of its twin
-    await page.evaluate(() => window.__casa.game.scene.getScene('House').placePlayer(2, 7, 'up'));
+    await page.evaluate(() => {
+      const house = window.__casa.game.scene.getScene('House');
+      const portal = house.room.def.placements.find((p) => p.interact === 'portaleLagoRitorno');
+      house.placePlayer(portal.x, portal.y + 1, 'up');
+    });
     await page.keyboard.press('KeyZ', { delay: 60 });
     await page.waitForTimeout(1500);
     const back = await page.evaluate(() => window.__casa.log().filter((e) => e.k === 'room').map((e) => e.d).at(-1));
@@ -178,6 +182,63 @@ const okLake = await d.finish();
     return r && box ? { h: r.height, above: r.bottom <= box.top + 4 } : null;
   });
   check(b, Boolean(legend && legend.h > 60 && legend.above), `regalo leggendario fuori dalla scatola: ${JSON.stringify(legend)}`);
-  const okBest = await b.finish();
-  process.exit(okLake && okShelf && okBest ? 0 : 1);
+  var okBest = await b.finish();
 }
+
+// 6) the insects (4/12): A on one opens the chase; won (stubbed here: the chase itself is
+// core/insectChase.ts and its bench ?retino), the quizzes keep it (?preso), another one flies in;
+// lost, it flies to another shore and stays out. Every chase begun is a stroke of the net.
+{
+  const n = await boot('lago&stanza=lago&preso', { outDir: 'tools/_shots' });
+  const p = n.page;
+  await n.run('clear');
+  const SPOTS = [[8, 31], [47, 18], [39, 7], [23, 5], [7, 8], [3, 20]];
+  const stub = (outcome) =>
+    p.evaluate(async (o) => {
+      const { setChaseLauncher } = await import('/src/game/chase.ts');
+      setChaseLauncher(async () => ({ outcome: o, taken: 4, missed: o === 'preso' ? 0 : 3, hearts: 1, ms: 9000 }));
+    }, outcome);
+  const now = () =>
+    p.evaluate(() => {
+      const s = window.__casa.store.state;
+      return { out: window.__casa.insects(), net: s.insectNet?.count ?? 0, quiz: s.quizTotal ?? 0, dust: s.magic.dust, bugs: s.bestiary.insects };
+    });
+  const goTo = async (o) => {
+    await p.evaluate(([x, y]) => window.__casa.place(x, y + 1, 'up'), SPOTS[o.shore]);
+    await p.keyboard.press('KeyZ', { delay: 60 });
+  };
+  // lost: it flies to another shore, the stroke is spent
+  await stub('volato');
+  const a = await now();
+  await goTo(a.out[0]);
+  await p.waitForFunction(() => window.__casa.log().some((e) => e.k === 'insect' && e.d.startsWith('escaped')), null, { timeout: 8000 }).catch(() => {});
+  await n.run('clear');
+  const b = await now();
+  const moved = b.out.find((o) => o.id === a.out[0].id);
+  check(n, Boolean(moved) && moved.shore !== a.out[0].shore && b.out.length === 3, `volato: su un'altra riva (${a.out[0].shore} -> ${moved?.shore}), sempre 3 fuori`);
+  check(n, b.net === a.net + 1, `colpo di retino speso (${a.net} -> ${b.net})`);
+  // won: the quizzes, then it is caught and another one comes
+  await stub('preso');
+  await goTo(b.out[1]);
+  for (let i = 0; i < 40 && !(await has(p, '.veil-quiz')); i++) {
+    await p.keyboard.press('KeyZ', { delay: 50 });
+    await p.waitForTimeout(150);
+  }
+  check(n, (await has(p, '.veil-quiz')) > 0, 'caccia vinta: i quiz');
+  for (let i = 0; i < 300 && (await has(p, '.veil-quiz')); i++) {
+    if (await has(p, '.quiz-start .picker-ok')) await p.locator('.quiz-start .picker-ok').click();
+    else if ((await has(p, '.quiz-answer')) && !(await has(p, '.quiz-answer.chosen'))) await p.locator('.quiz-answer.vero').first().click();
+    else if (await has(p, '.quiz-submit')) await p.locator('.quiz-submit').click();
+    else await p.keyboard.press('KeyZ', { delay: 50 });
+    await p.waitForTimeout(120);
+  }
+  await n.run('shot lago-insetto');
+  await n.run('clear');
+  const c = await now();
+  const id = b.out[1].id;
+  check(n, c.bugs[id] === 1 && c.dust === b.dust + 1, `preso: nel Bestiario e un pizzico di polvere (${JSON.stringify(c.bugs)}, polvere ${c.dust})`);
+  check(n, c.out.length === 3 && !c.out.some((o) => o.id === id), `ne arriva un altro: ${JSON.stringify(c.out)}`);
+  check(n, c.quiz > b.quiz && c.net === b.net + 1, `risposte contate (${b.quiz} -> ${c.quiz}), retino ${c.net}`);
+  var okBugs = await n.finish();
+}
+process.exit(okLake && okShelf && okBest && okBugs ? 0 : 1);

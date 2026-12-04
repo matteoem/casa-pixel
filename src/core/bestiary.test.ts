@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FISH_SPECIES } from '../content/fish';
-import { AQUARIUM, bestiaryView, drawSize, drawSpecies, recordCatch } from './bestiary';
+import { AQUARIUM, bestiaryView, drawCatch, drawSize, drawSpecies, recordCatch } from './bestiary';
+import { LEGEND_PITY } from './draws';
 import { FISH, type FishKind } from './books';
 import { migrate } from './saves';
 import { newState, type GameState } from './state';
@@ -55,7 +56,7 @@ describe('the Bestiario', () => {
 
   it('the last missing species completes the collection: the aquarium, new, in the backpack (once)', () => {
     const all = Object.fromEntries(FISH_SPECIES.slice(1).map((s) => [s.id, 1]));
-    const s: GameState = { ...newState(), bestiary: { fish: all, records: {}, firstDay: {} } };
+    const s: GameState = { ...newState(), bestiary: { fish: all, records: {}, firstDay: {}, insects: {} } };
     const r = recordCatch(s, FISH_SPECIES[0]!.id);
     expect(r.complete).toBe(true);
     const prize = (r.state.home?.backpack ?? []).filter((p) => p.sprite === AQUARIUM);
@@ -82,7 +83,7 @@ describe('the Bestiario', () => {
 
   it('an older save gets an empty bestiary; one with fish keeps them', () => {
     const { bestiary: _b, ...old } = newState();
-    expect(migrate(old).bestiary).toEqual({ fish: {}, records: {}, firstDay: {} });
+    expect(migrate(old).bestiary).toEqual({ fish: {}, records: {}, firstDay: {}, insects: {} });
     expect(migrate({ ...newState(), bestiary: { fish: { loafFish: 3 } } }).bestiary.fish).toEqual({ loafFish: 3 });
   });
 
@@ -156,5 +157,23 @@ describe('size, record and first day', () => {
     const g = v.find((x) => x.id === 'grandChef')!;
     expect(g.record).toBe(210);
     expect(g.firstDay).toBe('2026-12-02');
+  });
+});
+
+describe('which fish bites (the rules of 4/12, core/draws.ts)', () => {
+  it('the ones she never caught come out more, and every cast counts towards the guarantee', () => {
+    const s = newState();
+    const d = drawCatch(s, () => 0);
+    expect(d.kind).toBe('comune');
+    expect(FISH_SPECIES.find((f) => f.id === d.species)!.kind).toBe('comune');
+    expect(d.state.pity.fish).toBe(1);
+  });
+  it(`after ${LEGEND_PITY} casts without a legendary, a legendary she misses bites`, () => {
+    const had = FISH_SPECIES.find((f) => f.kind === 'leggendario')!.id;
+    const s = { ...newState(), pity: { fish: LEGEND_PITY, insects: 0 }, bestiary: { ...newState().bestiary, fish: { [had]: 1 } } };
+    const d = drawCatch(s, () => 0);
+    expect(d.kind).toBe('leggendario');
+    expect(d.species).not.toBe(had);
+    expect(d.state.pity.fish).toBe(0);
   });
 });

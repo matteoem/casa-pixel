@@ -4,6 +4,7 @@
  * rarity, core/books.ts): it is looks, a name, a line and a collection. The whole collection gives
  * a piece of furniture, the aquarium.
  */
+import { drawCreature } from './draws';
 import type { PieceSprite } from '../art/furniture';
 import { FISH_SPECIES, type Species } from '../content/fish';
 import type { FishKind } from './books';
@@ -17,6 +18,16 @@ registerPiece(AQUARIUM, 'Acquario del lago', { w: 2 });
 export function drawSpecies(kind: FishKind, rng: () => number): string {
   const list = FISH_SPECIES.filter((s) => s.kind === kind);
   return (list[Math.min(list.length - 1, Math.floor(rng() * list.length))] as Species).id;
+}
+
+/**
+ * The fish that bites on this cast (4/12, core/draws.ts): rarity by the fish weights, the species
+ * she never caught preferred, a legendary she misses after LEGEND_PITY casts without one. The
+ * state carries the new count of casts since the last legendary (save it with the cast).
+ */
+export function drawCatch(state: GameState, rng: () => number): { kind: FishKind; species: string; state: GameState } {
+  const d = drawCreature(FISH_SPECIES, FISH_SPECIES, (id) => (state.bestiary.fish[id] ?? 0) > 0, state.pity.fish, rng);
+  return { kind: d.item.kind, species: d.item.id, state: { ...state, pity: { ...state.pity, fish: d.pity } } };
 }
 
 /** How big this one is, in whole cm, anywhere in the range of its species (both ends included). */

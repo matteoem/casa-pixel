@@ -54,6 +54,9 @@ export function mountControls(root: HTMLElement, target: Input): void {
   a.addEventListener('pointerdown', () => target.setAHeld('touch', true));
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) a.addEventListener(ev, () => target.setAHeld('touch', false));
   tap(b, () => target.pressB());
+  // held: she runs
+  b.addEventListener('pointerdown', () => target.setBHeld('touch', true));
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) b.addEventListener(ev, () => target.setBHeld('touch', false));
   tap(phone, () => target.pressPhone());
 
   // iOS: block double-tap zoom and long-press menus anywhere in the app.

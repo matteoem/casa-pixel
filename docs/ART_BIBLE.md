@@ -217,7 +217,9 @@ short peak (section 2); new character poses use few frames (3-5), seen from behi
 
 **Screen shake:** only a **micro-shake of 1-2 px, at most ~0.3 s**, for a **physical tension**
 (the fish pulling the line, Animal Crossing style). Never on rewards, never as an impact, never
-repeated.
+repeated. The one other tension allowed: the **edge of a channel in "Segui il volo" trembles 1 px,
+lit in the rarity colour, only while her finger is on its head** (the edge alone, never the
+screen; decided 4 Dec 2026, `docs/feel/segui-il-volo.json`). "Meno animazioni" stops both.
 
 **Never:** impact frames, full-screen flashes, slow motion, giant slamming text, continuous
 trembling, action-game effects.

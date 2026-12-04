@@ -4,7 +4,7 @@ import { ADVENT, adventToday, adventView, openAdvent } from './advent';
 import { booksView } from './books';
 import { ROOMS } from '../world/rooms';
 import { homeOf } from './home';
-import { newState, type GameState } from './state';
+import { newState, QUIZ_GOAL, type GameState } from './state';
 import { dayKey } from './time';
 
 const dec = (d: number, h = 18) => new Date(2026, 11, d, h);
@@ -14,7 +14,7 @@ const quizzed = (s: GameState, at: Date, n: number): GameState => ({ ...s, quizD
 describe('advent calendar', () => {
   it('the 24th: the Christmas book, whole (four recipes open, its prize in the backpack)', () => {
     const t = dec(24);
-    const r = openAdvent(quizzed(newState(), t, 10), t);
+    const r = openAdvent(quizzed(newState(), t, QUIZ_GOAL), t);
     if (!r) throw new Error('should open');
     expect(r.state.bonusRecipes).toEqual(expect.arrayContaining(['tacchino', 'lasagne', 'struffoli', 'cotechino']));
     expect(booksView(r.state).find((b) => b.id === 'natale')?.complete).toBe(true);
@@ -35,16 +35,16 @@ describe('advent calendar', () => {
     expect(adventToday(newState(), dec(25)).day).toBeNull();
   });
 
-  it("today's box opens once the 10 quizzes of today are done", () => {
+  it("today's box opens once the quizzes of today are done", () => {
     const t = dec(3);
     expect(adventToday(quizzed(newState(), t, 9), t).status).toBe('locked');
-    expect(adventToday(quizzed(newState(), t, 10), t).status).toBe('ready');
+    expect(adventToday(quizzed(newState(), t, QUIZ_GOAL), t).status).toBe('ready');
     expect(openAdvent(quizzed(newState(), t, 9), t)).toBeNull();
   });
 
   it('opening it: the decoration comes as a parcel, and the box stays open', () => {
     const t = dec(3);
-    const r = openAdvent(quizzed(newState(), t, 12), t);
+    const r = openAdvent(quizzed(newState(), t, QUIZ_GOAL + 2), t);
     if (!r) throw new Error('should open');
     expect(r.item.sprite).toBe(ADVENT[2]?.sprite);
     expect(r.state.parcels).toEqual([]);
@@ -54,7 +54,7 @@ describe('advent calendar', () => {
   });
 
   it('a missed day stays closed; the calendar shows what she found', () => {
-    let s = quizzed(newState(), dec(1), 10);
+    let s = quizzed(newState(), dec(1), QUIZ_GOAL);
     s = (openAdvent(s, dec(1)) as { state: GameState }).state;
     const view = adventView(s, dec(3));
     expect(view[0]).toBe('opened');
@@ -66,7 +66,7 @@ describe('advent calendar', () => {
 
 describe('advent calendar after the season', () => {
   it('until 6 January it still shows what she found, and the boxes left closed are missed', () => {
-    let s = quizzed(newState(), dec(1), 10);
+    let s = quizzed(newState(), dec(1), QUIZ_GOAL);
     s = (openAdvent(s, dec(1)) as { state: GameState }).state;
     const view = adventView(s, new Date(2027, 0, 3, 18));
     expect(view[0]).toBe('opened');

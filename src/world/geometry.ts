@@ -18,7 +18,17 @@ export function isBackWall(y: number): boolean {
   return y < WALL_ROWS;
 }
 
+/** the terrain letters of the forest, which closes an outdoor map, and of the water */
+export const FOREST = 'T';
+const WATER = 'wr';
+
+/** the terrain letter of a tile of a map room ('' outside it, or in a room with walls) */
+export function terrainAt(room: RoomDef, x: number, y: number): string {
+  return room.terrain?.[y]?.[x] ?? '';
+}
+
 export function isBoundary(room: RoomDef, x: number, y: number): boolean {
+  if (room.terrain) return x <= 0 || x >= room.width - 1 || y <= 0 || y >= room.height - 1 || terrainAt(room, x, y) === FOREST;
   return x <= 0 || x >= room.width - 1 || isBackWall(y) || y >= room.height - 1;
 }
 
@@ -42,7 +52,7 @@ function blocks(p: Placement): boolean {
 /** Open water (a pier over it is not water). */
 export function isWater(room: RoomDef, x: number, y: number): boolean {
   const w = room.water;
-  if (!w || x < w.x0 || x >= w.x1 || y < w.y0 || y >= w.y1) return false;
+  if (room.terrain ? !WATER.includes(terrainAt(room, x, y) || '-') : !w || x < w.x0 || x >= w.x1 || y < w.y0 || y >= w.y1) return false;
   return !room.placements.some((p) => p.bridge && covers(p, x, y));
 }
 
@@ -59,7 +69,7 @@ export function interactionAt(room: RoomDef, x: number, y: number): InteractionI
   // What stands on top of a table wins, then objects in front, then things hung on the wall.
   const hit = hits.find((p) => p.layer === 'surface') ?? hits.find((p) => (p.layer ?? 'object') === 'object') ?? hits[0];
   if (hit?.interact) return hit.interact;
-  if (isBackWall(y) && room.windows?.includes(x)) return 'finestra';
+  if (!room.terrain && isBackWall(y) && room.windows?.includes(x)) return 'finestra';
   if (isWater(room, x, y)) return room.waterInteract ?? 'acqua';
   if (isBoundary(room, x, y) && !doorAt(room, x, y)) return room.wallInteract ?? 'muro';
   return undefined;

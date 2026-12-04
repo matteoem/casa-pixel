@@ -5,7 +5,7 @@ import { services } from '../services';
 import { runIntro, type IntroStep } from '../ui/intro';
 import { h } from '../ui/modal';
 import { think } from '../ui/overlays';
-import { markTipSeen, schedeToday } from '../core/state';
+import { markTipSeen, QUIZ_GOAL, schedeToday } from '../core/state';
 import { logEvent } from './log';
 import { RECIPE_BOOK } from '../content/cookbook';
 import { addToPantry, missingFor } from '../core/pantry';
@@ -81,7 +81,7 @@ export async function christmasWelcomeIfDue(): Promise<void> {
   await say(
     L('avvento', [
       "È il calendario dell'Avvento!",
-      'Ogni giorno, con i 10 quiz, si apre un pacchetto con una decorazione per la casa.',
+      `Ogni giorno, con i ${QUIZ_GOAL} quiz, si apre un pacchetto con una decorazione per la casa.`,
       'E se completi tutta la giornata, quiz e scheda, si accende anche una stellina.',
     ]),
   );

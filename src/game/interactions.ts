@@ -4,6 +4,7 @@ import { TROPHIES } from '../core/trophies';
 import { content, line } from '../content/bundle';
 import { vacuumHolder } from './vacuum';
 import { FLAVOR } from '../content/flavor';
+import { BAIT_AFTER_MUSEUM } from '../content/antLore';
 import { ALL_RECIPES, INGREDIENTS } from '../content/cookbook';
 import { applyCooking, cookLevelFor, stepsToPlay, unlockedRecipes } from '../core/cooking';
 import { mealDue, PHASE_LABEL, quickMeal, sleep, type Meal } from '../core/calendar';
@@ -31,6 +32,8 @@ import { tipOnce, TIPS } from './tips';
 import { announceLevelUp, runExamFlow } from './quizFlows';
 import { gameNow, now, store } from './store';
 import { chatAbout } from './chat';
+import { canSprinkle, MAGIC_COST, sprinkle } from '../core/magic';
+import { spriteUrl } from '../art/sprites';
 
 /**
  * What happens when she presses A on something. Gameplay objects (armchair, stove, fridge,
@@ -135,6 +138,8 @@ export async function interact(id: string): Promise<void> {
   const chore = CHORE_OF[id];
   if (chore) return doChore(id, chore);
   if (id === 'scorrevole') sfx.screech();
+  // the ant bait, once the ants of the museum have told her about «the Trap»
+  if (id === 'formiche' && store.state.tipsSeen.includes('museo')) return say(BAIT_AFTER_MUSEUM);
   const lines = variantLines(id, FLAVOR[id] ?? []);
   if (lines.length) await say(lines);
 }
@@ -335,6 +340,15 @@ async function cookAtStove(): Promise<void> {
     return;
   }
 
+  // three pinches of magic dust (from the insects of the lake): she can make it a magic dish
+  let magic = false;
+  if (canSprinkle(store.state)) {
+    const dust = store.state.magic.dust;
+    const pick = await choose(hud, modals, `Ho ${dust} pizzichi di polvere magica. Ne spargo ${MAGIC_COST} su questo piatto? ✨`, ['Sì, piatto magico ✨', 'No, normale']);
+    if (pick === null) return;
+    magic = pick === 0;
+  }
+
   await tipOnce('cucina', TIPS.cucina);
   // a dish she already makes well: no need to pick the ingredients off the shelf again
   const played = await cook({ ...recipe, steps: stepsToPlay(recipe, store.state.cookBook[recipe.id], store.state.pantry) });
@@ -356,6 +370,7 @@ async function cookAtStove(): Promise<void> {
     ...(r.state.plainStreak >= 2 ? ['Di nuovo pasta in bianco…', 'Dovrei proprio fare la spesa.'] : []),
   ];
   await think(hud, modals, lines, portrait);
+  if (magic) await sprinkleOn(recipe.id, recipe.title, r.dish);
   if (r.cookLevelUp) {
     const fresh = openRecipes().filter((x) => !openBefore.has(x.id));
     await announceRecipes(
@@ -367,6 +382,25 @@ async function cookAtStove(): Promise<void> {
   emit('cooked');
   if (r.reward) await phaseChanged();
   await nudge();
+}
+
+/** The magic dust sprinkled on the dish just made: its portions, one trip to the ants' museum each. */
+async function sprinkleOn(recipeId: string, title: string, dish: number): Promise<void> {
+  const m = sprinkle(store.state, dish);
+  if (!m) return;
+  const { hud, modals } = services();
+  sfx.whoosh();
+  await fade(hud, '✨ un pizzico… due… tre ✨', 1300);
+  store.set(m.state);
+  logEvent('magic', `dish ${m.portions}`);
+  sfx.purchase();
+  await unbox(hud, modals, {
+    name: `${title}: piatto magico!`,
+    image: spriteUrl('dishes', recipeId),
+    note: `+${m.portions} porzioni magiche${dish >= 3 ? ' (piatto perfetto: una in più!)' : ''} · ne hai ${m.state.magic.portions} nello Zaino`,
+    aura: 'epica',
+    nobox: true,
+  });
 }
 
 /** The fridge in the corridor: what is in stock (base ingredients are always in the pantry). */

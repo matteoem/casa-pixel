@@ -1,8 +1,9 @@
 import { FISH_SPECIES } from '../content/fish';
 import { BOOKS, CASTS_PER_DAY, giveBook, givePieces, pieceIds } from '../core/books';
 import { gameNowOf } from '../core/calendar';
+import { respawnInsects } from '../core/insects';
 import { activeSlot, browserStore, loadSlot, migrate, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
-import type { GameState } from '../core/state';
+import { QUIZ_GOAL, type GameState } from '../core/state';
 import { ALL_RECIPES, INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
 import { unlockEverything } from '../core/debug';
 import { claimTree, ORNAMENTS } from '../core/ornaments';
@@ -99,13 +100,13 @@ class Store {
         const withTree = s.tree.given ? s : (claimTree({ ...s, tree: { ...s.tree, given: false } }, new Date(2026, 11, 1, 12)) ?? s);
         this.current = { ...withTree, tree: { ...withTree.tree, given: true, owned: [...new Set([...withTree.tree.owned, ...ORNAMENTS.map((o) => o.id)])] } };
       }
-      // ?giornata: today's 10 quizzes and a scheda (the stamp, the advent box ready)
+      // ?giornata: today's quizzes and a scheda (the stamp, the advent box ready)
       if (q.has('giornata')) {
         const today = dayKey(now());
         const s = this.current;
         this.current = {
           ...s,
-          quizDays: { ...s.quizDays, [today]: { segnali: [10, 0] } },
+          quizDays: { ...s.quizDays, [today]: { segnali: [QUIZ_GOAL, 0] } },
           schede: s.schede.some((x) => x.day === today) ? s.schede : [...s.schede, { day: today, errors: 0, at: now().toISOString() }],
           streakDays: s.streakDays.includes(today) ? s.streakDays : [...s.streakDays, today],
           stampSeen: null,
@@ -136,6 +137,8 @@ class Store {
         const s = this.current;
         this.current = { ...s, bestiary: { ...s.bestiary, fish: { ...Object.fromEntries(ids.map((id) => [id, 1])), ...s.bestiary.fish } } };
       }
+      // ?insetti: a new lot of insects on the lake shores now, even after catching them all
+      if (q.has('insetti')) this.current = respawnInsects(this.current);
       // ?natale: the Christmas book now, without waiting for the 24th
       if (q.has('natale')) this.current = giveBook(this.current, 'natale');
     }

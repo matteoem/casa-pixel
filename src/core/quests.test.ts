@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyScheda, newState, type GameState } from './state';
-import { creditQuest, GAME_QUESTS, questsForDay, questStatus, recordCatchForQuests, type QuestOpen } from './quests';
+import { applyScheda, newState, QUIZ_GOAL, type GameState } from './state';
+import { creditQuest, GAME_QUESTS, questsForDay, questStatus, quizProgress, recordCatchForQuests, type QuestOpen } from './quests';
 import type { Phase } from './calendar';
 
 const CLOSED: QuestOpen = { lake: false, delivery: false, cartelli: false };
@@ -79,7 +79,7 @@ describe('doing a quest', () => {
     // her save: game day 2 began two real days ago, 57 quizzes on it, none today
     const s: GameState = { ...newState(), calendar: { ...newState().calendar, day: 2 }, quizCount: { day: 2, count: 57 }, quizDays: { '2026-12-01': { '1': [57, 0] } } };
     expect(questStatus(s, gameDay, real).find((q) => q.id === 'quiz')?.done).toBe(false);
-    const today: GameState = { ...s, quizDays: { '2026-12-02': { '1': [10, 0] } } };
+    const today: GameState = { ...s, quizDays: { '2026-12-02': { '1': [QUIZ_GOAL, 0] } } };
     expect(questStatus(today, gameDay, real).find((q) => q.id === 'quiz')?.done).toBe(true);
   });
   it('the scheda is done once one is registered today (real day)', () => {
@@ -113,5 +113,17 @@ describe('fishing three fish', () => {
     let s = at(withLake(newState()), 'mattina');
     for (let i = 0; i < 3; i++) s = recordCatchForQuests(s, g);
     expect(questStatus(at(s, 'pomeriggio'), g).find((q) => q.id === 'pesca')?.done).toBe(false);
+  });
+});
+
+describe('the quizzes of the day, as she reads them', () => {
+  // she read "10" next to the scheda and thought she had done 10 schede: the count is the real one
+  // (a scheda in the game is 30 quizzes), the goal is said as a goal
+  it('says how many she did, not capped at the goal', () => {
+    expect(quizProgress(30)).toBe('Quiz di oggi: 30 (obiettivo 30)');
+  });
+  it('the same before the goal', () => {
+    expect(quizProgress(0)).toBe('Quiz di oggi: 0 (obiettivo 30)');
+    expect(quizProgress(7)).toBe('Quiz di oggi: 7 (obiettivo 30)');
   });
 });

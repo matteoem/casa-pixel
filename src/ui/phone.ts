@@ -1,5 +1,7 @@
 import { bestiaryView } from '../core/bestiary';
 import { fishImage } from '../game/fishing';
+import { insectView } from '../core/insects';
+import { insectImage } from '../game/insects';
 import { openBook } from './bookViewer';
 import { booksView, castsLeft, lakeOpen, TICKET_CASTS, useFishTicket } from '../core/books';
 import { services } from '../services';
@@ -8,6 +10,8 @@ import HAND_URL from '../assets/title/hand.png';
 import { meets, requirementFor, requirementText, type Requirement } from '../core/gating';
 import { TROPHIES, trophyProgress } from '../core/trophies';
 import { claimStreakReward, streakOf, type StreakGift } from '../core/streak';
+import { backpack } from '../core/magic';
+import { ITEMS } from '../content/items';
 import { markStampSeen, toCollect } from '../core/collect';
 import { firstReadyPrizeDay, monthView, type CalendarCell } from '../core/streakCalendar';
 import { hasSprite } from '../art/sprites';
@@ -22,6 +26,7 @@ import { emit } from '../game/signals';
 import { buy, posterWhere } from '../core/shop';
 import { toBackpack } from '../core/home';
 import { music } from '../audio/music';
+import { onSale, PLACES } from '../core/placeMusic';
 import { audioSettings, saveAudioSettings } from '../audio/settings';
 import { lessMotionNow, setLessMotion } from '../game/motion';
 import { statsView } from '../core/stats';
@@ -63,8 +68,23 @@ import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMem
  * The in-game phone is the game menu: Start opens it. Apps: reminders (today's quests),
  * messages (his chat), gallery (unlocked photos), profile (level, XP, schede).
  */
-type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'bestiario' | 'delivery' | 'chiama' | 'rubrica' | 'profilo' | 'impostazioni';
+type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'zaino' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'bestiario' | 'delivery' | 'chiama' | 'rubrica' | 'profilo' | 'impostazioni';
 
+/** a creature of the Bestiario, fish or insect */
+type BestiaryEntry = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'comune' | 'noncomune' | 'raro' | 'leggendario';
+  readonly number: number;
+  readonly caught: number;
+  readonly record: number | null;
+  readonly firstDay: string | null;
+  readonly note: string;
+  readonly hint: string;
+  readonly image: string;
+  /** 'Pescato' or 'Preso' */
+  readonly verb: string;
+};
 type ShopTab = 'poster' | 'musica' | 'mobili' | 'tinte' | 'miei';
 const SHOP_TABS: readonly ShopTab[] = ['poster', 'musica', 'mobili', 'tinte', 'miei'];
 const SHOP_TAB_LABEL: Record<ShopTab, string> = { poster: 'Poster', musica: 'Musica', mobili: 'Mobili', tinte: 'Tinte', miei: 'I miei poster' };
@@ -81,6 +101,7 @@ const APPS: { id: AppId; label: string; icon: string; color: string }[] = [
   { id: 'bestiario', label: 'Bestiario', icon: '🐟', color: '#3f8c8a' },
   { id: 'negozio', label: 'Negozio', icon: '🛍️', color: '#b55088' },
   { id: 'arreda', label: 'Arreda', icon: '🛋️', color: '#7a5a8c' },
+  { id: 'zaino', label: 'Zaino', icon: '🎒', color: '#8c6a3f' },
   { id: 'trofei', label: 'Trofei', icon: '🏆', color: '#6a4fa3' },
   { id: 'galleria', label: 'Galleria', icon: '🖼️', color: '#5b83bf' },
   { id: 'statistiche', label: 'Statistiche', icon: '📊', color: '#3f7f8c' },
@@ -175,8 +196,13 @@ function unwrap(cell: HTMLElement, openSrc: string | null): Promise<void> {
   );
 }
 
+/** The Zaino shows up with the first thing to put in it (and stays once she has caught an insect). */
+const zainoOn = (): boolean => Object.keys(store.state.bestiary.insects).length > 0 || backpack(store.state, 0).length > 0;
+
 const visibleApps = () =>
-  APPS.filter((a) => (a.id === 'avvento' ? christmasTime() : !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string)));
+  APPS.filter((a) =>
+    a.id === 'avvento' ? christmasTime() : a.id === 'zaino' ? zainoOn() : !GATED[a.id] || isUnlocked(store.state, GATED[a.id] as string),
+  );
 
 /**
  * Shop order: what she can buy now first, then what is still locked (the closest first), and
@@ -396,6 +422,27 @@ export class Phone implements Modal {
       if (k === 'right' || k === 'down') this.flipFish(1);
       return;
     }
+    if (this.view === 'bestiario' && this.bestiaryTabs) {
+      // the two tabs are the first two items: ◀ ▶ between them, ▼ into the grid; ▲ from the top row back up
+      const n = this.items.length;
+      if (this.sel < 2) {
+        if (k === 'left' || k === 'right') this.items[k === 'left' ? 0 : 1]?.click();
+        else if (k === 'down') this.sel = Math.min(n - 1, 2);
+        else if (k === 'a') this.items[this.sel]?.click();
+        return this.highlight();
+      }
+      const j = this.sel - 2;
+      if (k === 'up' && j < BESTIARY_COLS) {
+        this.sel = this.bestiaryTab === 'pesci' ? 0 : 1;
+        return this.highlight();
+      }
+      if (k === 'left') this.sel = Math.max(2, this.sel - 1);
+      if (k === 'right') this.sel = Math.min(n - 1, this.sel + 1);
+      if (k === 'up') this.sel = Math.max(2, this.sel - BESTIARY_COLS);
+      if (k === 'down') this.sel = Math.min(n - 1, this.sel + BESTIARY_COLS);
+      if (k === 'a') this.items[this.sel]?.click();
+      return this.highlight();
+    }
     if (this.view === 'galleria' || this.view === 'negozio' || this.view === 'cartelli' || this.view === 'statistiche' || this.view === 'delivery' || this.view === 'trofei' || this.view === 'bestiario') {
       const cols = this.view === 'galleria' ? 5 : this.view === 'trofei' ? TROPHY_COLS : this.view === 'bestiario' ? BESTIARY_COLS : this.view === 'negozio' ? 2 : 1;
       const n = this.items.length;
@@ -439,6 +486,7 @@ export class Phone implements Modal {
     else if (view === 'delivery') this.renderDelivery();
     else if (view === 'rubrica') this.renderRubrica();
     else if (view === 'arreda') this.renderArreda();
+    else if (view === 'zaino') this.renderZaino();
     else if (view === 'avvento') this.renderAvvento();
     else if (view === 'trofei') this.renderTrofei();
     else if (view === 'bestiario') this.renderBestiario();
@@ -530,14 +578,14 @@ export class Phone implements Modal {
       plus.onclick = () => change(1);
       return h('div', 'stat vol-row', undefined, [h('span', '', label), h('span', 'vol-ctrl', undefined, [minus, val, plus])]);
     };
-    const trackTitle = content().music?.find((m) => m.id === (music.current ?? a.track))?.title ?? 'Home';
+    const trackTitle = music.choice === PLACES ? 'Musica dei luoghi' : (content().music?.find((m) => m.id === music.choice)?.title ?? 'Home');
     const trackBtn = h('button', 'picker-cancel', `Brano: ${trackTitle}`);
     trackBtn.onclick = async () => {
-      // a gift track shows up only once it is hers
+      // a gift track shows up only once it is hers; "Musica dei luoghi" first: every place its own
       const owned = (content().music ?? []).filter((m) => store.state.owned.includes(`music:${m.id}`) || (m.price === 0 && !m.gift));
-      const pick = await choose(this.hud, this.modals, 'Che musica metto?', owned.map((m) => m.title));
-      const chosen = pick === null ? undefined : owned[pick];
-      if (chosen) await music.play(chosen.id);
+      const pick = await choose(this.hud, this.modals, 'Che musica metto?', ['Musica dei luoghi', ...owned.map((m) => m.title)]);
+      if (pick === 0) await music.play(PLACES, store.state.owned);
+      else if (pick !== null && owned[pick - 1]) await music.play(owned[pick - 1]!.id, store.state.owned);
       this.go('impostazioni');
     };
     const audioBlock = [
@@ -961,7 +1009,7 @@ export class Phone implements Modal {
     } else {
       const title = content().music?.find((m) => m.id === gift.id)?.title ?? 'Un brano nuovo';
       await unbox(this.hud, this.modals, { name: title, image: spriteUrl('ui', 'musicNote'), note: `${streak} Un brano nuovo: lo scegli da Impostazioni › Brano.`, box, aura: 'leggendaria' });
-      await music.play(gift.id);
+      await music.play(gift.id, store.state.owned);
       // his message for it: the line 'chat.canzone' in the sealed bundle (his words)
       chatAbout('canzone');
     }
@@ -982,7 +1030,7 @@ export class Phone implements Modal {
     const done = quizzesOn(store.state, t);
     const star = today.day !== null && today.day >= 2 ? sp.days[today.day - 2] : null;
     body.append(
-      h('div', 'advent-pitch', "Il calendario dell'Avvento: ogni giorno con i 10 quiz si apre il pacchetto, una decorazione per la casa. Se completi la giornata (10 quiz e una scheda) si accende anche la stellina ⭐, con dentro una decorazione per il tuo albero. I giorni saltati restano chiusi."),
+      h('div', 'advent-pitch', `Il calendario dell'Avvento: ogni giorno con i ${QUIZ_GOAL} quiz si apre il pacchetto, una decorazione per la casa. Se completi la giornata (${QUIZ_GOAL} quiz e una scheda) si accende anche la stellina ⭐, con dentro una decorazione per il tuo albero. I giorni saltati restano chiusi.`),
       h(
         'div',
         'app-sub',
@@ -1171,7 +1219,7 @@ export class Phone implements Modal {
         return;
       }
       if (g.claimed) return think(this.hud, this.modals, [`${g.days} giorni di fila: ${g.name}!`, 'Preso: è già tuo, in casa o nello zaino.']);
-      const how = 'Ogni giorno 10 quiz e una scheda, senza saltare.';
+      const how = `Ogni giorno ${QUIZ_GOAL} quiz e una scheda, senza saltare.`;
       if (g.big) return think(this.hud, this.modals, [`${when}: ${g.days} giorni di fila!`, 'Il premio più grande di tutti… una sorpresa speciale.', how]);
       if (g.revealed) return think(this.hud, this.modals, [`${when}: ${g.days} giorni di fila.`, `In premio: ${g.name}!`, how]);
       return think(this.hud, this.modals, [`${when}: ${g.days} giorni di fila.`, 'In premio… è una sorpresa!', how]);
@@ -1181,7 +1229,7 @@ export class Phone implements Modal {
     if (c.mark === 'done') return think(this.hud, this.modals, ['Giornata completa ✓', 'Quiz e scheda fatti.']);
     if (c.mark === 'joker') return think(this.hud, this.modals, ['Qui ti ha salvato un jolly 🛡️', 'La serie è andata avanti lo stesso.']);
     if (c.mark === 'missed') return think(this.hud, this.modals, ['Qui la giornata non è stata completata.']);
-    if (c.mark === 'today') return think(this.hud, this.modals, ['Oggi: 10 quiz e una scheda per il timbro ✓']);
+    if (c.mark === 'today') return think(this.hud, this.modals, [`Oggi: ${QUIZ_GOAL} quiz e una scheda per il timbro ✓`]);
   }
 
   /** the trophy page open in Trofei (index in TROPHIES), null: the shelves */
@@ -1269,31 +1317,62 @@ export class Phone implements Modal {
 
   /** the fish page open in the Bestiario (index in the list), null: the index */
   private fishPage: number | null = null;
+  /** which collection the Bestiario shows */
+  private bestiaryTab: 'pesci' | 'insetti' = 'pesci';
+  /** the index has the two tabs on top (she has caught an insect) */
+  private bestiaryTabs = false;
+
+  /** The creatures of the open tab, the same shape for fish and insects. */
+  private bestiaryEntries(): BestiaryEntry[] {
+    const s = store.state;
+    if (this.bestiaryTab === 'insetti')
+      return insectView(s).map((i) => ({ ...i, image: insectImage(i.id, i.family), verb: 'Preso' }));
+    return bestiaryView(s).map((f) => ({ ...f, image: fishImage(f.id, f.kind), verb: 'Pescato' }));
+  }
 
   /**
-   * The Bestiario: every creature of the lake numbered in one grid, a dark silhouette until she
-   * catches it; A opens its page (◀ ▶ leaf through it like a book, B back to the index).
+   * The Bestiario: every creature numbered in one grid, a dark silhouette until she catches it;
+   * A opens its page (◀ ▶ leaf through it like a book, B back to the index). Once she has caught an
+   * insect, two tabs on top: Pesci and Insetti.
    */
   private renderBestiario(): void {
-    const all = bestiaryView(store.state);
+    this.bestiaryTabs = Object.keys(store.state.bestiary.insects).length > 0;
+    if (!this.bestiaryTabs) this.bestiaryTab = 'pesci';
+    const all = this.bestiaryEntries();
     if (this.fishPage !== null) return this.renderFishPage(all, this.fishPage);
+    const insects = this.bestiaryTab === 'insetti';
     const body = h('div', 'app-body');
+    const tabs = this.bestiaryTabs
+      ? (['pesci', 'insetti'] as const).map((t) => {
+          const b = h('button', `shop-tab ${this.bestiaryTab === t ? 'active' : ''}`, t === 'pesci' ? '🐟 Pesci' : '🦋 Insetti');
+          b.onclick = () => {
+            if (this.bestiaryTab === t) return;
+            this.bestiaryTab = t;
+            this.sel = t === 'pesci' ? 0 : 1;
+            sfx.page();
+            this.redraw();
+          };
+          this.items.push(b);
+          return b;
+        })
+      : [];
     const caught = all.filter((f) => f.caught).length;
     const fill = h('span', 'collection-fill');
     fill.style.width = `${Math.round((caught / all.length) * 100)}%`;
-    body.append(h('div', 'collection-bar', undefined, [h('span', 'collection-label', 'Bestiario'), h('span', 'collection-track', undefined, [fill]), h('b', '', `${caught}/${all.length}`)]));
-    const grid = h('div', 'bestiary-index');
+    body.append(h('div', 'collection-bar', undefined, [h('span', 'collection-label', insects ? 'Insetti' : 'Pesci'), h('span', 'collection-track', undefined, [fill]), h('b', '', `${caught}/${all.length}`)]));
+    const grid = h('div', `bestiary-index${insects ? ' insects' : ''}`);
     const mark = { comune: '', noncomune: '', raro: '✦', leggendario: '✦✦✦' } as const;
     all.forEach((f, i) => {
       const ok = f.caught > 0;
       const cell = h('button', `bestiary-cell${ok ? ' won' : ' unknown'} ${f.kind}`, undefined, [
         h('span', 'bestiary-num', String(f.number).padStart(2, '0')),
         ...(mark[f.kind] ? [h('span', 'bestiary-mark', mark[f.kind])] : []),
-        Object.assign(h('img', 'bestiary-pic'), { src: fishImage(f.id, f.kind), alt: '' }),
+        Object.assign(h('img', 'bestiary-pic'), { src: f.image, alt: '' }),
         h('span', 'bestiary-name', ok ? f.name : '???'),
       ]);
       cell.onclick = () => {
         this.fishPage = i;
+        this.sel = i + (this.bestiaryTabs ? 2 : 0);
         sfx.page();
         this.redraw();
       };
@@ -1303,7 +1382,7 @@ export class Phone implements Modal {
     body.append(grid);
     // fishing tickets (a streak prize): she sees she has them, and uses one whenever she likes
     const tickets = store.state.fishTickets;
-    if (tickets > 0) {
+    if (tickets > 0 && !insects) {
       const use = h('button', 'picker-ok ticket-use', `🎫 Usa un biglietto di pesca: +${TICKET_CASTS} lanci oggi`);
       use.onclick = async () => {
         const next = useFishTicket(store.state, now());
@@ -1317,12 +1396,12 @@ export class Phone implements Modal {
       this.items.push(use);
       body.append(h('div', 'app-sub', `Biglietti di pesca: ${tickets} · ognuno ti dà ${TICKET_CASTS} lanci in più, il giorno che vuoi`), use);
     }
-    this.screen.append(this.header('Bestiario'), body);
+    this.screen.append(this.header('Bestiario'), ...(tabs.length ? [h('div', 'shop-tabs', undefined, tabs)] : []), body);
     this.highlight();
   }
 
   /** One creature: in its tank, its line (or a hint while unknown), record, first day, how many. */
-  private renderFishPage(all: ReturnType<typeof bestiaryView>, i: number): void {
+  private renderFishPage(all: BestiaryEntry[], i: number): void {
     const f = all[i];
     if (!f) {
       this.fishPage = null;
@@ -1332,7 +1411,7 @@ export class Phone implements Modal {
     const rarity = { comune: 'Comune', noncomune: 'Non comune', raro: 'Raro ✦', leggendario: 'Leggendario ✦✦✦' }[f.kind];
     const date = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
     const row = (label: string, value: string) => h('div', 'fish-stat', undefined, [h('span', 'fish-stat-label', label), h('span', '', value)]);
-    const tank = h('div', `fish-tank${ok ? '' : ' unknown'}`, undefined, [h('span', 'fish-tank-num', `#${String(f.number).padStart(2, '0')}`), Object.assign(h('img', 'fish-tank-pic'), { src: fishImage(f.id, f.kind), alt: '' })]);
+    const tank = h('div', `fish-tank${ok ? '' : ' unknown'}${this.bestiaryTab === 'insetti' ? ' insect' : ''}`, undefined, [h('span', 'fish-tank-num', `#${String(f.number).padStart(2, '0')}`), Object.assign(h('img', 'fish-tank-pic'), { src: f.image, alt: '' })]);
     const info = h('div', 'fish-info', undefined, [
       h('div', 'fish-name', ok ? f.name : '???'),
       h('span', `fish-rarity ${f.kind}`, rarity),
@@ -1340,7 +1419,7 @@ export class Phone implements Modal {
       h('div', 'fish-stats', undefined, [
         row('Record', f.record !== null ? `${f.record} cm` : '—'),
         row('Prima volta', f.firstDay ? date(f.firstDay) : ok ? 'prima dei record' : '—'),
-        row('Pescato', ok ? (f.caught === 1 ? 'una volta' : `${f.caught} volte`) : 'mai'),
+        row(f.verb, ok ? (f.caught === 1 ? 'una volta' : `${f.caught} volte`) : 'mai'),
       ]),
       h('div', 'phone-hint fish-foot', '◀ ▶ sfoglia · B indice'),
     ]);
@@ -1351,9 +1430,9 @@ export class Phone implements Modal {
 
   private flipFish(step: number): void {
     if (this.fishPage === null) return;
-    const n = bestiaryView(store.state).length;
+    const n = this.bestiaryEntries().length;
     this.fishPage = (this.fishPage + step + n) % n;
-    this.sel = this.fishPage;
+    this.sel = this.fishPage + (this.bestiaryTabs ? 2 : 0);
     sfx.page();
     this.redraw();
   }
@@ -1387,7 +1466,7 @@ export class Phone implements Modal {
       const o = got ? ornamentOf(got) : null;
       if (s === 'claimed' && o) lines.push(`Stellina: ${ornamentName(o)} (${rarityLabel(o)}).`);
       else if (s === 'missed') lines.push('La stellina è rimasta spenta.');
-      else if (s === 'today') lines.push(store.state.tree.given ? 'La stellina si accende completando la giornata: 10 quiz e una scheda.' : 'Prima prendi il tuo albero nella casella 1!');
+      else if (s === 'today') lines.push(store.state.tree.given ? `La stellina si accende completando la giornata: ${QUIZ_GOAL} quiz e una scheda.` : 'Prima prendi il tuo albero nella casella 1!');
     }
     if (st === 'today' && adventToday(store.state, t).status === 'locked') sfx.cancel();
     await think(this.hud, this.modals, lines);
@@ -1419,7 +1498,7 @@ export class Phone implements Modal {
       this.modals,
       line('natale.alberoArrivato', [
         'Un albero tutto da addobbare!',
-        "Ogni giorno in cui completi tutto (10 quiz e una scheda), nell'Avvento si accende una stellina: dentro c'è una decorazione per l'albero.",
+        `Ogni giorno in cui completi tutto (${QUIZ_GOAL} quiz e una scheda), nell'Avvento si accende una stellina: dentro c'è una decorazione per l'albero.`,
         'Alcune sono rare… e qualcuna nasconde un ricordo speciale.',
         'Mettilo dove vuoi con Arreda, poi avvicinati per addobbarlo.',
         "Prendi una decorazione dalla scatola e mettila dove vuoi: l'albero lo fai tu.",
@@ -1436,7 +1515,7 @@ export class Phone implements Modal {
     const r = claimSpecial(store.state, now(), photoIds());
     if (!r) {
       sfx.cancel();
-      await think(this.hud, this.modals, ['La stellina si accende completando la giornata: 10 quiz e una scheda.']);
+      await think(this.hud, this.modals, [`La stellina si accende completando la giornata: ${QUIZ_GOAL} quiz e una scheda.`]);
       return;
     }
     store.set(r.state);
@@ -1456,6 +1535,27 @@ export class Phone implements Modal {
     store.set({ ...store.state, home: resetRoom(homeOf(store.state.home, ROOMS), room, ROOMS) });
     sfx.confirm();
     this.go('arreda');
+  }
+
+  /** The Zaino: what she carries (magic portions and dust, fishing tickets, jokers), each with what it is for. */
+  private renderZaino(): void {
+    const key = dayKey(now());
+    const jokers = streakOf(store.state.streakDays, key, store.state.jokerGifts).jokers;
+    const list = backpack(store.state, jokers);
+    const body = h('div', 'app-body');
+    if (!list.length) body.append(h('div', 'app-sub', 'Lo zaino è vuoto. Gli insetti delle rive del lago lasciano un pizzico di polvere magica.'));
+    for (const it of list) {
+      const item = ITEMS[it.id];
+      const url = spriteUrl('ui', `item-${it.id}`);
+      const pic = url ? Object.assign(h('img', 'backpack-pic'), { src: url, alt: '' }) : h('span', 'backpack-pic', item.icon);
+      body.append(
+        h('div', 'shop-item backpack-item', undefined, [
+          pic,
+          h('div', 'shop-info', undefined, [h('div', 'shop-title', `${item.name} ×${it.count}`), h('div', 'shop-price', item.about)]),
+        ]),
+      );
+    }
+    this.screen.append(this.header('Zaino'), body);
   }
 
   private renderArreda(): void {
@@ -1541,7 +1641,8 @@ export class Phone implements Modal {
   private fillMusicShop(body: HTMLElement): void {
     const s = store.state;
     // gift tracks are never sold (they arrive as prizes)
-    const tracks = (content().music ?? []).filter((m) => !m.gift);
+    // a place track only once she has heard it in its place (core/placeMusic.ts)
+    const tracks = (content().music ?? []).filter((m) => !m.gift && onSale(m, s));
     if (tracks.length === 0) body.append(h('div', 'empty', 'Niente musica, per ora.'));
     for (const m of byAvailability(tracks, (m) => requirementFor('poster', m.price), (m) => m.price === 0 || s.owned.includes(`music:${m.id}`))) {
       const owned = m.price === 0 || s.owned.includes(`music:${m.id}`);
@@ -1621,7 +1722,7 @@ export class Phone implements Modal {
       store.set(r.state);
       sfx.purchase();
     }
-    await music.play(id);
+    await music.play(id, store.state.owned);
     this.go('negozio');
   }
 

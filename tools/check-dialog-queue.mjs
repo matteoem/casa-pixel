@@ -11,11 +11,11 @@ import { boot } from './drive.mjs';
 const url = process.argv[2] ?? 'http://localhost:5179/';
 const d = await boot('sblocca', { url });
 const { page } = d;
-// a real first day: the 10 quizzes done, so the scheda also completes the day (and levels up)
+// a real first day: the day's 30 quizzes done (QUIZ_GOAL), so the scheda also completes the day (and levels up)
 await page.evaluate(() => {
   const s = window.__casa.store;
   const k = new Date().toISOString().slice(0, 10);
-  s.set({ ...s.state, xp: 0, quizTotal: 10, quizDays: { [k]: { '1': [10, 0] } } });
+  s.set({ ...s.state, xp: 0, quizTotal: 30, quizDays: { [k]: { '1': [30, 0] } } });
 });
 // what is on screen together, every 80 ms
 await page.evaluate(() => {

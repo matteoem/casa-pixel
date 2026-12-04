@@ -1,4 +1,5 @@
 import type { DayGoal, Neglect } from '../core/daily';
+import { quizProgress } from '../core/quests';
 import { QUIZ_GOAL } from '../core/state';
 import type { Streak } from '../core/streak';
 import { h, type Modal, type ModalStack } from './modal';
@@ -21,9 +22,8 @@ export interface DayGoalView {
 export function showDayGoal(hud: HTMLElement, modals: ModalStack, v: DayGoalView, openCalendar: () => void): Promise<void> {
   return new Promise((resolve) => {
     const row = (done: boolean, text: string) => h('div', `goal-row ${done ? 'done' : ''}`, undefined, [h('span', 'goal-check', done ? '✓' : ''), h('span', '', text)]);
-    const quiz = Math.min(v.goal.quizzes, QUIZ_GOAL);
     const lines: HTMLElement[] = [
-      row(quiz >= QUIZ_GOAL, `10 quiz (${quiz}/${QUIZ_GOAL})`),
+      row(v.goal.quizzes >= QUIZ_GOAL, quizProgress(v.goal.quizzes)),
       row(v.goal.scheda, 'Una scheda della patente'),
     ];
     const s = v.streak;

@@ -1,3 +1,5 @@
+import { MUSEUM, MUSEUM_ARRIVE, MUSEUM_ENTRANCE } from './museum';
+import { LAKE, LAKE_ARRIVE } from './lake';
 import type { RoomDef, RoomId } from './types';
 
 /**
@@ -89,6 +91,8 @@ const cucina: RoomDef = {
     { id: 'diningChair2', sprite: 'gen:diningChair', x: 8, y: 6, turn: 2, interact: 'sedia' },
     // ant bait in the corner, just in case
     { sprite: 'gen:antBait', x: 1, y: 7, solid: false, shadow: false, interact: 'formiche', fixed: true },
+    // a crack in the skirting board with a faint violet light: the ants' museum is behind it
+    { sprite: 'gen:antCrack', x: 6, y: 2, dy: 4, layer: 'wall', interact: 'fessura', fixed: true, addedLater: true },
   ],
 };
 /** Small, cramped bedroom: double bed on the left, wardrobe on the right standing off the wall
@@ -270,36 +274,16 @@ const alaOro: RoomDef = {
 };
 
 /** The magic lake of the recipe books: reached through the portal that appears in the garden once
- *  every normal recipe is open. Its creatures carry pieces of recipe pages: A facing the water to fish. */
-export const LAKE_ARRIVE = { x: 3, y: 7 } as const;
-const lago: RoomDef = {
-  id: 'lago',
-  name: 'Lago delle ricette',
-  width: 15,
-  height: 9,
-  floor: ['floorMeadow0', 'floorMeadow1', 'floorMeadow2'],
-  wall: 'hedge',
-  wallInteract: 'siepeLago',
-  water: { x0: 1, y0: 3, x1: 14, y1: 6 },
-  waterInteract: 'lago',
-  doors: [],
-  placements: [
-    // the pier's drawing is 36 px wide: two tiles to walk on, the drawing centred over them (its
-    // 2 px on each side overhang the water, where she cannot step)
-    { sprite: 'gen:lakePier', x: 6, y: 4, w: 2, h: 2, dx: -2, layer: 'floor', bridge: true, fixed: true },
-    { sprite: 'gen:portalLake', x: 1, y: 6, w: 2, interact: 'portaleLagoRitorno', fixed: true, light: { r: 34, cx: 16, cy: 20 } },
-    { sprite: 'gen:pageTree', x: 11, y: 6, w: 2, interact: 'alberoPagine', fixed: true },
-    { sprite: 'gen:lakeLantern', x: 5, y: 6, interact: 'lanternaLago', fixed: true, light: { r: 30, cx: 12, cy: 6 } },
-    { sprite: 'gen:lakeLantern', x: 9, y: 6, interact: 'lanternaLago', fixed: true, light: { r: 30, cx: 12, cy: 6 } },
-    { sprite: 'gen:lakeReeds', x: 13, y: 6, interact: 'canneLago', fixed: true },
-    { sprite: 'gen:paperBucket', x: 10, y: 7, interact: 'secchioLago', fixed: true },
-    { sprite: 'gen:lakeLily', x: 3, y: 4, layer: 'floor', fixed: true },
-    { sprite: 'gen:lakeLily', x: 11, y: 3, layer: 'floor', fixed: true },
-    { sprite: 'gen:lakeBoat', x: 11, y: 4, w: 2, layer: 'floor', fixed: true },
-  ],
-};
+ *  every normal recipe is open; one big map (world/lake.ts). */
+export { INSECT_SPOTS, LAKE_ARRIVE } from './lake';
+const lago = LAKE;
 
-export const ROOMS: Partial<Record<RoomId, RoomDef>> = { salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro, lago };
+export const ROOMS: Partial<Record<RoomId, RoomDef>> = {
+  salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro, lago,
+  ...Object.fromEntries(MUSEUM.map((r) => [r.id, r])),
+};
+/** In front of the crack in the kitchen: where she comes back from the museum. */
+export const CRACK_SPOT = { room: 'cucina' as RoomId, x: 6, y: 3 } as const;
 
 /** The middle of the kitchen: not in front of a door (one step back and she would be outside). */
 export const START = { room: 'cucina' as RoomId, x: 5, y: 6, facing: 'down' as const };
@@ -309,7 +293,8 @@ export function startPosition(search: string): { room: RoomId; x: number; y: num
   const wanted = new URLSearchParams(search).get('stanza') as RoomId | null;
   // the cave has no doors: it starts in front of its portal
   if (wanted === 'grotta') return { room: 'grotta', ...HALL_ARRIVE, facing: 'down' };
-  if (wanted === 'lago') return { room: 'lago', ...LAKE_ARRIVE, facing: 'up' };
+  if (wanted === 'lago') return { room: 'lago', ...LAKE_ARRIVE, facing: 'down' };
+  if (wanted === MUSEUM_ENTRANCE) return { room: MUSEUM_ENTRANCE, ...MUSEUM_ARRIVE, facing: 'down' };
   if (wanted && ROOMS[wanted]) {
     for (const r of Object.values(ROOMS)) {
       const door = r?.doors.find((d) => d.to === wanted);

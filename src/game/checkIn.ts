@@ -2,6 +2,7 @@ import { logEvent } from './log';
 import { INGREDIENTS, SPOILS_AFTER } from '../content/cookbook';
 import { missedDays, neglectOf, spoil, todayGoal, wakeAfterAbsence, type Neglect } from '../core/daily';
 import { streakOf } from '../core/streak';
+import { QUIZ_GOAL } from '../core/state';
 import { nextPrize } from '../core/streakCalendar';
 import { dayKey } from '../core/time';
 import { services } from '../services';
@@ -19,7 +20,7 @@ const SHOWN_KEY = (slot: number) => `casa:obiettivo-visto:${slot}`;
 export const SAD_THOUGHTS: Record<Exclude<Neglect, 0>, readonly string[]> = {
   1: ['Mmh… ieri niente quiz.', 'Anche le piante sembrano un po’ giù.'],
   2: ['Due giorni senza quiz…', 'Ho un certo languorino, e c’è polvere dappertutto.'],
-  3: ['Sono giorni che non studio…', 'Mi sento stanca, ho una fame da lupi e la casa è un disastro.', 'Dai: oggi dieci quiz e una scheda, e si riparte!'],
+  3: ['Sono giorni che non studio…', 'Mi sento stanca, ho una fame da lupi e la casa è un disastro.', `Dai: oggi ${QUIZ_GOAL} quiz e una scheda, e si riparte!`],
 };
 
 export async function checkIn(): Promise<void> {

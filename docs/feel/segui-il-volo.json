@@ -1,0 +1,200 @@
+{
+  "contract_version": 1,
+  "mechanic": {
+    "name": "Segui il volo: tapping the circles and following the channels of the insect minigame",
+    "build": "main, working tree of 4 Dec 2026, test bench retino parameter, not yet in the lake",
+    "scene": "Chase scene: close-up of one of the 6 shores, one insect, circles and channels",
+    "target_devices": [
+      "iPhone in landscape, touch (no vibration API in the browser)",
+      "desktop browser, mouse or keyboard (Z = A, A held for channels)"
+    ],
+    "network_state": "offline single-player",
+    "camera": "fixed 272x176 screen"
+  },
+  "goal": "She must know at every note whether she got it, and while following a channel whether she is on its head now, without changing the windows, the judging, life, hearts or anything saved.",
+  "baseline": {
+    "capture": "Pilot screenshots during taps and channels with a touch bot (on the head, and slipping off for 30-40% of each channel), plus reading the scene code.",
+    "observations": [
+      "A tap off the circle or too early did nothing at all: no sound, no mark.",
+      "A tap taken gave a 2 px ring for 0.22 s under the finger (covered on a phone) and a pop of the life bar at the top.",
+      "A miss did not say whether she was early or late.",
+      "A channel gave a blip at the start and then nothing until it was judged at its end (75% of samples on the head)."
+    ],
+    "measured_stages": [
+      "input",
+      "simulation decision",
+      "rendered response"
+    ],
+    "inferred_stages": [
+      "player intent",
+      "feedback channels",
+      "recovery"
+    ]
+  },
+  "response_chain": [
+    {
+      "stage": "intent",
+      "owner": "player",
+      "evidence": "She taps the circle as its ring closes, or holds and follows the head along the channel.",
+      "status": "inferred"
+    },
+    {
+      "stage": "input",
+      "owner": "scenes/ChaseScene.ts",
+      "evidence": "Phaser pointer events in game pixels, A and A held; the bot drives both.",
+      "status": "measured"
+    },
+    {
+      "stage": "simulation",
+      "owner": "core/insectChase.ts",
+      "evidence": "judgeTap, followShare (live share and on-head), trailResult as the same sum, tapGrade/trailGrade only for the word; 31 Vitest tests.",
+      "status": "measured"
+    },
+    {
+      "stage": "state",
+      "owner": "core/insectChase.ts Battle",
+      "evidence": "Life and hearts change only in resolveNote, as before.",
+      "status": "measured"
+    },
+    {
+      "stage": "render",
+      "owner": "scenes/ChaseScene.ts",
+      "evidence": "Screenshots: word above the circle, grey dot off the circle, channel fill, ticks, lit trembling edge and full follow circle on the head, grey thin circle off it.",
+      "status": "measured"
+    },
+    {
+      "stage": "feedback",
+      "owner": "scenes/ChaseScene.ts + style.css .chase-word",
+      "evidence": "Words, sounds (sparkle, cancel, a tick per quarter), the life and heart pops.",
+      "status": "inferred"
+    },
+    {
+      "stage": "recovery",
+      "owner": "scenes/ChaseScene.ts",
+      "evidence": "Words remove themselves after 0.6 s, the dot after 0.3 s; the tube and rings are redrawn every frame from state.",
+      "status": "inferred"
+    }
+  ],
+  "primary_hypothesis": {
+    "weak_link": "impact recognition: the outcome was shown where the finger covers it, and the channel had no live state",
+    "problem": "She could not tell a hit from a miss from an ignored tap, nor whether she was on the channel's head.",
+    "change": "Show the outcome beside the circle in a word, mark taps off the circle, and draw the channel's live state from the same sum that judges it.",
+    "expected_signal": "On the bench she can say after each note whether she got it and, during a channel, whether she is on the head, without looking at the life bar.",
+    "falsifier": "If with words and the live channel she still cannot tell, the problem is the timing or the size of the circle, not the feedback.",
+    "competing_explanation": "The windows or the 14-16 px circle may simply be too tight on a phone, so she misses without knowing why."
+  },
+  "event_channels": [
+    {
+      "event": "tap taken",
+      "importance": "routine",
+      "channels": [
+        "word 'Perfetto!' or 'Bene' in the rarity colour above the circle",
+        "ring and sparkles",
+        "sound",
+        "life bar pop"
+      ],
+      "necessary_information": "Got it, and how close to the middle of the window.",
+      "accessibility_alternative": "With 'Meno animazioni' the word does not rise and there are no sparkles; word, ring and sound stay."
+    },
+    {
+      "event": "note missed",
+      "importance": "routine",
+      "channels": [
+        "word 'Presto!' or 'Mancato' in cream",
+        "sound",
+        "heart pop",
+        "insect darts aside"
+      ],
+      "necessary_information": "Missed, and whether she was early.",
+      "accessibility_alternative": "Word and sound stay; no dart."
+    },
+    {
+      "event": "tap off the circle",
+      "importance": "contextual",
+      "channels": [
+        "grey dot where she touched"
+      ],
+      "necessary_information": "The touch was heard but was not on the circle (no penalty).",
+      "accessibility_alternative": "The dot only fades: nothing moves."
+    },
+    {
+      "event": "on the channel's head",
+      "importance": "high",
+      "channels": [
+        "edge lit in the rarity colour and trembling 1 px",
+        "follow circle full and bright",
+        "part followed filled in",
+        "tick sound and lit tick dot every quarter"
+      ],
+      "necessary_information": "Keep going: you are on it.",
+      "accessibility_alternative": "With 'Meno animazioni' the edge does not tremble; light, fill, circle and ticks stay."
+    },
+    {
+      "event": "off the channel's head",
+      "importance": "high",
+      "channels": [
+        "edge dark",
+        "follow circle thin and grey",
+        "fill stops",
+        "no tick"
+      ],
+      "necessary_information": "You slipped off: get back on the head.",
+      "accessibility_alternative": "All static: shape and colour carry it."
+    }
+  ],
+  "safety": {
+    "simulation_truth": "Windows, radius, the 75% bar, life, hearts and the chart are unchanged; the live share is followShare, the same function trailResult uses.",
+    "input_policy": "Unchanged: off-circle taps still do not count and cost nothing; the dot is presentation only.",
+    "return_to_rest": "Words and dots remove themselves; tube and rings are cleared and redrawn every frame; the tremble is an offset of the drawing, recomputed each frame.",
+    "multiplayer_authority": "Not applicable: single-player, offline."
+  },
+  "accessibility": {
+    "settings": [
+      {
+        "control": "Impostazioni > Schermo > Animazioni: meno",
+        "affected_channels": [
+          "camera motion"
+        ],
+        "behavior": "No tremble on the channel edge, no rising words, no sparkles; the information stays in light, colour, shape, words and sounds.",
+        "persistence": "Per device in localStorage (casa:movimento); it follows the phone's reduce-motion setting until chosen."
+      }
+    ],
+    "redundant_signals": "Every outcome has a word plus a sound plus a meter change; the channel state is colour plus shape (full or thin circle) plus fill plus ticks."
+  },
+  "comparison": {
+    "control": "The chase of 4 Dec before this change (no words, no live channel state).",
+    "variant": "Words, dot, live channel state with lit trembling edge.",
+    "matched_conditions": [
+      "same seedable charts",
+      "same touch bot",
+      "same phone-landscape viewport",
+      "?veloce off for the CSS words"
+    ],
+    "repetition_basis": "Bot runs on raro and leggendario, on the head and slipping off 30-40%: words and states as expected (followed channels 'Perfetto!', lost ones 'Mancato').",
+    "acceptance": [
+      "Pending: the project owner tries it on the bench.",
+      "Not yet verified on her phone."
+    ]
+  },
+  "performance": {
+    "budgets": "No budget set (Art Bible section 8): a few dozen moving objects.",
+    "basis": "The fill draws one circle per frame sample of the current channel (about 60-120 for a 1-2 s channel), redrawn per frame in one Graphics.",
+    "measurement": "Not measured on her phone yet."
+  },
+  "decisions": [
+    {
+      "decision": "No phone vibration; a lit, 1 px trembling edge on the channel instead.",
+      "basis": "She has an iPhone (no vibration API); the project owner asked for the visual tremble (4 Dec 2026). Art Bible section 7 gains it as a second physical-tension exception.",
+      "owner": "project owner"
+    },
+    {
+      "decision": "Words Perfetto!/Bene/Presto!/Mancato, a grey dot off the circle, live channel fill and ticks.",
+      "basis": "Grilling round of 4 Dec 2026, all accepted.",
+      "owner": "project owner"
+    }
+  ],
+  "route_out": {
+    "next_owner": "project owner: try ?retino= on the phone, then the lake integration",
+    "reason": "The presentation is in place; whether it reads at speed on a real screen is not verified."
+  }
+}

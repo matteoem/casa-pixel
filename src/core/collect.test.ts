@@ -3,7 +3,7 @@ import { ROOMS } from '../world/rooms';
 import { toCollect } from './collect';
 import { homeOf } from './home';
 import { claimSpecial, claimTree } from './ornaments';
-import { newState, type GameState } from './state';
+import { newState, QUIZ_GOAL, type GameState } from './state';
 import { claimStreakReward, dueStreakRewards, STREAK_REWARDS } from './streak';
 import { dayKey } from './time';
 
@@ -43,7 +43,7 @@ describe('what is waiting to be collected (the gift on screen)', () => {
     // the tree already taken (it waits on its own from the 1st)
     const s = { ...newState(), tree: { ...newState().tree, given: true } };
     expect(toCollect(quizzed(s, t, 9), t)).toEqual([]);
-    expect(toCollect(quizzed(s, t, 10), t)).toEqual([{ kind: 'advent' }]);
+    expect(toCollect(quizzed(s, t, QUIZ_GOAL), t)).toEqual([{ kind: 'advent' }]);
   });
 
   it('the streak prizes reached and the stamp of a full day, until seen', () => {

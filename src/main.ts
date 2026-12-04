@@ -10,6 +10,7 @@ import { showTitle } from './ui/title';
 import { chooseSlot } from './ui/slots';
 import { startCloudSync } from './game/cloudSync';
 import { interact, pendingQuestObjects } from './game/interactions';
+import { insectsOut, respawnInsects } from './core/insects';
 import { music } from './audio/music';
 import { loadSamples } from './audio/samples';
 import { sfx, unlockAudioOnGesture } from './audio/sfx';
@@ -22,6 +23,10 @@ import { bindKeyboard, input } from './input/input';
 import { BootScene } from './scenes/BootScene';
 import { HouseScene } from './scenes/HouseScene';
 import { KitchenScene } from './scenes/KitchenScene';
+import { ChaseScene } from './scenes/ChaseScene';
+import { chase } from './game/chase';
+import { INSECTS } from './content/insects';
+import { SHORES } from './core/insects';
 import { provideServices, services } from './services';
 import { mountBadge } from './ui/badge';
 import { mountGiftButton } from './ui/giftButton';
@@ -163,10 +168,34 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, HouseScene, KitchenScene],
+  scene: [BootScene, HouseScene, KitchenScene, ChaseScene],
 });
 
 game.events.once(Phaser.Core.Events.READY, () => trackCanvas(app, hud, game.canvas));
+
+// ?retino=comune|noncomune|raro|leggendario[&specie=<id>][&riva=0-5] (development only): the
+// insect minigame's test bench, straight away (once nothing else is on screen), again and again
+if (import.meta.env.DEV) {
+  const q = new URLSearchParams(location.search);
+  const kind = q.get('retino');
+  if (kind) {
+    const pool = INSECTS.filter((i) => i.kind === kind);
+    const insect = INSECTS.find((i) => i.id === q.get('specie')) ?? pool[Math.floor(Math.random() * pool.length)];
+    const riva = Number(q.get('riva'));
+    const shore = Number.isInteger(riva) && riva >= 0 && riva < SHORES ? riva : Math.floor(Math.random() * SHORES);
+    const ready = () => (window as unknown as { __casa?: { idle(): boolean } }).__casa?.idle() && game.scene.isActive('House');
+    // the house quiet for 2 s in a row: the welcome dialogs (the portal, with ?sblocca) come a
+    // moment after the first idle, and would open over the chase
+    let quiet = 0;
+    const go = () => {
+      if (!insect) return;
+      quiet = ready() ? quiet + 1 : 0;
+      if (quiet < 7) return void setTimeout(go, 300);
+      void chase({ insect, shore, seed: Math.floor(Math.random() * 100000), bench: true });
+    };
+    setTimeout(go, 800);
+  }
+}
 
 // offline support once installed (production build only: in dev it would cache stale modules)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -186,8 +215,22 @@ if (import.meta.env.DEV) {
     /** the quests she sees now: id, part of the day, done (the test pilot) */
     quests: () => questStatus(store.state, gameNowOf(store.state.calendar), now()).map((q) => ({ id: q.id, phase: q.phase ?? null, done: q.done })),
     addContent: devAddContent,
+    /** the insects out now and their shore (k = world/lake.ts INSECT_SPOTS[k]) */
+    insects: () => insectsOut(store.state),
+    /** dev: a new lot of insects on the shores now (the lake is drawn again if she is there) */
+    insetti: () => {
+      store.set(respawnInsects(store.state));
+      const house = game.scene.getScene('House') as unknown as { room: { def: { id: string } }; tx: number; ty: number; facing: string; teleport(to: string, x: number, y: number, f: string): void };
+      if (house?.room?.def.id === 'lago') house.teleport('lago', house.tx, house.ty, house.facing);
+      return insectsOut(store.state);
+    },
     meet: meetGuest,
     ring: maybeVisit,
+    /** puts her on a tile of the room she is in (the pilot, in the big rooms) */
+    place: (x: number, y: number, facing: 'up' | 'down' | 'left' | 'right' = 'down') => {
+      const house = game.scene.getScene('House') as unknown as { placePlayer(x: number, y: number, f: string): void };
+      house.placePlayer(x, y, facing);
+    },
     /** the cooking minigame on any recipe (also the books', closed or not): resolves with the stars */
     cook: (id: string) => {
       const recipe = ALL_RECIPES.find((r) => r.id === id);

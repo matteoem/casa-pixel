@@ -22,7 +22,8 @@ export interface PosterSlot {
 
 export const POSTER_SLOTS: readonly PosterSlot[] = [
   { id: 'salone-5', room: 'salone', x: 5, label: 'Salone, accanto all\'orologio' },
-  { id: 'cucina-6', room: 'cucina', x: 6, label: 'Cucina, accanto alla finestra' },
+  // x 6 until the crack of the ants' museum opened there (no poster was ever hung on it); same id, other side of the window
+  { id: 'cucina-6', room: 'cucina', x: 4, label: 'Cucina, accanto alla finestra' },
   { id: 'corridoio-9', room: 'corridoio', x: 9, label: 'Corridoio, verso il salone' },
   { id: 'bagno-3', room: 'bagno', x: 3, label: 'Bagno, accanto allo specchio' },
   { id: 'corridoio-2', room: 'corridoio', x: 2, label: 'Corridoio, accanto al frigo' },

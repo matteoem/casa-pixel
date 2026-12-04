@@ -30,7 +30,15 @@ export interface QuestOpen {
 }
 
 export const SCHEDA_QUEST: Quest = { id: 'scheda', title: 'Fare una scheda della patente', where: "sull'app, poi la registri in poltrona" };
-export const QUIZ_QUEST: Quest = { id: 'quiz', title: 'Fare 10 quiz', where: 'spesa, allenamento o scheda nel gioco' };
+export const QUIZ_QUEST: Quest = { id: 'quiz', title: `Fare ${QUIZ_GOAL} quiz`, where: 'spesa, allenamento o scheda nel gioco (che vale 30 quiz)' };
+
+/**
+ * The quizzes of the day as she reads them: the real count, not capped at the goal, and the goal
+ * said as a goal. "10/10" next to the scheda read as "10 schede" (4/12).
+ */
+export function quizProgress(quizzes: number): string {
+  return `Quiz di oggi: ${quizzes} (obiettivo ${QUIZ_GOAL})`;
+}
 export const CLEANING_QUEST: Quest = { id: 'pulire', title: 'Pulire casa', where: "l'aspirapolvere è nel ripostiglio, dietro l'armadio in camera" };
 
 /** Chores of the house, done in the game by the character (like The Sims). Ids are for ever. */

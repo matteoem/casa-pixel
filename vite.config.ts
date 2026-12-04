@@ -1,12 +1,14 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
+import { graficaPlugin } from './tools/grafica-plugin.mjs';
 import { mirrorPlugin } from './tools/mirror-plugin.mjs';
 
 export default defineConfig({
   // Relative base: the build works both on GitHub Pages (/<repo>/) and locally.
   base: './',
   // dev only: slot 3 is a read-only mirror of her latest game (tools/mirror-plugin.mjs)
-  plugins: [mirrorPlugin()],
+  // and the reports of the graphics cockpit, /grafica.html (tools/grafica-plugin.mjs)
+  plugins: [mirrorPlugin(), graficaPlugin()],
   server: {
     // On Windows the native watcher sometimes misses two quick saves of the same file
     // and keeps serving a half-updated module. Polling is slower but never misses.

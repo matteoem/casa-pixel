@@ -1,6 +1,6 @@
 import { gameNowOf, mealDue, PHASE_LABEL, type Phase } from '../core/calendar';
-import { quizzesOn, QUIZ_GOAL, type GameState } from '../core/state';
-import { questStatus } from '../core/quests';
+import { quizzesOn, type GameState } from '../core/state';
+import { questStatus, quizProgress } from '../core/quests';
 import { dayKey } from '../core/time';
 import { now } from '../game/store';
 import { h } from './modal';
@@ -110,9 +110,9 @@ export function mountQuestHud(
     toggle.classList.toggle('all-done', todo.length === 0);
 
     const phaseNow = PHASES.indexOf(s.calendar.phase);
-    const quizzes = Math.min(quizzesOn(s, dayKey(now())), QUIZ_GOAL);
+    const quizzes = quizzesOn(s, dayKey(now()));
     const row = (q: (typeof status)[number]) => {
-      const label = q.id === 'quiz' ? `Quiz ${quizzes}/${QUIZ_GOAL}` : (SHORT[q.id] ?? q.title);
+      const label = q.id === 'quiz' ? quizProgress(quizzes) : (SHORT[q.id] ?? q.title);
       // left over from an earlier part of the day: it can still be done
       const late = q.phase && PHASES.indexOf(q.phase) < phaseNow ? h('span', 'quests-when', `· ${q.phase}`) : null;
       const el = h('button', `quests-row${q.done ? ' done' : ''}${q.id === 'scheda' ? ' main' : ''}`, undefined, [
