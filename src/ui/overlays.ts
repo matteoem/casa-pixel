@@ -98,7 +98,7 @@ export function choose(
 // ---- thought bubble with portrait --------------------------------------------------------
 
 /** `voice`: a speaker with no portrait and his own colours (the ghost of the lake: a name, a cooler bubble). */
-export function think(hud: HTMLElement, modals: ModalStack, lines: readonly string[], portrait?: string, voice?: { readonly name: string; readonly kind: 'ghost' }): Promise<void> {
+export function think(hud: HTMLElement, modals: ModalStack, lines: readonly string[], portrait?: string, voice?: { readonly name: string; readonly kind: 'ghost' | 'npc' }): Promise<void> {
   logEvent('think', `${lines.length} righe`);
   return new Promise((resolve) => {
     if (lines.length === 0) return resolve();

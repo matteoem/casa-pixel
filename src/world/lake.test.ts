@@ -145,4 +145,12 @@ describe('the insects of the lake', () => {
       expect(g.x === LAKE_ARRIVE.x && g.y === LAKE_ARRIVE.y).toBe(false);
     }
   });
+
+  it('the ghost is always on the shore looking at the water (5/12): the tile he faces is lake', () => {
+    for (const g of GHOST_SPOTS) {
+      const d = g.pose === 'back' || g.pose === 'sit-back' ? { dx: 0, dy: -1 } : g.pose === 'left' ? { dx: g.flip ? 1 : -1, dy: 0 } : null;
+      expect(d, `${g.x},${g.y} ${g.pose}`).not.toBeNull();
+      expect('wr'.includes(LAKE_MAP[g.y + d!.dy]![g.x + d!.dx]!), `${g.x},${g.y} faces the water`).toBe(true);
+    }
+  });
 });

@@ -187,6 +187,18 @@ export function claimSpecial(state: GameState, now: Date, photos: readonly strin
   return { ornament, state: { ...state, tree: { ...tree, owned: [...tree.owned, ornament.id], specials: [...tree.specials, key] } } };
 }
 
+/**
+ * The star of a missed day bought from the weekend merchant (core/merchant.ts): an ornament drawn
+ * for that day as the special would have been, never a photo (those come anyway). Null when every
+ * ornament is hers already.
+ */
+export function recoverSpecial(state: GameState, key: string): { state: GameState; ornament: Ornament } | null {
+  const ornament = draw(state, [], key, 1);
+  if (!ornament || ornament.photo) return null;
+  const tree = state.tree;
+  return { ornament, state: { ...state, tree: { ...tree, owned: [...tree.owned, ornament.id], specials: [...tree.specials, key] } } };
+}
+
 /** The ornament that came with the special of that real day, if she collected it. */
 export function specialOn(state: GameState, key: string): string | null {
   const i = state.tree.specials.indexOf(key);

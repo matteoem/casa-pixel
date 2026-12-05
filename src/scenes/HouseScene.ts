@@ -39,7 +39,9 @@ import { music } from '../audio/music';
 import { hearTrack, PLACES } from '../core/placeMusic';
 import { gameNow, now, store } from '../game/store';
 import { ghostOnArrival, listenToGhost } from '../game/lakeGhost';
-import { GhostStage } from './ghostStage';
+import { GHOST_SHEET_KEY, GhostStage } from './ghostStage';
+import { merchantInGarden, talkToMerchant } from '../game/merchant';
+import { MERCHANT_SPOT } from '../world/rooms';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
 import { covers, DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable, isWater } from '../world/geometry';
@@ -163,6 +165,8 @@ export class HouseScene extends Phaser.Scene {
   /** the ghost of the lake (core/lakeGhost.ts decides, ghostStage.ts shows): his spot this visit */
   private ghostStage!: GhostStage;
   private ghostSpot: number | null = null;
+  /** the weekend merchant, when she is in the garden on a weekend (game/merchant.ts) */
+  private merchant: Phaser.GameObjects.Sprite | null = null;
   private playerShadow!: Phaser.GameObjects.Image;
   private lighting!: Lighting;
   private tx = 0;
@@ -198,6 +202,7 @@ export class HouseScene extends Phaser.Scene {
     this.ghostStage = new GhostStage(this, (x, y) => this.worldOf(x, y), () => lessMotionNow());
     this.placeGuest();
     this.placeGhost(true);
+    this.placeMerchant();
     this.playerShadow = this.add.image(0, 0, this.shadowTexture(12, 5)).setOrigin(0.5, 0.5).setAlpha(0.35).setDepth(DEPTH_SHADOW + 1);
     this.player = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 'down-0').setOrigin(0.5, 1);
     this.placePlayer(start.x, start.y, start.facing);
@@ -357,7 +362,7 @@ export class HouseScene extends Phaser.Scene {
       const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
       const guestThere = this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy;
       const bug = this.room.insects.has(`${this.tx + dx},${this.ty + dy}`);
-      show = Boolean((id && id !== 'muro') || guestThere || bug || this.ghostStage.at(this.tx + dx, this.ty + dy));
+      show = Boolean((id && id !== 'muro') || guestThere || bug || this.ghostStage.at(this.tx + dx, this.ty + dy) || this.merchantAt(this.tx + dx, this.ty + dy));
     }
     this.hint.setVisible(show);
     if (show) this.hint.setPosition(this.player.x, this.player.y - this.player.height - 1);
@@ -585,6 +590,33 @@ export class HouseScene extends Phaser.Scene {
     for (const o of old.objects) o.destroy();
     this.placeGuest();
     this.placeGhost(false);
+    this.placeMerchant();
+  }
+
+  /** The weekend merchant in the garden (drawn with the room; his sheet: src/assets/merchant.png). */
+  private placeMerchant(): void {
+    this.merchant?.destroy();
+    this.merchant = null;
+    if (this.room.def.id !== 'cortile' || !merchantInGarden()) return;
+    const w = this.worldOf(MERCHANT_SPOT.x, MERCHANT_SPOT.y);
+    // until his drawing exists, in development only, a stand-in (the ghost's frame, warmed up)
+    const real = this.textures.exists('merchant');
+    if (!real && !import.meta.env.DEV) return;
+    const s = real ? this.add.sprite(w.x, w.y, 'merchant', 0) : this.add.sprite(w.x, w.y, GHOST_SHEET_KEY, 0).setTint(0xc08050);
+    s.setOrigin(0.5, 1).setDepth(w.y + 0.1);
+    if (real) {
+      // he breathes: the scarf and the parcels on top move by a pixel
+      if (!this.anims.exists('merchant-idle')) {
+        this.anims.create({ key: 'merchant-idle', frames: this.anims.generateFrameNumbers('merchant', { frames: [0, 1] }), frameRate: 1.4, repeat: -1 });
+      }
+      s.play('merchant-idle');
+    }
+    this.room.objects.push(s);
+    this.merchant = s;
+  }
+
+  private merchantAt(x: number, y: number): boolean {
+    return Boolean(this.merchant?.active && x === MERCHANT_SPOT.x && y === MERCHANT_SPOT.y);
   }
 
   /** The ghost at the lake: decided when she arrives (`fresh`), drawn again when the room is redrawn. */
@@ -771,7 +803,7 @@ export class HouseScene extends Phaser.Scene {
     const ny = this.ty + dy;
     const def = this.room.def;
     if (this.guest && this.guest.x === nx && this.guest.y === ny) return;
-    if (this.ghostStage.at(nx, ny)) return;
+    if (this.ghostStage.at(nx, ny) || this.merchantAt(nx, ny)) return;
     if (!isWalkable(def, nx, ny)) {
       // against a wall or a piece of furniture: the nozzle still cleans the tile in front
       if (this.vacuumOn) this.sweepHere();
@@ -825,6 +857,11 @@ export class HouseScene extends Phaser.Scene {
       void listenToGhost()
         .then(() => this.ghostStage.vanish())
         .finally(() => (this.busy = false));
+      return;
+    }
+    if (this.merchantAt(this.tx + dx, this.ty + dy)) {
+      this.busy = true;
+      void talkToMerchant().finally(() => (this.busy = false));
       return;
     }
     if (this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy) {
@@ -944,6 +981,7 @@ export class HouseScene extends Phaser.Scene {
     this.musicHere();
     this.placeGuest();
     this.placeGhost(true);
+    this.placeMerchant();
     const arrive = this.worldOf(door.arrive.x, door.arrive.y);
 
     this.sliding = true;
@@ -1000,6 +1038,7 @@ export class HouseScene extends Phaser.Scene {
       for (const o of old.objects) o.destroy();
       this.placeGuest();
       this.placeGhost(true);
+      this.placeMerchant();
       this.placePlayer(x, y, facing);
       this.follow();
       cam.fadeIn(350, 200, 170, 255);

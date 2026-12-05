@@ -77,8 +77,13 @@ export function openAdvent(state: GameState, now: Date): { state: GameState; ite
   if (day === null || status !== 'ready') return null;
   const item = ADVENT[day - 1] as AdventItem;
   // opened right there in the app: straight into the backpack
-  const s = item.book ? giveBook(state, item.book) : item.sprite ? receivePiece(state, { uid: newUid(state, item.sprite), sprite: item.sprite }) : state;
+  const s = giveAdventItem(state, item);
   return { item, state: { ...s, advent: [...state.advent, dayKey(now)] } };
+}
+
+/** What a box holds, given: its decoration into the backpack, or (the 24th) the whole book. */
+export function giveAdventItem(state: GameState, item: AdventItem): GameState {
+  return item.book ? giveBook(state, item.book) : item.sprite ? receivePiece(state, { uid: newUid(state, item.sprite), sprite: item.sprite }) : state;
 }
 
 /** The 24 boxes as she sees them on this day. */
@@ -90,7 +95,9 @@ export function adventView(state: GameState, now: Date): ('opened' | 'today' | '
   const year = january ? String(Number(key.slice(0, 4)) - 1) : key.slice(0, 4);
   return ADVENT.map((_, i) => {
     const d = i + 1;
-    if (state.advent.includes(`${year}-12-${String(d).padStart(2, '0')}`)) return 'opened';
+    const k = `${year}-12-${String(d).padStart(2, '0')}`;
+    // a box recovered from the weekend merchant is open too (core/merchant.ts)
+    if (state.advent.includes(k) || state.merchant.boxes.includes(k)) return 'opened';
     if (d === today) return 'today';
     return d < today ? 'missed' : 'future';
   });

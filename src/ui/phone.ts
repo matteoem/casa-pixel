@@ -61,6 +61,7 @@ import { unbox } from './unbox';
 import { markThreadRead, threadsView, type ContactId, type Thread } from '../core/contacts';
 import { callFriend, chatReply, friendshipView, heartsOf } from '../core/visits';
 import type { MessagePool } from '../core/messages';
+import { missedAdvent, recoveredBox } from '../core/merchant';
 import { claimSpecial, claimTree, ornamentOf, specialOn, specialsView, TREE_SPRITE, type SpecialsView } from '../core/ornaments';
 import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMemory } from './treeScreen';
 
@@ -158,15 +159,15 @@ const heartsText = (h: number): string => '♥'.repeat(Math.floor(h)) + (h % 1 ?
 /** The things of the advent app (its box, the tree, the star): collected there, not on the Calendar. */
 const ADVENT_KINDS: readonly string[] = ['advent', 'tree', 'special'];
 /** A gift box: the drawn ones (small: advent, medium: streak, big: 30 days) or the parcel. */
-function giftUrl(size: 'small' | 'medium' | 'big', open = false): string {
+export function giftUrl(size: 'small' | 'medium' | 'big', open = false): string {
   const name = { small: 'giftSmall', medium: 'giftMedium', big: 'giftBig' }[size] + (open ? 'Open' : '');
   return furnitureDataUrl((hasSprite('furniture', name) ? `gen:${name}` : open ? 'gen:parcelOpen' : 'gen:parcelClosed') as PieceSprite);
 }
 
 /** The red stamp on what she collected: "Preso!". `fresh` drops it in with a thud. */
-function stampMark(fresh = false): HTMLElement {
+function stampMark(fresh = false, text = 'Preso!'): HTMLElement {
   const img = hasSprite('furniture', 'stamp') ? [Object.assign(h('img', 'stamp-ink'), { src: furnitureDataUrl('gen:stamp' as PieceSprite), alt: '' })] : [];
-  return h('span', `stamp-mark${fresh ? ' fresh' : ''}`, undefined, [...img, h('span', 'stamp-text', 'Preso!')]);
+  return h('span', `stamp-mark${fresh ? ' fresh' : ''}${text !== 'Preso!' ? ' stamp-other' : ''}`, undefined, [...img, h('span', 'stamp-text', text)]);
 }
 
 /** columns of the trophy grid (the arrows move on it) */
@@ -1057,6 +1058,9 @@ export class Phone implements Modal {
       this.items.push(b);
       body.append(b);
     }
+    // what she missed is not lost: the weekend merchant has it (5/12)
+    const missed = missedAdvent(store.state, t);
+    if (missed.length) body.append(h('div', 'advent-merchant', `🧺 Le caselle rimaste chiuse non sono perse: le ha il mercante, in giardino il sabato e la domenica.`));
     const grid = h('div', 'advent-grid');
     view.forEach((st, i) => {
       const d = i + 1;
@@ -1066,7 +1070,9 @@ export class Phone implements Modal {
       const cell = h('button', `advent-cell ${st}${boxReady || starReady ? ' ready' : ''}`);
       const img = (src: string, cls: string) => Object.assign(h('img', cls), { src, alt: '' });
       // the box: found (the decoration with the stamp), left closed (the empty box), to come (the gift)
-      if (st === 'opened' && item) cell.append(img(item.sprite ? furnitureDataUrl(item.sprite) : giftUrl('big', true), 'advent-pic'), stampMark());
+      // a box recovered from the weekend merchant: open, with its own stamp (not on its day)
+      const recovered = recoveredBox(store.state, `${seasonYear()}-12-${String(d).padStart(2, '0')}`);
+      if (st === 'opened' && item) cell.append(img(item.sprite ? furnitureDataUrl(item.sprite) : giftUrl('big', true), 'advent-pic'), stampMark(false, recovered ? 'Ritrovato' : 'Preso!'));
       else cell.append(img(giftUrl(d === 24 ? 'big' : 'small', st === 'missed'), `advent-gift${boxReady ? ' ready' : ''}`));
       cell.append(this.adventStar(d, sp, starReady), h('span', 'advent-num corner', String(d)));
       cell.onclick = () => void this.openBox(d, st, cell);
@@ -1456,7 +1462,7 @@ export class Phone implements Modal {
     const item = ADVENT[day - 1];
     const lines: string[] = [];
     if (st === 'opened' && item) lines.push(item.sprite ? `${day} dicembre: ${item.name}.` : `${day} dicembre: una sorpresa speciale!`);
-    else if (st === 'missed') lines.push('Questo pacchetto è rimasto chiuso.');
+    else if (st === 'missed') lines.push("Questo pacchetto è rimasto chiuso… ma il mercante del weekend ce l'ha, in giardino.");
     else if (st === 'future') lines.push("Ancora un po' di pazienza!");
     else lines.push(`Il pacchetto si apre con i ${QUIZ_GOAL} quiz di oggi.`);
     if (day === 1) lines.push('La stellina del 1° dicembre: il tuo albero da addobbare.');
@@ -1465,7 +1471,7 @@ export class Phone implements Modal {
       const got = specialOn(store.state, `${seasonYear()}-12-${String(day).padStart(2, '0')}`);
       const o = got ? ornamentOf(got) : null;
       if (s === 'claimed' && o) lines.push(`Stellina: ${ornamentName(o)} (${rarityLabel(o)}).`);
-      else if (s === 'missed') lines.push('La stellina è rimasta spenta.');
+      else if (s === 'missed') lines.push(store.state.tree.given ? "La stellina è rimasta spenta: il mercante del weekend ce l'ha." : 'La stellina è rimasta spenta.');
       else if (s === 'today') lines.push(store.state.tree.given ? `La stellina si accende completando la giornata: ${QUIZ_GOAL} quiz e una scheda.` : 'Prima prendi il tuo albero nella casella 1!');
     }
     if (st === 'today' && adventToday(store.state, t).status === 'locked') sfx.cancel();

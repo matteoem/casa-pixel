@@ -63,7 +63,7 @@ function adventBest(s: GameState): number {
   return Math.max(0, ...years.values());
 }
 /** All 24 advent boxes opened in the same December. */
-const fullAdvent = (s: GameState): boolean => adventBest(s) >= 24;
+export const fullAdvent = (s: GameState): boolean => adventBest(s) >= 24;
 
 const quizzes = (s: GameState) => s.quizTotal ?? 0;
 const bestRun = (s: GameState, today: string) => streakOf(s.streakDays, today, s.jokerGifts).best;

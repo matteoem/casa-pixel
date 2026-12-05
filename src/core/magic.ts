@@ -37,7 +37,7 @@ export function antGift(s: GameState): GameState | null {
 }
 
 /** What can be in the Zaino: these ids are its order (names and words in content/items.ts). */
-export type ItemId = 'porzione' | 'polvere' | 'biglietto' | 'jolly';
+export type ItemId = 'porzione' | 'polvere' | 'biglietto' | 'retino' | 'jolly';
 
 /** What she carries, in a fixed order, without the ones she has none of. */
 export function backpack(s: GameState, jokers: number): { id: ItemId; count: number }[] {
@@ -45,6 +45,7 @@ export function backpack(s: GameState, jokers: number): { id: ItemId; count: num
     { id: 'porzione', count: s.magic.portions },
     { id: 'polvere', count: s.magic.dust },
     { id: 'biglietto', count: s.fishTickets },
+    { id: 'retino', count: s.netTickets },
     { id: 'jolly', count: jokers },
   ];
   return all.filter((i) => i.count > 0);

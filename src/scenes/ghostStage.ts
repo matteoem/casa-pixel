@@ -32,7 +32,7 @@ export class GhostStage {
     const w = this.worldOf(g.x, g.y);
     // on the bench he sits a little back, on the seat
     const y = g.onFurniture ? w.y - 4 : w.y;
-    const s = this.scene.add.sprite(w.x, y, GHOST_SHEET_KEY, GHOST_FRAMES.indexOf(g.pose)).setOrigin(0.5, 1).setAlpha(ALPHA).setDepth(w.y + 0.3);
+    const s = this.scene.add.sprite(w.x, y, GHOST_SHEET_KEY, GHOST_FRAMES.indexOf(g.pose)).setOrigin(0.5, 1).setFlipX(Boolean(g.flip)).setAlpha(ALPHA).setDepth(w.y + 0.3);
     keep(s);
     this.sprite = s;
     this.tile = { x: g.x, y: g.y };

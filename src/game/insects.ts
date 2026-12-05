@@ -5,12 +5,12 @@ import { INSECTS, type InsectFamily } from '../content/insects';
 import type { FishKind } from '../core/books';
 import { addQuizAnswers } from '../core/calendar';
 import { buildMixed } from '../core/exam';
-import { catchInsect, INSECT_NET, INSECT_QUIZ, insectEscapes, insectLanded, insectsOut, netLeft, useNet } from '../core/insects';
+import { catchInsect, INSECT_NET, INSECT_QUIZ, insectEscapes, insectLanded, insectsOut, netLeft, useNet, useNetTicket } from '../core/insects';
 import { recordAnswers, statsView } from '../core/stats';
 import { dayKey } from '../core/time';
 import { loadBank } from '../quiz/bank';
 import { services } from '../services';
-import { think } from '../ui/overlays';
+import { choose, think } from '../ui/overlays';
 import { runQuiz } from '../ui/quizRunner';
 import { unbox } from '../ui/unbox';
 import { chase } from './chase';
@@ -75,8 +75,18 @@ export async function huntInsect(id: string): Promise<void> {
   const here = insectsOut(store.state).find((o) => o.id === id);
   if (!sp || !here) return;
   if (netLeft(store.state, now()) <= 0) {
-    await think(hud, modals, ['Per oggi il retino è stanco.', `Torna domani: ci sono ${INSECT_NET} colpi al giorno.`]);
-    return;
+    // out of strokes: a net ticket (from the weekend merchant), if she has one, brings 12 more
+    if (store.state.netTickets > 0) {
+      const pick = await choose(hud, modals, `Hai un biglietto del retino: lo usi? Ti dà ${INSECT_NET} colpi.`, ['Sì, lo uso', 'No, torno domani']);
+      const next = pick === 0 ? useNetTicket(store.state, now()) : null;
+      if (!next) return;
+      store.set(next);
+      logEvent('insect', 'ticket');
+      sfx.purchase();
+    } else {
+      await think(hud, modals, ['Per oggi il retino è stanco.', `Torna domani: ci sono ${INSECT_NET} colpi al giorno.`]);
+      return;
+    }
   }
   logEvent('insect', `chase ${id}`);
   const r = await chase({ insect: sp, shore: here.shore, seed: Math.floor(Math.random() * 1e9) });

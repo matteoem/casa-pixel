@@ -20,6 +20,11 @@ export const ITEMS: Readonly<Record<ItemId, { readonly name: string; readonly ic
     icon: '🎫',
     about: '20 lanci in più al lago, il giorno che vuoi. Si usa dal Bestiario, o al lago quando i lanci finiscono.',
   },
+  retino: {
+    name: 'Biglietto del retino',
+    icon: '🦋',
+    about: '12 colpi di retino in più al lago, il giorno che vuoi. Si usa al lago quando i colpi finiscono. Lo vende il mercante del weekend.',
+  },
   jolly: {
     name: 'Jolly della serie',
     icon: '🛡️',

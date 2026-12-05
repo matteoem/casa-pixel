@@ -6,6 +6,7 @@
   --wood: #b86f50;
   --wood-dark: #733e39;
   --gold: #feae34;
+  --awning: #c8553f; /* the red stripes of the merchant's awning */
   --ghost-paper: #e4e9f2; /* the ghost of the lake's words: misty blue-grey, like his cloak */
   --ghost-ink: #262b44;
   --ghost-edge: #5a6988;
@@ -423,6 +424,256 @@ body {
 
 .choice.selected::before {
   content: '▶ ';
+  color: var(--wood);
+}
+
+/* the weekend merchant's stall (ui/merchantScreen.ts): an awning, him and her purse on the left,
+   his wares on wooden shelves, the card of the chosen ware below. Every picture at one grain. */
+.stall {
+  padding: 0 0 calc(var(--px) * 3);
+  gap: calc(var(--px) * 2);
+  max-height: 92%;
+  width: 78%;
+  overflow: hidden;
+}
+.stall-awning {
+  flex: none;
+  height: calc(var(--px) * 9);
+  background:
+    radial-gradient(circle calc(var(--px) * 3) at calc(var(--px) * 3) 0, var(--awning) 99%, transparent 100%) 0 calc(var(--px) * 6) / calc(var(--px) * 12) calc(var(--px) * 3) repeat-x,
+    radial-gradient(circle calc(var(--px) * 3) at calc(var(--px) * 9) 0, var(--paper) 99%, transparent 100%) 0 calc(var(--px) * 6) / calc(var(--px) * 12) calc(var(--px) * 3) repeat-x,
+    repeating-linear-gradient(90deg, var(--awning) 0 calc(var(--px) * 6), var(--paper) calc(var(--px) * 6) calc(var(--px) * 12)) 0 0 / 100% calc(var(--px) * 6) no-repeat;
+  border-bottom: none;
+}
+.stall-inside {
+  display: flex;
+  gap: calc(var(--px) * 4);
+  padding: 0 calc(var(--px) * 5);
+  min-height: 0;
+  flex: 1;
+}
+.stall-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.stall-sign {
+  font-size: calc(var(--px) * 5.5);
+  color: var(--paper-light);
+  background: var(--wood);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 1);
+  padding: 0 calc(var(--px) * 2);
+}
+.stall-merchant {
+  --frame: 0;
+  --fw: calc(var(--px) * 23);
+  width: var(--fw);
+  height: calc(var(--px) * 32);
+  background-repeat: no-repeat;
+  background-size: calc(var(--fw) * 8) 100%;
+  background-position: calc(var(--fw) * var(--frame) * -1) 0;
+  image-rendering: pixelated;
+}
+.stall-merchant.breathing:not(.posing) {
+  animation: stall-breathe 1.4s steps(1) infinite;
+}
+@keyframes stall-breathe {
+  0% { background-position-x: 0; }
+  50% { background-position-x: calc(var(--fw) * -1); }
+}
+.stall-awning.drawn {
+  height: calc(var(--px) * 13);
+}
+/* the shelf board: its two drawn ends, the middle repeated */
+.stall-plank {
+  height: calc(var(--px) * 10);
+  border-style: solid;
+  border-width: 0 calc(var(--px) * 4);
+  border-image-slice: 0 4 fill;
+  border-image-repeat: round;
+  image-rendering: pixelated;
+  margin-bottom: calc(var(--px) * 2);
+}
+.stall-purse {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 1);
+  font-size: calc(var(--px) * 6.5);
+  color: var(--wood-dark);
+}
+.purse-count {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--px) * 1);
+}
+.purse-label {
+  font-size: calc(var(--px) * 5);
+  color: var(--wood);
+}
+.stall-purse.pop {
+  animation: stall-pop 0.3s ease-out;
+}
+.stall-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+.stall-shelves {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+.stall-shelf-title {
+  font-size: calc(var(--px) * 5);
+  color: var(--wood);
+}
+.stall-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 calc(var(--px) * 3);
+  padding: calc(var(--px) * 3) calc(var(--px) * 3) 0;
+}
+.stall-shelf .shelf-plank {
+  margin-bottom: calc(var(--px) * 2);
+}
+.ware-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(var(--px) * 1);
+  min-width: calc(var(--px) * 30);
+  padding: calc(var(--px) * 1);
+  background: transparent;
+  border: calc(var(--px) * 0.8) solid transparent;
+  border-radius: calc(var(--px) * 2);
+  touch-action: manipulation;
+}
+.ware-slot.selected {
+  border-color: var(--gold);
+  background: rgba(255, 255, 255, 0.4);
+}
+.ware-slot.dear .ware-thing {
+  opacity: 0.55;
+}
+.ware-slot.pop .ware-thing {
+  animation: stall-pop 0.3s ease-out;
+}
+@keyframes stall-pop {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.15, 0.85); }
+  100% { transform: scale(1, 1); }
+}
+.ware-thing {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: calc(var(--px) * 22);
+}
+.ware-img,
+.piece-img,
+.stall-coin {
+  image-rendering: pixelated;
+  display: block;
+}
+/* the tickets left, one on top of the other: the one behind peeks out up and to the right */
+.ware-stack {
+  display: grid;
+}
+.ware-stack > * {
+  grid-area: 1 / 1;
+}
+.ware-stack.n2 > :first-child {
+  transform: translate(calc(var(--px) * 2), calc(var(--px) * -3));
+}
+.ware-box {
+  position: relative;
+}
+/* a word on a drawn piece: the price on its tag, the day on its tag, "Finiti" on the board */
+.price-tag,
+.day-tag,
+.ware-soldout {
+  display: grid;
+  line-height: 1;
+}
+.price-tag > *,
+.day-tag > *,
+.ware-soldout > * {
+  grid-area: 1 / 1;
+}
+.piece-text {
+  align-self: end;
+  justify-self: center;
+}
+.price-tag {
+  font-size: calc(var(--px) * 5);
+  color: var(--ink);
+}
+.price-tag .piece-text {
+  margin: 0 0 calc(var(--px) * 1.5) calc(var(--px) * 2.5);
+}
+.day-tag {
+  position: absolute;
+  top: calc(var(--px) * -8);
+  right: calc(var(--px) * -6);
+  font-size: calc(var(--px) * 4.5);
+  color: var(--ink);
+}
+.day-tag .piece-text {
+  margin-bottom: calc(var(--px) * 2.5);
+}
+.ware-soldout {
+  font-size: calc(var(--px) * 5);
+  color: var(--paper-light);
+  transform: rotate(-4deg);
+}
+.ware-soldout .piece-text {
+  margin-bottom: calc(var(--px) * 2.5);
+}
+.stall-card {
+  flex: none;
+  background: var(--paper);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 3);
+}
+.stall-name {
+  font-size: calc(var(--px) * 7);
+  color: var(--wood-dark);
+}
+.stall-note {
+  font-size: calc(var(--px) * 6);
+}
+.stall-price {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 1);
+  font-size: calc(var(--px) * 6.5);
+}
+.stall-short {
+  margin-left: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 6);
+  color: var(--todo);
+}
+
+.advent-merchant {
+  margin: calc(var(--px) * 1) 0 calc(var(--px) * 2);
+  font-size: 0.8em;
+  color: var(--wood);
+}
+
+.stamp-other .stamp-text {
+  font-size: 0.85em;
+}
+
+.thought-npc .thought-speaker {
   color: var(--wood);
 }
 

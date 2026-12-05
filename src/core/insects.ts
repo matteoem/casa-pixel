@@ -159,6 +159,13 @@ export function useNet(s: GameState, now: Date): GameState | null {
   return { ...s, insectNet: { day, count: (s.insectNet?.day === day ? s.insectNet.count : 0) + 1 } };
 }
 
+/** A net ticket (from the weekend merchant) used: 12 more strokes today. Null without one. */
+export function useNetTicket(s: GameState, now: Date): GameState | null {
+  if (s.netTickets <= 0) return null;
+  const day = dayKey(now);
+  return { ...s, netTickets: s.netTickets - 1, insectNet: { day, count: (s.insectNet?.day === day ? s.insectNet.count : 0) - INSECT_NET } };
+}
+
 /** Caught after the chase: the quizzes answered, with no more mistakes than it allows. */
 export function insectLanded(kind: FishKind, answers: readonly boolean[]): boolean {
   const q = INSECT_QUIZ[kind];

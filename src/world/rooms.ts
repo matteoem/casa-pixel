@@ -169,6 +169,9 @@ const bagno: RoomDef = {
  * the street on the left, and along the bottom the stairs (up to the first floor, down to the kitchen).
  * Parcels are left inside the gate.
  */
+/** Where the weekend merchant stands in the garden (game/merchant.ts), facing the gate path. */
+export const MERCHANT_SPOT = { x: 7, y: 5 } as const;
+
 const cortile: RoomDef = {
   id: 'cortile',
   name: 'Cortile',
