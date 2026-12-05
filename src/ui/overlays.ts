@@ -97,7 +97,8 @@ export function choose(
 
 // ---- thought bubble with portrait --------------------------------------------------------
 
-export function think(hud: HTMLElement, modals: ModalStack, lines: readonly string[], portrait?: string): Promise<void> {
+/** `voice`: a speaker with no portrait and his own colours (the ghost of the lake: a name, a cooler bubble). */
+export function think(hud: HTMLElement, modals: ModalStack, lines: readonly string[], portrait?: string, voice?: { readonly name: string; readonly kind: 'ghost' }): Promise<void> {
   logEvent('think', `${lines.length} righe`);
   return new Promise((resolve) => {
     if (lines.length === 0) return resolve();
@@ -106,8 +107,8 @@ export function think(hud: HTMLElement, modals: ModalStack, lines: readonly stri
     const frame = portrait
       ? h('div', 'portrait-frame', undefined, [Object.assign(h('img', 'portrait'), { src: portrait, alt: '' })])
       : null;
-    const bubble = h('div', 'thought-bubble', undefined, [text, h('span', 'dialog-next', '▼')]);
-    const panel = h('div', 'thought', undefined, frame ? [bubble, frame] : [bubble]);
+    const bubble = h('div', 'thought-bubble', undefined, [...(voice ? [h('div', 'thought-speaker', voice.name)] : []), text, h('span', 'dialog-next', '▼')]);
+    const panel = h('div', voice ? `thought thought-${voice.kind}` : 'thought', undefined, frame ? [bubble, frame] : [bubble]);
     const veil = h('div', 'veil veil-thought', undefined, [panel]);
     hud.append(veil);
     const next = () => {

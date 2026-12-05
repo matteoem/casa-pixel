@@ -6,6 +6,9 @@
   --wood: #b86f50;
   --wood-dark: #733e39;
   --gold: #feae34;
+  --ghost-paper: #e4e9f2; /* the ghost of the lake's words: misty blue-grey, like his cloak */
+  --ghost-ink: #262b44;
+  --ghost-edge: #5a6988;
   --heart: #e2574c; /* the hearts of the insect minigame (always with the label "cuori") */
   /* status: still to do / all done (the "Oggi" counter) */
   --todo: #c0533f;
@@ -457,6 +460,20 @@ body {
 
 .thought-text {
   margin: 0;
+}
+
+/* the ghost of the lake: no portrait, a name over the words, the misty colours of his cloak */
+.thought-speaker {
+  margin-bottom: calc(var(--px) * 2);
+  font-size: 0.8em;
+  color: var(--ghost-edge);
+  letter-spacing: 0.05em;
+}
+
+.thought-ghost .thought-bubble {
+  background: var(--ghost-paper);
+  color: var(--ghost-ink);
+  border-color: var(--ghost-edge);
 }
 
 .portrait-frame {

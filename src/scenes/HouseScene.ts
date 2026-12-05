@@ -38,6 +38,8 @@ const LIGHT_STRANDS: Readonly<Record<string, 'chase' | 'breathe'>> = { 'gen:xmas
 import { music } from '../audio/music';
 import { hearTrack, PLACES } from '../core/placeMusic';
 import { gameNow, now, store } from '../game/store';
+import { ghostOnArrival, listenToGhost } from '../game/lakeGhost';
+import { GhostStage } from './ghostStage';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
 import { covers, DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable, isWater } from '../world/geometry';
@@ -158,6 +160,9 @@ export class HouseScene extends Phaser.Scene {
   /** the room the guest is in, once welcomed (it changes now and then while she is elsewhere) */
   private guestRoom: RoomId = 'cucina';
   private guestVisit = '';
+  /** the ghost of the lake (core/lakeGhost.ts decides, ghostStage.ts shows): his spot this visit */
+  private ghostStage!: GhostStage;
+  private ghostSpot: number | null = null;
   private playerShadow!: Phaser.GameObjects.Image;
   private lighting!: Lighting;
   private tx = 0;
@@ -190,7 +195,9 @@ export class HouseScene extends Phaser.Scene {
     const def = ROOMS[start.room];
     if (!def) throw new Error(`start room ${start.room} missing`);
     this.room = this.buildRoom(def, 0, 0);
+    this.ghostStage = new GhostStage(this, (x, y) => this.worldOf(x, y), () => lessMotionNow());
     this.placeGuest();
+    this.placeGhost(true);
     this.playerShadow = this.add.image(0, 0, this.shadowTexture(12, 5)).setOrigin(0.5, 0.5).setAlpha(0.35).setDepth(DEPTH_SHADOW + 1);
     this.player = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 'down-0').setOrigin(0.5, 1);
     this.placePlayer(start.x, start.y, start.facing);
@@ -350,7 +357,7 @@ export class HouseScene extends Phaser.Scene {
       const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
       const guestThere = this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy;
       const bug = this.room.insects.has(`${this.tx + dx},${this.ty + dy}`);
-      show = Boolean((id && id !== 'muro') || guestThere || bug);
+      show = Boolean((id && id !== 'muro') || guestThere || bug || this.ghostStage.at(this.tx + dx, this.ty + dy));
     }
     this.hint.setVisible(show);
     if (show) this.hint.setPosition(this.player.x, this.player.y - this.player.height - 1);
@@ -577,6 +584,18 @@ export class HouseScene extends Phaser.Scene {
     this.room = this.buildRoom(base, old.regionX, old.regionY);
     for (const o of old.objects) o.destroy();
     this.placeGuest();
+    this.placeGhost(false);
+  }
+
+  /** The ghost at the lake: decided when she arrives (`fresh`), drawn again when the room is redrawn. */
+  private placeGhost(fresh: boolean): void {
+    this.ghostStage.clear();
+    if (this.room.def.id !== 'lago') {
+      this.ghostSpot = null;
+      return;
+    }
+    if (fresh) this.ghostSpot = ghostOnArrival();
+    if (this.ghostSpot !== null) this.ghostStage.show(this.ghostSpot, (o) => this.room.objects.push(o));
   }
 
   // --- the guest of the day ----------------------------------------------------
@@ -752,6 +771,7 @@ export class HouseScene extends Phaser.Scene {
     const ny = this.ty + dy;
     const def = this.room.def;
     if (this.guest && this.guest.x === nx && this.guest.y === ny) return;
+    if (this.ghostStage.at(nx, ny)) return;
     if (!isWalkable(def, nx, ny)) {
       // against a wall or a piece of furniture: the nozzle still cleans the tile in front
       if (this.vacuumOn) this.sweepHere();
@@ -798,6 +818,15 @@ export class HouseScene extends Phaser.Scene {
 
   private interact(): void {
     const { dx, dy } = DELTA[this.facing];
+    if (this.ghostStage.at(this.tx + dx, this.ty + dy)) {
+      // he speaks (to the lake, not to her), then fades: gone for this visit
+      this.busy = true;
+      this.ghostSpot = null;
+      void listenToGhost()
+        .then(() => this.ghostStage.vanish())
+        .finally(() => (this.busy = false));
+      return;
+    }
     if (this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy) {
       // the guest turns to her
       const back: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -914,6 +943,7 @@ export class HouseScene extends Phaser.Scene {
     this.room = this.buildRoom(target, regionX, regionY);
     this.musicHere();
     this.placeGuest();
+    this.placeGhost(true);
     const arrive = this.worldOf(door.arrive.x, door.arrive.y);
 
     this.sliding = true;
@@ -969,6 +999,7 @@ export class HouseScene extends Phaser.Scene {
       this.musicHere();
       for (const o of old.objects) o.destroy();
       this.placeGuest();
+      this.placeGhost(true);
       this.placePlayer(x, y, facing);
       this.follow();
       cam.fadeIn(350, 200, 170, 255);

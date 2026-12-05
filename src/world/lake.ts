@@ -14,6 +14,22 @@ import type { Placement, RoomDef } from './types';
 export const LAKE_ARRIVE = { x: 27, y: 32 } as const;
 
 /**
+ * Where the ghost of the lake can be (core/lakeGhost.ts, spot k = GHOST_SPOTS[k]) and his pose
+ * there (frames of src/assets/ghost.png): sitting on the bench, at the end of the pier looking at
+ * the lake, under the paper tree looking at his hands, by the bucket, at the edge of the wood.
+ */
+export const GHOST_SPOTS: readonly { readonly x: number; readonly y: number; readonly pose: GhostPose; readonly onFurniture?: boolean }[] = [
+  { x: 23, y: 29, pose: 'sit', onFurniture: true },
+  { x: 31, y: 29, pose: 'back' },
+  { x: 12, y: 30, pose: 'hands' },
+  { x: 34, y: 31, pose: 'front' },
+  { x: 16, y: 32, pose: 'bowed' },
+];
+export type GhostPose = 'front' | 'front-2' | 'back' | 'left' | 'sit' | 'sit-back' | 'hands' | 'bowed';
+/** the frames of the strip, left to right (tools/cut_ghost.py) */
+export const GHOST_FRAMES: readonly GhostPose[] = ['front', 'front-2', 'back', 'left', 'sit', 'sit-back', 'hands', 'bowed'];
+
+/**
  * Where the insect of each shore of core/insects.ts sits (shore k = INSECT_SPOTS[k]): the south
  * meadow, the flowers, the orchard, the north shore, the undergrowth, the wheat.
  */

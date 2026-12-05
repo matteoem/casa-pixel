@@ -101,6 +101,9 @@ export interface GameState {
   readonly insectField: { readonly key: string; readonly out: readonly { readonly id: string; readonly shore: number }[]; readonly roll?: number } | null;
   /** strokes of the net used on a real day (core/insects.ts INSECT_NET a day) */
   readonly insectNet: { readonly day: string; readonly count: number } | null;
+  /** the ghost of the lake (core/lakeGhost.ts): the groups of lines she heard, the part of the day
+   * she last met him, the visits in a row without him, his last spot and his last mood line */
+  readonly ghost: { readonly heard: readonly string[]; readonly met: string | null; readonly missed: number; readonly spot: number | null; readonly last: string | null };
   /** dishes in a row made only with the cupboard basics (pasta in bianco): time to shop */
   readonly plainStreak: number;
   /** how she arranged the house (null: the default one, as in the real floor plan) */
@@ -163,7 +166,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {}, insects: {} }, magic: { dust: 0, portions: 0, gifted: false }, museum: { shown: [] }, insectsTaken: null, musicHeard: [], pity: { fish: 0, insects: 0 }, insectField: null, insectNet: null };
+  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {}, insects: {} }, magic: { dust: 0, portions: 0, gifted: false }, museum: { shown: [] }, insectsTaken: null, musicHeard: [], pity: { fish: 0, insects: 0 }, insectField: null, insectNet: null, ghost: { heard: [], met: null, missed: 0, spot: null, last: null } };
 }
 
 export const MAX_ERRORS = 30;

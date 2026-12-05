@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LAKE_MAP } from '../content/lake';
 import { DELTA, interactionAt, isWalkable, isWater } from './geometry';
-import { INSECT_SPOTS, LAKE, LAKE_ARRIVE } from './lake';
+import { GHOST_SPOT_COUNT } from '../core/lakeGhost';
+import { GHOST_SPOTS, INSECT_SPOTS, LAKE, LAKE_ARRIVE } from './lake';
 import type { RoomDef } from './types';
 
 /** every tile she can walk to from where she arrives */
@@ -129,5 +130,19 @@ describe('the insects of the lake', () => {
   it('the boat is moored beside the pier: from the pier, facing it, she looks at it', () => {
     expect(isWalkable(LAKE, 32, 29)).toBe(true);
     expect(interactionAt(LAKE, 33, 29)).toBe('barcaLago');
+  });
+
+  it('the ghost has one place for each spot of core/lakeGhost.ts, each one reachable from the portal', () => {
+    expect(GHOST_SPOTS).toHaveLength(GHOST_SPOT_COUNT);
+    const ok = reachable(LAKE, LAKE_ARRIVE);
+    for (const g of GHOST_SPOTS) {
+      // on the bench he sits on it; elsewhere he stands on a tile she can walk to
+      if (g.onFurniture) expect(isWalkable(LAKE, g.x, g.y), `${g.x},${g.y}`).toBe(false);
+      else expect(ok.has(`${g.x},${g.y}`), `${g.x},${g.y}`).toBe(true);
+      // and she can stand next to him to listen
+      expect(Object.values(DELTA).some(({ dx, dy }) => ok.has(`${g.x + dx},${g.y + dy}`)), `next to ${g.x},${g.y}`).toBe(true);
+      expect(INSECT_SPOTS.some((s) => s.x === g.x && s.y === g.y)).toBe(false);
+      expect(g.x === LAKE_ARRIVE.x && g.y === LAKE_ARRIVE.y).toBe(false);
+    }
   });
 });
