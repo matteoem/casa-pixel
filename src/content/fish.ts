@@ -61,3 +61,41 @@ export const FISH_SPECIES: readonly Species[] = [
   { id: 'panettoneWhale', name: 'La Balena Panettone', kind: 'leggendario', note: 'Enorme, gentile, sa di canditi. Quando sbuffa, nevica zucchero a velo.', hint: "Enorme e gentile: quando sbuffa, nevica zucchero a velo.", size: [300, 600] },
   { id: 'pantryKraken', name: 'Il Kraken della Dispensa', kind: 'leggendario', note: 'Tiene in ordine tutte le marmellate del lago. Non ne ha mai persa una.', hint: "Tiene in ordine tutte le marmellate del lago, senza perderne una.", size: [250, 500] },
 ];
+
+/**
+ * The fish of the Deep Waters (decided 8/12, reference/docs/lago-ricette.md): fished from the
+ * trawler with "Tira e molla", never at the lake (and the lake's never here). Same rarities, same
+ * piece in the mouth, their own part of the Bestiario and their corner of the museum ("Abissi").
+ * Names and lines: Claude's drafts, to be approved by the developer. Ids are for ever.
+ */
+export const DEEP_SPECIES: readonly Species[] = [
+  { id: 'soupLantern', name: 'Pesce Lanterna Brodino', kind: 'comune', note: 'Si porta dietro una bolla di brodo caldo per farsi luce. Al buio, l’abisso profuma di domenica.', hint: 'Nel buio, una lucina che profuma di brodo.', size: [6, 14] },
+  { id: 'gummyJelly', name: 'Medusa Caramella', kind: 'comune', note: 'Controluce sembra alla fragola. Non è alla fragola: non provarci.', hint: 'Trasparente e gommosa come una caramella.', size: [5, 12] },
+  { id: 'breadstickEel', name: 'Anguilla Grissino', kind: 'comune', note: 'Lunga, dritta e croccante. Quando si spezza in due fa finta di niente.', hint: 'Lunga e sottile, coi granelli di sale sulla schiena.', size: [30, 70] },
+  { id: 'oliveFish', name: 'Pesce Oliva', kind: 'comune', note: 'Tondo e verde, con un peperoncino al posto dell’occhio. Ha lo sguardo un po’ piccante.', hint: 'Tondo e verde, con un occhio rosso.', size: [4, 9] },
+  { id: 'teabagRay', name: 'Razzetta Bustina', kind: 'comune', note: 'Dove passa, l’acqua sa di tè. L’etichetta della coda è vuota: aspetta ancora un nome.', hint: 'Quadrata come una bustina, con un filo per coda.', size: [8, 18] },
+  { id: 'shellPasta', name: 'Lumacone Conchiglia', kind: 'comune', note: 'Ha preso casa in una conchiglia di pasta. Al dente, ci tiene a dirlo.', hint: 'Vive in una casa di pasta, cotta al dente.', size: [3, 8] },
+  { id: 'riceCrab', name: 'Granchio Chicco di Riso', kind: 'comune', note: 'Piccolo e bianco, mai da solo: quando passano in mille, il fondale sembra un risotto.', hint: 'Piccolo e bianco come un chicco di riso, e mai da solo.', size: [2, 6] },
+  { id: 'meringueSquid', name: 'Calamaretto Meringa', kind: 'comune', note: 'Leggerissimo, a ciuffi. Si scioglie solo se gli fai un complimento.', hint: 'Bianco a ciuffi, con le punte dorate dal forno.', size: [10, 25] },
+  { id: 'cheesePuffer', name: 'Pesce Palla Forma di Formaggio', kind: 'noncomune', note: 'Quando si gonfia, i buchi si allargano. E da ogni buco esce un’arietta che sa di fonduta.', hint: 'Giallo e tondo, pieno di buchi.', size: [15, 35] },
+  { id: 'pretzelSeahorse', name: 'Cavalluccio Brezel', kind: 'noncomune', note: 'Da piccolo si è annodato da solo e ormai sta bene così.', hint: 'Un cavalluccio dorato, annodato su se stesso.', size: [8, 20] },
+  { id: 'porciniJelly', name: 'Medusa Porcino', kind: 'noncomune', note: 'Nel bosco sarebbe un fungo. Qui sotto ha deciso di nuotare.', hint: 'Una medusa col cappello marrone, come quelli del bosco.', size: [20, 45] },
+  { id: 'saffronOctopus', name: 'Polpo allo Zafferano', kind: 'noncomune', note: 'Otto braccia e un mestolo solo: quello non lo presta a nessuno.', hint: 'Giallo oro a puntini rossi, e non molla mai il suo mestolo.', size: [40, 100] },
+  { id: 'mixerEel', name: 'Anguilla Frullino', kind: 'noncomune', note: 'Quando si emoziona fa scintille e monta tutto: acqua, sabbia e pesciolini.', hint: 'Fa scintille azzurre e monta l’acqua come una frusta.', size: [50, 110] },
+  { id: 'quicheCrab', name: 'Granchio Quiche', kind: 'noncomune', note: 'Il guscio è una torta salata dorata. Gli altri granchi lo guardano, all’ora di pranzo.', hint: 'Ha il guscio dorato e friabile come una torta salata.', size: [12, 28] },
+  { id: 'chandelierAngler', name: 'Rana Pescatrice Lampadario', kind: 'raro', note: 'In fondo all’abisso ha arredato casa con gusto: un lampadario di candele, sempre acceso.', hint: 'Laggiù qualcuno ha appeso un lampadario, con le candele accese.', size: [40, 90] },
+  { id: 'teapotNautilus', name: 'Nautilo Teiera', kind: 'raro', note: 'Dal beccuccio esce vapore anche sott’acqua. Alle cinque in punto, fischia.', hint: 'Una conchiglia di porcellana che fischia alle cinque.', size: [15, 30] },
+  { id: 'weddingCakeTurtle', name: 'Tartaruga Torta Nuziale', kind: 'raro', note: 'Porta tre piani di torta sulla schiena e non ha mai perso una briciola.', hint: 'Ha il guscio a piani, bianco e rosa, da grandi occasioni.', size: [50, 120] },
+  { id: 'sprinkleWhaleShark', name: 'Squalo Balena Gelato', kind: 'raro', note: 'Enorme e gentilissimo. Mangia solo zuccherini: per questo è così colorato.', hint: 'Enorme, rosa fragola, con le macchie di zuccherini.', size: [400, 900] },
+  { id: 'ovenDragonfish', name: 'Il Pesce Drago Forno a Legna', kind: 'leggendario', note: 'Nella sua bocca il fuoco non si spegne mai, nemmeno in fondo al mare. Nessuno sa cosa ci cuocia.', hint: 'Nel buio più fondo brilla una bocca rossa come un forno a legna.', size: [150, 300] },
+  { id: 'lanternQueen', name: 'La Regina delle Lanterne', kind: 'leggendario', note: 'Regna sull’abisso con una corona di lanterne di carta. Ognuna è un pesce che si era perso e che lei ha riportato a casa.', hint: 'Dicono che nell’abisso regni qualcuno con una corona di luci.', size: [300, 700] },
+];
+
+/** Where she fishes: the recipe lake or the Deep Waters (each its own fish). */
+export type Water = 'lago' | 'abissi';
+
+/** The fish of a water. */
+export const speciesOf = (water: Water): readonly Species[] => (water === 'abissi' ? DEEP_SPECIES : FISH_SPECIES);
+
+/** Every fish, the lake's and the deep ones: for the things that look one up by id. */
+export const ALL_FISH: readonly Species[] = [...FISH_SPECIES, ...DEEP_SPECIES];

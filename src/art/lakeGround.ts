@@ -20,7 +20,7 @@ export const SURE = 5;
 
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 
-const C = {
+const LAKE_COLORS = {
   grass: ['#5d9a43', '#6aa84a', '#79b753', '#8cc65e'].map(hex),
   blade: hex('#4b8538'),
   under: ['#4a7d3a', '#557f3c', '#62913f'].map(hex),
@@ -95,7 +95,36 @@ export function groundAt(map: readonly string[], px: number, py: number): string
   return best;
 }
 
-const isWet = (c: string) => c === 'w' || c === 'r';
+/** water: the lake's and the canal's, the reeds' and, in the Deep Waters, the fog's */
+const isWet = (c: string) => c === 'w' || c === 'r' || c === 'n';
+
+/**
+ * The Deep Waters' water (8/12): the same painting, darker and colder (the night-blue ramp side of
+ * the palette, Art Bible §4: blue for magic), the foam and the wavelets dimmer.
+ */
+const DEEP = {
+  water: ['#0f2840', '#143250', '#1a3e60', '#245272', '#2f6886'].map(hex),
+  wave: hex('#4f8fae'),
+  foam: hex('#8cc3d2'),
+  reedWater: ['#173d56', '#1c4862'].map(hex),
+};
+
+/**
+ * The Prato Alto (8/12): she is as small as an ant, so the ground is bare earth, the colours of
+ * the wood and leaf ramps of art/ramps.ts (w e r t, A S D F G): the earth in patches with little
+ * grains, the trodden lane lighter, moss in the corners, and under the tufts of the walls a dense
+ * mass of blades (the tufts are drawn over it by the scene).
+ */
+const PRATO = {
+  grass: ['#6e3a27', '#94532f', '#94532f', '#a8653a'].map(hex),
+  blade: hex('#4a2621'),
+  path: ['#b8703c', '#c47e44', '#d8924f'].map(hex),
+  pathEdge: hex('#94532f'),
+  pebble: hex('#c4b8a8'),
+  under: ['#2a5732', '#44833c', '#44833c'].map(hex),
+  litter: ['#6e3a27', '#94532f'].map(hex),
+  blades: ['#183526', '#2a5732', '#44833c', '#6fae4c', '#a8d566'].map(hex),
+};
 
 /** for each water tile, how many tiles to the nearest land (0 on land) */
 function depthOf(map: readonly string[]): number[][] {
@@ -117,7 +146,8 @@ function depthOf(map: readonly string[]): number[][] {
   return d;
 }
 
-export function paintLake(map: readonly string[]): Painted {
+export function paintLake(map: readonly string[], look: 'lake' | 'deep' | 'prato' = 'lake'): Painted {
+  const C = look === 'deep' ? { ...LAKE_COLORS, ...DEEP } : look === 'prato' ? { ...LAKE_COLORS, ...PRATO } : LAKE_COLORS;
   const tw = map[0]!.length;
   const th = map.length;
   const W = tw * T;
@@ -159,6 +189,7 @@ export function paintLake(map: readonly string[]): Painted {
           continue;
         }
         const d = deep(x, y) + (smooth(x, y, 31, 10) - 0.5) * 0.8;
+        // (the fog is painted over it by the scene)
         let tone = d < 0.9 ? 4 : d < 1.5 ? 3 : d < 2.2 ? 2 : d < 3 ? 1 : 0;
         if (c === 'r') {
           put(x, y, C.reedWater[(x >> 2) % 2 === 0 && n < 0.5 ? 0 : 1]!);
@@ -174,6 +205,13 @@ export function paintLake(map: readonly string[]): Painted {
         continue;
       }
       if (c === 'T') {
+        if (look === 'prato') {
+          // blades side by side, 2-3 px wide, lit towards their tips at the top of each wall
+          const k = Math.floor(x / 3 + noise(x >> 2, 0, 81) * 2);
+          const tone = (k * 7 + (y >> 3)) % 4;
+          put(x, y, (x % 3 === 0 ? PRATO.blades[0] : PRATO.blades[Math.min(4, tone + (noise(k, y >> 2, 82) < 0.3 ? 1 : 0))])!);
+          continue;
+        }
         put(x, y, C.canopyDark);
         continue;
       }
@@ -209,6 +247,7 @@ export function paintLake(map: readonly string[]): Painted {
     }
 
   // the forest: round crowns, the lower ones over the upper ones, lit from the top left
+  if (look === 'prato') return { w: W, h: H, data };
   const crowns: { x: number; y: number; r: number; p: number }[] = [];
   for (let cy = 0; cy < H + 12; cy += 10)
     for (let cx = 0; cx < W + 12; cx += 11) {

@@ -25,7 +25,11 @@ import { HouseScene } from './scenes/HouseScene';
 import { KitchenScene } from './scenes/KitchenScene';
 import { ChaseScene } from './scenes/ChaseScene';
 import { chase } from './game/chase';
-import { INSECTS } from './content/insects';
+import { TugScene } from './scenes/TugScene';
+import { tug } from './game/tug';
+import { FISH, type FishKind } from './core/books';
+import { ALL_INSECTS, fieldOf, INSECTS } from './content/insects';
+import { materialsOut } from './core/colony';
 import { SHORES } from './core/insects';
 import { provideServices, services } from './services';
 import { mountBadge } from './ui/badge';
@@ -168,7 +172,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, HouseScene, KitchenScene, ChaseScene],
+  scene: [BootScene, HouseScene, KitchenScene, ChaseScene, TugScene],
 });
 
 game.events.once(Phaser.Core.Events.READY, () => trackCanvas(app, hud, game.canvas));
@@ -180,7 +184,7 @@ if (import.meta.env.DEV) {
   const kind = q.get('retino');
   if (kind) {
     const pool = INSECTS.filter((i) => i.kind === kind);
-    const insect = INSECTS.find((i) => i.id === q.get('specie')) ?? pool[Math.floor(Math.random() * pool.length)];
+    const insect = ALL_INSECTS.find((i) => i.id === q.get('specie')) ?? pool[Math.floor(Math.random() * pool.length)];
     const riva = Number(q.get('riva'));
     const shore = Number.isInteger(riva) && riva >= 0 && riva < SHORES ? riva : Math.floor(Math.random() * SHORES);
     const ready = () => (window as unknown as { __casa?: { idle(): boolean } }).__casa?.idle() && game.scene.isActive('House');
@@ -191,7 +195,23 @@ if (import.meta.env.DEV) {
       if (!insect) return;
       quiet = ready() ? quiet + 1 : 0;
       if (quiet < 7) return void setTimeout(go, 300);
-      void chase({ insect, shore, seed: Math.floor(Math.random() * 100000), bench: true });
+      void chase({ insect, shore, field: fieldOf(insect.id), seed: Math.floor(Math.random() * 100000), bench: true });
+    };
+    setTimeout(go, 800);
+  }
+}
+
+// ?tiraemolla=comune|noncomune|raro|leggendario (development only): the deep-water minigame's
+// test bench ("Tira e molla"), straight away once nothing else is on screen, again and again
+if (import.meta.env.DEV) {
+  const kind = new URLSearchParams(location.search).get('tiraemolla') as FishKind | null;
+  if (kind && kind in FISH) {
+    const ready = () => (window as unknown as { __casa?: { idle(): boolean } }).__casa?.idle() && game.scene.isActive('House');
+    let quiet = 0;
+    const go = () => {
+      quiet = ready() ? quiet + 1 : 0;
+      if (quiet < 7) return void setTimeout(go, 300);
+      void tug({ kind, seed: Math.floor(Math.random() * 100000), bench: true });
     };
     setTimeout(go, 800);
   }
@@ -217,6 +237,10 @@ if (import.meta.env.DEV) {
     addContent: devAddContent,
     /** the insects out now and their shore (k = world/lake.ts INSECT_SPOTS[k]) */
     insects: () => insectsOut(store.state),
+    /** the Minuscoli out in the Prato Alto and their place (k = world/meadow.ts TINY_SPOTS[k]) */
+    tiny: () => insectsOut(store.state, 'prato'),
+    /** the materials out today in the Prato Alto and their place (k = world/meadow.ts MATERIAL_PLACES[k]) */
+    materials: () => materialsOut(store.state, now()),
     /** dev: a new lot of insects on the shores now (the lake is drawn again if she is there) */
     insetti: () => {
       store.set(respawnInsects(store.state));

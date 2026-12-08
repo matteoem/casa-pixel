@@ -6,7 +6,7 @@
  */
 import { drawCreature } from './draws';
 import type { PieceSprite } from '../art/furniture';
-import { FISH_SPECIES, type Species } from '../content/fish';
+import { ALL_FISH, FISH_SPECIES, speciesOf, type Species, type Water } from '../content/fish';
 import type { FishKind } from './books';
 import { markNew, newUid, receivePiece, registerPiece } from './catalog';
 import type { GameState } from './state';
@@ -14,9 +14,9 @@ import type { GameState } from './state';
 export const AQUARIUM: PieceSprite = 'gen:lakeAquarium';
 registerPiece(AQUARIUM, 'Acquario del lago', { w: 2 });
 
-/** A species of that rarity, at random. */
-export function drawSpecies(kind: FishKind, rng: () => number): string {
-  const list = FISH_SPECIES.filter((s) => s.kind === kind);
+/** A species of that rarity, at random, among the fish of that water. */
+export function drawSpecies(kind: FishKind, rng: () => number, water: Water = 'lago'): string {
+  const list = speciesOf(water).filter((s) => s.kind === kind);
   return (list[Math.min(list.length - 1, Math.floor(rng() * list.length))] as Species).id;
 }
 
@@ -25,17 +25,21 @@ export function drawSpecies(kind: FishKind, rng: () => number): string {
  * she never caught preferred, a legendary she misses after LEGEND_PITY casts without one. The
  * state carries the new count of casts since the last legendary (save it with the cast).
  */
-export function drawCatch(state: GameState, rng: () => number): { kind: FishKind; species: string; state: GameState } {
-  const d = drawCreature(FISH_SPECIES, FISH_SPECIES, (id) => (state.bestiary.fish[id] ?? 0) > 0, state.pity.fish, rng);
-  return { kind: d.item.kind, species: d.item.id, state: { ...state, pity: { ...state.pity, fish: d.pity } } };
+export function drawCatch(state: GameState, rng: () => number, water: Water = 'lago'): { kind: FishKind; species: string; state: GameState } {
+  // only the fish of that water, with its own count of casts since its last legendary
+  const list = speciesOf(water);
+  const key = water === 'abissi' ? 'deep' : 'fish';
+  const d = drawCreature(list, list, (id) => (state.bestiary.fish[id] ?? 0) > 0, state.pity[key], rng);
+  return { kind: d.item.kind, species: d.item.id, state: { ...state, pity: { ...state.pity, [key]: d.pity } } };
 }
 
 /** How big this one is, in whole cm, anywhere in the range of its species (both ends included). */
 export function drawSize(id: string, rng: () => number): number {
-  const [lo, hi] = FISH_SPECIES.find((s) => s.id === id)?.size ?? [10, 30];
+  const [lo, hi] = ALL_FISH.find((s) => s.id === id)?.size ?? [10, 30];
   return lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
 }
 
+/** the aquarium is the lake's collection: the deep fish do not count for it */
 const allCaught = (fish: Readonly<Record<string, number>>) => FISH_SPECIES.every((s) => (fish[s.id] ?? 0) > 0);
 
 /**
@@ -73,8 +77,8 @@ export interface SpeciesView extends Species {
   readonly firstDay: string | null;
 }
 
-/** Every species in order, numbered, with how many times she caught it (0: still a silhouette). */
-export function bestiaryView(state: GameState): SpeciesView[] {
+/** Every species of a water in order, numbered, with how many times she caught it (0: still a silhouette). */
+export function bestiaryView(state: GameState, water: Water = 'lago'): SpeciesView[] {
   const b = state.bestiary;
-  return FISH_SPECIES.map((s, i) => ({ ...s, number: i + 1, caught: b.fish[s.id] ?? 0, record: b.records[s.id] ?? null, firstDay: b.firstDay[s.id] ?? null }));
+  return speciesOf(water).map((s, i) => ({ ...s, number: i + 1, caught: b.fish[s.id] ?? 0, record: b.records[s.id] ?? null, firstDay: b.firstDay[s.id] ?? null }));
 }

@@ -10,16 +10,11 @@ describe('the magic dish', () => {
     expect(MAGIC_COST).toBe(3);
     expect(canSprinkle(withMagic(2))).toBe(false);
     expect(canSprinkle(withMagic(3))).toBe(true);
-    expect(sprinkle(withMagic(2), 3)).toBeNull();
+    expect(sprinkle(withMagic(2))).toBeNull();
   });
-  it('three pinches make three portions, four with a perfect dish', () => {
-    const ok = sprinkle(withMagic(5, 1), 2)!;
-    expect(ok.portions).toBe(3);
-    expect(ok.state.magic).toMatchObject({ dust: 2, portions: 4 });
-    const best = sprinkle(withMagic(3), 3)!;
-    expect(best.portions).toBe(4);
-    expect(best.state.magic).toMatchObject({ dust: 0, portions: 4 });
-    expect(sprinkle(withMagic(3), 1)!.portions).toBe(3);
+  it('three pinches make one portion: one dish, one trip (no bonus for a perfect dish)', () => {
+    expect(sprinkle(withMagic(5, 1))!.magic).toMatchObject({ dust: 2, portions: 2 });
+    expect(sprinkle(withMagic(3))!.magic).toMatchObject({ dust: 0, portions: 1 });
   });
 });
 
@@ -50,6 +45,22 @@ describe('the Zaino', () => {
       { id: 'jolly', count: 2 },
     ]);
     expect(backpack(withMagic(1), 0)).toEqual([{ id: 'polvere', count: 1 }]);
+  });
+  it('the materials of the Prato Alto, after the dust, in their order', () => {
+    const s = { ...withMagic(1), colony: { ...newState().colony, mats: { twig: 2, seed: 1 } } };
+    expect(backpack(s, 0)).toEqual([
+      { id: 'polvere', count: 1 },
+      { id: 'seed', count: 1 },
+      { id: 'twig', count: 2 },
+    ]);
+  });
+  it('the parts of the boat found and not fitted yet, after the materials', () => {
+    const s = { ...withMagic(1), boat: { ...newState().boat, parts: ['wax', 'planks'] as const } };
+    expect(backpack(s, 0)).toEqual([
+      { id: 'polvere', count: 1 },
+      { id: 'planks', count: 1 },
+      { id: 'wax', count: 1 },
+    ]);
   });
 });
 

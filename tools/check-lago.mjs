@@ -195,7 +195,9 @@ const okLake = await d.finish();
   const SPOTS = [[8, 31], [47, 18], [39, 7], [23, 5], [7, 8], [3, 20]];
   const stub = (outcome) =>
     p.evaluate(async (o) => {
-      const { setChaseLauncher } = await import('/src/game/chase.ts');
+      // the module the game loaded (after an edit Vite serves it with ?t=…: another instance)
+      const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/game/chase.ts')) ?? '/src/game/chase.ts';
+      const { setChaseLauncher } = await import(url);
       setChaseLauncher(async () => ({ outcome: o, taken: 4, missed: o === 'preso' ? 0 : 3, hearts: 1, ms: 9000 }));
     }, outcome);
   const now = () =>

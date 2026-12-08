@@ -13,6 +13,11 @@ export const PLACES = 'luoghi';
 /** room id -> the track of that place; every other room plays Home */
 const PLACE_TRACKS: Readonly<Record<string, string>> = {
   lago: 'lago',
+  // the Deep Waters: the lake's track (8/12)
+  abissi: 'lago',
+  // the Island and the Prato Alto: the lake's too, until they have their own (8/12)
+  isola: 'lago',
+  prato: 'lago',
   museo: 'atrio',
   museoPesci: 'museo',
   museoInsetti: 'museo',

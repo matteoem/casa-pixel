@@ -170,7 +170,7 @@ describe('which fish bites (the rules of 4/12, core/draws.ts)', () => {
   });
   it(`after ${LEGEND_PITY} casts without a legendary, a legendary she misses bites`, () => {
     const had = FISH_SPECIES.find((f) => f.kind === 'leggendario')!.id;
-    const s = { ...newState(), pity: { fish: LEGEND_PITY, insects: 0 }, bestiary: { ...newState().bestiary, fish: { [had]: 1 } } };
+    const s = { ...newState(), pity: { fish: LEGEND_PITY, insects: 0, deep: 0, tiny: 0 }, bestiary: { ...newState().bestiary, fish: { [had]: 1 } } };
     const d = drawCatch(s, () => 0);
     expect(d.kind).toBe('leggendario');
     expect(d.species).not.toBe(had);

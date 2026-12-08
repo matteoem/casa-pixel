@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GHOST_MOOD, GHOST_NAME } from '../content/lakeGhost';
+import { GHOST_MOOD, GHOST_NAME, GHOST_STORY } from '../content/lakeGhost';
 import { pieceIds } from './books';
 import { ghostMet, ghostName, ghostVisit, nextLines, unlockedStory } from './lakeGhost';
 import { newState, type GameState } from './state';
@@ -50,6 +50,50 @@ describe('what unlocks his story (4/12)', () => {
     expect(unlockedStory(s)).not.toContain('S14');
     expect(unlockedStory(heard(s, 'S12'))).not.toContain('S14');
     expect(unlockedStory(heard(s, 'S12', 'S13'))).toContain('S14');
+  });
+});
+
+describe('his boat (8/12)', () => {
+  const seen = (s: GameState): GameState => ({ ...s, boat: { ...s.boat, seen: true } });
+
+  it('his lines about the boat wait until she has looked at it', () => {
+    const s = fish(newState(), 'bookmarkMinnow');
+    expect(unlockedStory(s)).not.toContain('B1');
+    expect(unlockedStory(seen(s))).toEqual(['S1', 'B1']);
+  });
+
+  it('they come after the journey and the first book (S1-S10), before the night at the middle (S11-S15)', () => {
+    const order = GHOST_STORY.map((g) => g.id);
+    expect(order.indexOf('B1')).toBe(order.indexOf('S10') + 1);
+    // her case: the boat seen with the early story still waiting: the early story first
+    let s = seen(pieces(fish(newState(), 'bookmarkMinnow'), 'india:0:0'));
+    expect(nextLines(s, always)?.id).toBe('S1');
+    s = ghostMet(s, 'S1');
+    expect(nextLines(s, always)?.id).toBe('S2');
+    s = ghostMet(s, 'S2');
+    expect(nextLines(s, always)?.id).toBe('B1');
+  });
+
+  it('the hook (B2): with the cabin on and the hook not found, before any other story still waiting', () => {
+    const cabin = (s: GameState, parts: GameState['boat']['parts'] = []): GameState => ({ ...s, boat: { ...s.boat, seen: true, stage: 2, parts } });
+    const s = fish(newState(), 'bookmarkMinnow');
+    expect(unlockedStory(seen(s))).not.toContain('B2');
+    expect(nextLines(cabin(s), always)?.id).toBe('B2');
+    expect(unlockedStory(cabin(s, ['hook']))).not.toContain('B2');
+    expect(unlockedStory({ ...cabin(s), boat: { ...cabin(s).boat, stage: 3 } })).not.toContain('B2');
+    // once heard, the story goes on where it was
+    expect(nextLines(ghostMet(cabin(s), 'B2'), always)?.id).toBe('S1');
+  });
+
+  it('the hook is hinted, never named where (the developer, 8/12)', () => {
+    const b2 = GHOST_STORY.find((g) => g.id === 'B2')!.lines.join(' ').toLowerCase();
+    expect(b2).toMatch(/gancio/);
+    expect(b2).not.toMatch(/secchio/);
+  });
+
+  it('the farewell (S15) no longer promises the boat', () => {
+    const s15 = GHOST_STORY.find((g) => g.id === 'S15')!.lines.join(' ').toLowerCase();
+    expect(s15).not.toMatch(/barca|remo/);
   });
 });
 

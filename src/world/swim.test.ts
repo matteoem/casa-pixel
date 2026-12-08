@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FISH_SPECIES } from '../content/fish';
-import { INSECTS } from '../content/insects';
+import { ALL_INSECTS } from '../content/insects';
 import { caseFor, swimBox } from './museum';
 
 const PNGS = import.meta.glob('../assets/sprites/{museum,insects}/*.png', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
@@ -24,7 +24,7 @@ function drawn(group: string, id: string): { w: number; h: number } {
 describe('a creature stays inside its case', () => {
   const creatures = [
     ...FISH_SPECIES.map((f) => ({ id: f.id, size: drawn('museum', f.id) })),
-    ...INSECTS.filter((i) => !caseFor(i.id).open).map((i) => ({ id: i.id, size: drawn('insects', i.id) })),
+    ...ALL_INSECTS.filter((i) => !caseFor(i.id).open).map((i) => ({ id: i.id, size: drawn('insects', i.id) })),
   ];
 
   it('at both ends of its swim, in both poses, it is all inside the water (or the glass)', () => {

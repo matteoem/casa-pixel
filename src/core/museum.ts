@@ -3,8 +3,8 @@
  * once (the Bestiario), but in the museum it waits to be inaugurated: at the entrance the guide
  * ant tells her what is new since the last visit, and from then on it is shown.
  */
-import { FISH_SPECIES } from '../content/fish';
-import { INSECTS } from '../content/insects';
+import { ALL_FISH } from '../content/fish';
+import { ALL_INSECTS } from '../content/insects';
 import type { GameState } from './state';
 
 /** Caught and not yet presented by the ants: fish and insects, in collection order. */
@@ -12,8 +12,8 @@ export function museumNews(s: GameState): { fish: string[]; insects: string[] } 
   const shown = new Set(s.museum.shown);
   const b = s.bestiary;
   return {
-    fish: FISH_SPECIES.filter((f) => (b.fish[f.id] ?? 0) > 0 && !shown.has(f.id)).map((f) => f.id),
-    insects: INSECTS.filter((i) => (b.insects[i.id] ?? 0) > 0 && !shown.has(i.id)).map((i) => i.id),
+    fish: ALL_FISH.filter((f) => (b.fish[f.id] ?? 0) > 0 && !shown.has(f.id)).map((f) => f.id),
+    insects: ALL_INSECTS.filter((i) => (b.insects[i.id] ?? 0) > 0 && !shown.has(i.id)).map((i) => i.id),
   };
 }
 

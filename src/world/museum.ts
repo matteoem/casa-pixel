@@ -10,7 +10,7 @@
  * front of the row behind it.
  */
 import { creaturePx, HALLS } from '../content/museum';
-import { INSECTS } from '../content/insects';
+import { ALL_INSECTS } from '../content/insects';
 import type { PieceSprite } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Placement, RoomDef, RoomId } from './types';
@@ -55,11 +55,11 @@ const CASES = {
 } as const satisfies Record<string, CaseDef>;
 
 /** the legendary insect of each family, on its open display */
-const LEGEND_STAND = { butterflies: CASES.flowerbed, beetles: CASES.log, bees: CASES.hive, hoppers: CASES.plant, water: CASES.reeds, night: CASES.flowerbed } as const;
+const LEGEND_STAND = { butterflies: CASES.flowerbed, beetles: CASES.log, bees: CASES.hive, hoppers: CASES.plant, water: CASES.reeds, night: CASES.flowerbed, tiny: CASES.hive } as const;
 
 /** The case of a creature: fish by their size (small tanks up to 32 px), insects in glass (the legendary ones in the open). */
 export function caseFor(id: string): CaseDef {
-  const bug = INSECTS.find((i) => i.id === id);
+  const bug = ALL_INSECTS.find((i) => i.id === id);
   if (bug) {
     if (bug.kind === 'leggendario') return LEGEND_STAND[bug.family];
     return bug.family === 'night' ? CASES.insectNightCase : CASES.insectCase;
@@ -82,6 +82,12 @@ const DOOR_Y = 9;
 
 /** the halls: 80 x 37 tiles (about 4.7 x 3.4 screens): 40 cases with room around them */
 export const HALL_W = 80;
+/** the fish hall is wider: the Deep Waters' corner ("Abissi", 8/12) at its far end */
+export const ABYSS_W = 44;
+export const FISH_HALL_W = HALL_W + ABYSS_W;
+/** the insect hall is wider too: the Minuscoli's corner (8/12) at its far end */
+export const TINY_W = 28;
+export const INSECT_HALL_W = HALL_W + TINY_W;
 export const HALL_H = 37;
 /** the doorway between a hall and the entrance, on the hall's side wall */
 const HALL_DOOR_Y = 17;
@@ -120,14 +126,21 @@ const PROP = {
 
 const tilesOf = (name: string, n: number) => Array.from({ length: n }, (_, k) => `floor${name}${k}`) as TileKey[];
 
-const FISH_CORNERS: readonly Corner[] = [
-  // the far corner: the legendary fish, the grand finale
+/** the lake's corners, from the left wall of the old 80-tile hall: moved right by ABYSS_W */
+const LAKE_FISH_CORNERS: readonly Corner[] = [
+  // the far corner of the lake: the legendary fish, the grand finale
   { hall: 'museoGiganti', x0: 1, y0: 3, x1: 29, y1: 21, floor: tilesOf('Deep', 3), props: [PROP.rocks, PROP.plant, PROP.stones] },
   { hall: 'museoMorbide', x0: 1, y0: 22, x1: 29, y1: 36, floor: tilesOf('Rug', 1), props: [PROP.bench, PROP.plant, PROP.bench] },
   { hall: 'museoFiume', x0: 31, y0: 3, x1: 79, y1: 17, floor: tilesOf('River', 3), props: [PROP.reeds, PROP.rocks, PROP.reeds, PROP.stones] },
   { hall: 'museoFondale', x0: 31, y0: 18, x1: 55, y1: 36, floor: tilesOf('Sand', 3), props: [PROP.stones, PROP.rocks, PROP.stones] },
   // by the doorway to the entrance: the little ones
   { hall: 'museoPesciolini', x0: 55, y0: 18, x1: 79, y1: 36, floor: tilesOf('Pebble', 3), props: [PROP.pond, PROP.reeds, PROP.stones] },
+];
+
+const FISH_CORNERS: readonly Corner[] = [
+  // the Deep Waters, beyond the legendary ones: the dark floor, rocks and reeds
+  { hall: 'museoAbissi', x0: 1, y0: 3, x1: ABYSS_W, y1: 36, floor: tilesOf('Night', 3), props: [PROP.rocks, PROP.reeds, PROP.stones, PROP.rocks] },
+  ...LAKE_FISH_CORNERS.map((c) => ({ ...c, x0: c.x0 + ABYSS_W, x1: c.x1 + ABYSS_W })),
 ];
 
 const INSECT_CORNERS: readonly Corner[] = [
@@ -139,6 +152,8 @@ const INSECT_CORNERS: readonly Corner[] = [
   { hall: 'museoColeotteri', x0: 53, y0: 19, x1: 79, y1: 36, floor: tilesOf('Bark', 3), props: [PROP.log, PROP.mushrooms, PROP.bush] },
   // the far corner: the night
   { hall: 'museoNotte', x0: 53, y0: 3, x1: 79, y1: 17, floor: tilesOf('Night', 3), props: [PROP.mushrooms, PROP.stones, PROP.mushrooms] },
+  // the farthest: the Minuscoli of the Prato Alto (8/12), on pebbles, among mushrooms and flowers
+  { hall: 'museoMinuscoli', x0: HALL_W, y0: 3, x1: INSECT_HALL_W - 1, y1: 36, floor: tilesOf('Pebble', 3), props: [PROP.mushrooms, PROP.flowers, PROP.stones, PROP.mushrooms] },
 ];
 
 /** how many tiles a drawing reaches up from the bottom of its footprint */
@@ -191,26 +206,26 @@ export function cornerPlacements(corner: Corner, members: readonly string[]): Pl
   return out;
 }
 
-function hallRoom(id: RoomId, name: string, corners: readonly Corner[], door: 'left' | 'right'): RoomDef {
+function hallRoom(id: RoomId, name: string, corners: readonly Corner[], door: 'left' | 'right', width = HALL_W): RoomDef {
   const placements: Placement[] = [];
   for (const c of corners) {
     const hall = HALLS.find((h) => h.id === c.hall)!;
     placements.push(...cornerPlacements(c, hall.members));
   }
   // the crack home, at the far end of the hall
-  placements.push({ sprite: 'gen:antCrack', x: door === 'left' ? HALL_W - 3 : 2, y: 2, dy: 4, layer: 'wall', interact: 'fessuraMuseo', fixed: true });
-  const doorX = door === 'left' ? 0 : HALL_W - 1;
-  for (const c of corners) placements.push(...cornerDecor(c, placements, { x: doorX, y: HALL_DOOR_Y }));
+  placements.push({ sprite: 'gen:antCrack', x: door === 'left' ? width - 3 : 2, y: 2, dy: 4, layer: 'wall', interact: 'fessuraMuseo', fixed: true });
+  const doorX = door === 'left' ? 0 : width - 1;
+  for (const c of corners) placements.push(...cornerDecor(c, placements, { x: doorX, y: HALL_DOOR_Y }, width));
   return {
     id,
     name,
-    width: HALL_W,
+    width,
     height: HALL_H,
     floor: ['floorWood'],
     areas: corners.map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1, floor: c.floor })),
     doors: [
       {
-        x: door === 'left' ? 0 : HALL_W - 1,
+        x: door === 'left' ? 0 : width - 1,
         y: HALL_DOOR_Y,
         to: MUSEUM_ENTRANCE,
         arrive: door === 'right' ? { x: 1, y: DOOR_Y, facing: 'right' } : { x: W - 2, y: DOOR_Y, facing: 'left' },
@@ -229,7 +244,7 @@ function entrance(): RoomDef {
     height: H,
     floor: ['floorWood'],
     doors: [
-      { x: 0, y: DOOR_Y, to: FISH_HALL, arrive: { x: HALL_W - 2, y: HALL_DOOR_Y, facing: 'left' } },
+      { x: 0, y: DOOR_Y, to: FISH_HALL, arrive: { x: FISH_HALL_W - 2, y: HALL_DOOR_Y, facing: 'left' } },
       { x: W - 1, y: DOOR_Y, to: INSECT_HALL, arrive: { x: 1, y: HALL_DOOR_Y, facing: 'right' } },
     ],
     placements: [
@@ -258,7 +273,7 @@ function entrance(): RoomDef {
  * front of a case, never under the drawing of a case, never closing a way through. The plaque by
  * the side she comes from; the props along the edges, as far from each other as they can be.
  */
-function cornerDecor(corner: Corner, placed: readonly Placement[], door: { x: number; y: number }): Placement[] {
+function cornerDecor(corner: Corner, placed: readonly Placement[], door: { x: number; y: number }, width: number): Placement[] {
   const key = (x: number, y: number) => `${x},${y}`;
   const busy = new Set<string>(); // footprints
   const keep = new Set<string>(); // free, but nothing may stand there: in front of and under the cases
@@ -281,7 +296,7 @@ function cornerDecor(corner: Corner, placed: readonly Placement[], door: { x: nu
     }
     fronts.push([p.x + Math.floor(w / 2), p.y + h]);
   }
-  const free = (x: number, y: number) => x > 0 && x < HALL_W - 1 && y >= WALL_ROWS && y < HALL_H - 1 && !busy.has(key(x, y));
+  const free = (x: number, y: number) => x > 0 && x < width - 1 && y >= WALL_ROWS && y < HALL_H - 1 && !busy.has(key(x, y));
   /** every case front and the door still joined together */
   const joined = (): boolean => {
     const seen = new Set([key(door.x, door.y)]);
@@ -336,7 +351,7 @@ function cornerDecor(corner: Corner, placed: readonly Placement[], door: { x: nu
 
 /** Every room of the museum: the entrance and the two halls. */
 export function museumRooms(): RoomDef[] {
-  return [entrance(), hallRoom(FISH_HALL, 'Sala dei pesci', FISH_CORNERS, 'right'), hallRoom(INSECT_HALL, 'Sala degli insetti', INSECT_CORNERS, 'left')];
+  return [entrance(), hallRoom(FISH_HALL, 'Sala dei pesci', FISH_CORNERS, 'right', FISH_HALL_W), hallRoom(INSECT_HALL, 'Sala degli insetti', INSECT_CORNERS, 'left', INSECT_HALL_W)];
 }
 
 /** The corners of each hall (the plaques, the tests). */

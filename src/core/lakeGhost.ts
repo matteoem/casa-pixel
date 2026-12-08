@@ -38,6 +38,10 @@ export function unlockedStory(s: GameState): string[] {
     S8: bugs.size > 0,
     S9: rare,
     S10: lake.some((b) => b.complete),
+    B1: s.boat.seen,
+    // the hook of his crane: the cabin is on and she has not found it (8/12, the developer): it comes before
+    // any other group still waiting, it is first in GHOST_STORY
+    B2: s.boat.stage === 2 && !s.boat.parts.includes('hook'),
     S11: fish.has('readingAngler'),
     S12: fish.has('grandChef'),
     S13: fish.has('recipeLeviathan'),

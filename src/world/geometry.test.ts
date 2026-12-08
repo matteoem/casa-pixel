@@ -50,8 +50,8 @@ describe('room geometry', () => {
 });
 
 describe('house data is consistent', () => {
-  it('rooms fit on one screen, except the big ones where the camera follows her (the museum halls, the lake)', () => {
-    const big = new Set<string>([FISH_HALL, INSECT_HALL, 'lago']);
+  it('rooms fit on one screen, except the big ones where the camera follows her (the museum halls, the lake, the Deep Waters, the Island, the Prato Alto)', () => {
+    const big = new Set<string>([FISH_HALL, INSECT_HALL, 'lago', 'abissi', 'isola', 'prato']);
     for (const r of rooms) {
       if (big.has(r.id)) continue;
       expect(r.width, r.id).toBeLessThanOrEqual(SCREEN_TILES_W);

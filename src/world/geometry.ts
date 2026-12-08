@@ -20,7 +20,7 @@ export function isBackWall(y: number): boolean {
 
 /** the terrain letters of the forest, which closes an outdoor map, and of the water */
 export const FOREST = 'T';
-const WATER = 'wr';
+const WATER = 'wrn';
 
 /** the terrain letter of a tile of a map room ('' outside it, or in a room with walls) */
 export function terrainAt(room: RoomDef, x: number, y: number): string {
@@ -61,6 +61,15 @@ export function isWalkable(room: RoomDef, x: number, y: number): boolean {
   if (doorAt(room, x, y)) return true;
   if (isBoundary(room, x, y) || isWater(room, x, y)) return false;
   return !room.placements.some((p) => blocks(p) && covers(p, x, y));
+}
+
+/**
+ * Where the boat can go: open water of a map ('w': not the reeds, not the fog), not through
+ * anything standing on it (rocks, reeds, the pier), under a bridge high enough (underpass).
+ */
+export function isSailable(room: RoomDef, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= room.width || y >= room.height || terrainAt(room, x, y) !== 'w') return false;
+  return !room.placements.some((p) => covers(p, x, y) && (p.bridge ? !p.underpass : blocks(p)));
 }
 
 /** What the player examines when pressing A while facing tile (x, y). */

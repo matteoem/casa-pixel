@@ -41,13 +41,27 @@ import { gameNow, now, store } from '../game/store';
 import { ghostOnArrival, listenToGhost } from '../game/lakeGhost';
 import { GHOST_SHEET_KEY, GhostStage } from './ghostStage';
 import { merchantInGarden, talkToMerchant } from '../game/merchant';
+import { boatPiece, crossBridge, fishPart, mouthPart } from '../game/boat';
+import { partAt } from '../core/boat';
+import { BOAT_LINES } from '../content/boat';
+import { deepOpen } from '../core/deep';
+import { goDeepFishing } from '../game/deepFishing';
+import { setTugLauncher, type TugResult } from '../game/tug';
+import { think } from '../ui/overlays';
+import { BoatStage } from './boatStage';
+import { BRIDGE_DEPTH, drawBridge, drawDeep, drawMouth } from './waterways';
+import { BRIDGE, CANAL, CANAL_ARRIVE, CANAL_END_Y, CANAL_REEDS, MOORING } from '../world/lake';
+import { DEEP_ARRIVE, DEEP_EXIT_Y, DEEP_FALLBACK, DEEP_SPOTS, ISLAND_DOCK } from '../world/deep';
+import { ISLAND_ARRIVE, STUMP_FRONT } from '../world/island';
+import { COLONY, COLONY_AT, ELDER, MATERIAL_PLACES, PRATO_ARRIVE, TINY_SPOTS } from '../world/meadow';
+import { atStump, islandWelcomeIfDue, leavePrato, lookAtColony, pickHere, pratoWelcomeIfDue, talkToElder } from '../game/colony';
+import { colonySprite, materialsOut, type Material } from '../core/colony';
 import { MERCHANT_SPOT } from '../world/rooms';
 import { input, type Dir } from '../input/input';
 import { services } from '../services';
-import { covers, DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isWalkable, isWater } from '../world/geometry';
+import { covers, DELTA, DOOR_ROW, doorAt, exitDirection, interactionAt, isSailable, isWalkable, isWater, terrainAt } from '../world/geometry';
 import { caseFor, CORNERS, MUSEUM_ARRIVE, MUSEUM_ENTRANCE, swimBox } from '../world/museum';
 import { CRACK_SPOT } from '../world/rooms';
-import { creaturePx } from '../content/museum';
 import { atCrack, leaveMuseum, lookAtCase, readPlaque, museumWelcome, talkToGuide, talkToWorker } from '../game/museum';
 import { spriteKey } from '../art/sprites';
 import { composeRoom, homeOf } from '../core/home';
@@ -60,13 +74,16 @@ import { lessMotionNow } from '../game/motion';
 import { setFishingStage } from '../game/fishingCast';
 import { LakeStage } from './fishingStage';
 import { insectsOut } from '../core/insects';
-import { INSECTS } from '../content/insects';
+import { ALL_INSECTS } from '../content/insects';
 import { huntInsect, FIELD_HALO, fieldTexture, insectTexture } from '../game/insects';
 import { mealDue } from '../core/calendar';
 import { butterflies, clothes, cloudShadows, fireflies, flame, floatOnWater, grassTuft, ivy, nightGlass, ripples, steam, sunPatch, swirl, waterGlints, wind, type Ambience, type Swayer } from './ambience';
 import type { Door, Placement, RoomDef, RoomId } from '../world/types';
 
 const STEP_MS = 170;
+/** the boat a tile (B held: faster, as she runs) */
+const SAIL_MS = 220;
+const SAIL_FAST_MS = 130;
 /** a step running (B held): about twice as fast */
 const RUN_MS = 95;
 /** her breathing while standing still: one breath every BREATH_MS (tired: BREATH_TIRED_MS) */
@@ -81,11 +98,14 @@ const BREATH_AFTER_MS = 1000;
 const FLAMES: Readonly<Record<string, { always?: boolean; color?: number; ember?: number }>> = {
   'gen:brazier': { always: true, color: 0x9bc0ea, ember: 0xbff6ff },
   'gen:lakeLantern': { always: true, color: 0x9bc0ea },
+  'gen:deepPost': { always: true, color: 0xffd27a },
   'gen:fireplace': { ember: 0xffd27a },
   'gen:gardenLantern': {},
   'gen:candleJar': {},
 };
 const GLASS_DOOR = 'gen:slidingGlass';
+/** the icons of the materials of the Prato Alto (src/assets/sprites/ui/) */
+const MAT_ICON: Readonly<Record<Material, string>> = { seed: 'matSeed', dew: 'matDew', petal: 'matPetal', crumb: 'matCrumb', twig: 'matTwig', resin: 'matResin' };
 const ANT_CRACK = 'gen:antCrack';
 const DRYING_RACK = 'gen:dryingRack';
 /** the clothes under the drying rack's bar (its picture's pixels): they sway, the rack does not */
@@ -93,9 +113,9 @@ const CLOTHES = { x0: 7, x1: 42, y0: 14, y1: 29 };
 /** the ivy tile of the hedge walls, still and in the wind (art/tiles.ts) */
 const IVY = ['tile:hedgeMid', 'tile:hedgeMidWind1', 'tile:hedgeMidWind2'] as const;
 /** pieces floating on the lake: they rock with the water */
-const FLOATING: ReadonlySet<string> = new Set(['gen:lakeLily', 'gen:lakeBoat']);
+const FLOATING: ReadonlySet<string> = new Set(['gen:lakeLily', 'gen:lakeBoat', 'gen:boatTrawler']);
 /** what the wind moves at the lake: how much of the drawing, from the top (the crown, the tips of the reeds) */
-const SWAYS: Readonly<Record<string, number>> = { 'gen:shoreReeds': 0.6, 'gen:lakeReeds': 0.6, 'gen:shoreOak': 0.55, 'gen:shoreBirch': 0.5, 'gen:lakePine': 0.5, 'gen:shoreLemonTree': 0.5 };
+const SWAYS: Readonly<Record<string, number>> = { 'gen:grassWall1': 0.45, 'gen:grassWall2': 0.45, 'gen:shoreReeds': 0.6, 'gen:lakeReeds': 0.6, 'gen:shoreOak': 0.55, 'gen:shoreBirch': 0.5, 'gen:lakePine': 0.5, 'gen:shoreLemonTree': 0.5 };
 
 /** Where bought things are delivered: just inside the courtyard gate. */
 const PARCEL_ROOM = 'cortile';
@@ -140,6 +160,8 @@ interface LoadedRoom {
   dust: Map<string, Phaser.GameObjects.Image>;
   /** the insect out on this shore ("x,y" -> its id), caught with A */
   insects: Map<string, string>;
+  /** the Prato Alto: the materials out today ("x,y" -> its place), picked with A */
+  materials: Map<string, number>;
 }
 
 /** Plants droop when she stays away. */
@@ -188,6 +210,13 @@ export class HouseScene extends Phaser.Scene {
   private vacuumHud!: { el: HTMLElement; fill: HTMLElement; pct: HTMLElement; room: HTMLElement };
   /** how sad the house is (days without quizzes): see core/daily.ts */
   private neglect: Neglect = 0;
+  /** she is in the trawler (8/12): the boat moves on the water instead of her on the ground */
+  private sailing = false;
+  private boat!: BoatStage;
+  /** the tile the boat is heading for while it moves */
+  private sailTo: { x: number; y: number } | null = null;
+  /** when she last said something about the fog (not at every bump) */
+  private fogSaid = -Infinity;
 
   constructor() {
     super('House');
@@ -206,6 +235,12 @@ export class HouseScene extends Phaser.Scene {
     this.playerShadow = this.add.image(0, 0, this.shadowTexture(12, 5)).setOrigin(0.5, 0.5).setAlpha(0.35).setDepth(DEPTH_SHADOW + 1);
     this.player = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 'down-0').setOrigin(0.5, 1);
     this.placePlayer(start.x, start.y, start.facing);
+    this.boat = new BoatStage(this, () => lessMotionNow(), DEPTH_FLOOR_DECOR + 0.8);
+    // the Deep Waters are crossed by boat only (?abissi starts there)
+    if (start.room === 'abissi') {
+      this.sailing = true;
+      this.boat.board(start.facing);
+    }
     this.follow();
     this.vacuumImg = this.add.image(0, 0, this.vacuumTexture('down')).setVisible(false);
     this.mountVacuumHud();
@@ -300,6 +335,20 @@ export class HouseScene extends Phaser.Scene {
           });
         }),
     );
+    // the deep-water minigame ("Tira e molla"), the same way
+    setTugLauncher(
+      (req) =>
+        new Promise((resolve) => {
+          this.scene.pause();
+          this.scene.launch('Tug', {
+            ...req,
+            onDone: (r: TugResult) => {
+              this.scene.resume();
+              resolve(r);
+            },
+          });
+        }),
+    );
     setRoomGetter(() => this.room?.def.id ?? null);
     // the arrange mode runs inside the house: the game waits while she moves furniture
     setArrangeLauncher(
@@ -351,18 +400,20 @@ export class HouseScene extends Phaser.Scene {
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
     const c = store.state.calendar;
-    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode + `|${store.state.visit?.guest ?? ''}:${store.state.visit?.stage ?? ''}|${store.state.insectsTaken?.ids.length ?? 0}`;
+    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode + `|${store.state.visit?.guest ?? ''}:${store.state.visit?.stage ?? ''}|${store.state.insectsTaken?.ids.length ?? 0}` + `|col${store.state.colony.stage}:${store.state.colony.picked?.day ?? ''}:${store.state.colony.picked?.spots.length ?? 0}`;
   }
 
   private updateHint(): void {
     const idle = !this.moving && !this.sliding && !this.busy && !services().dialog.isOpen && !services().modals.active;
     let show = false;
-    if (idle) {
+    if (idle && this.sailing) show = this.nearSpot() || this.nearMooring() || this.nearDock();
+    else if (idle) {
       const { dx, dy } = DELTA[this.facing];
       const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
       const guestThere = this.guest && this.guest.x === this.tx + dx && this.guest.y === this.ty + dy;
-      const bug = this.room.insects.has(`${this.tx + dx},${this.ty + dy}`);
-      show = Boolean((id && id !== 'muro') || guestThere || bug || this.ghostStage.at(this.tx + dx, this.ty + dy) || this.merchantAt(this.tx + dx, this.ty + dy));
+      const bug = this.room.insects.has(`${this.tx + dx},${this.ty + dy}`) || this.room.materials.has(`${this.tx + dx},${this.ty + dy}`);
+      // the giant grass of the Prato Alto is everywhere: no "!" at every wall
+      show = Boolean((id && id !== 'muro' && id !== 'erbaPrato') || guestThere || bug || this.ghostStage.at(this.tx + dx, this.ty + dy) || this.merchantAt(this.tx + dx, this.ty + dy));
     }
     this.hint.setVisible(show);
     if (show) this.hint.setPosition(this.player.x, this.player.y - this.player.height - 1);
@@ -424,17 +475,16 @@ export class HouseScene extends Phaser.Scene {
       add(this.add.image(ox + (c.inside.x0 + c.inside.x1) / 2, oy + (c.inside.y0 + c.inside.y1) / 2, this.questionTexture()).setDepth(depth).setAlpha(0.8));
       return;
     }
-    const bug = INSECTS.find((i) => i.id === id);
+    const bug = ALL_INSECTS.find((i) => i.id === id);
     // fish: the museum drawing (two poses), the Bestiario one if it is missing
     const museum = this.textures.exists(spriteKey('museum', id));
     const tex = bug
       ? insectTexture(this, id, bug.family)
-      : { a: museum ? spriteKey('museum', id) : spriteKey('fish', id), b: this.textures.exists(spriteKey('museum', `${id}-2`)) ? spriteKey('museum', `${id}-2`) : null };
+      : { a: museum ? spriteKey('museum', id) : this.museumStandIn(id, c), b: this.textures.exists(spriteKey('museum', `${id}-2`)) ? spriteKey('museum', `${id}-2`) : null };
     if (!this.textures.exists(tex.a)) return;
-    const pic = add(this.add.image(0, 0, tex.a).setDepth(depth));
     // the museum drawings are cut to the size they are shown at (they fit their case's water):
     // never scaled, or the pixels of the two poses would come out uneven
-    if (!bug && !museum) pic.setScale(Math.max(1, Math.floor(creaturePx(id) / Math.max(pic.width, pic.height))));
+    const pic = add(this.add.image(0, 0, tex.a).setDepth(depth));
     const sizeOf = (key: string) => {
       const f = this.textures.getFrame(key);
       return { w: f.width * pic.scaleX, h: f.height * pic.scaleY };
@@ -482,6 +532,63 @@ export class HouseScene extends Phaser.Scene {
     // the bob stays inside the water: half a pixel of margin each way is not enough, so only down
     const bob = Math.min(2, Math.floor(c.inside.y1 - (box.y + Math.max(a.h, b.h) / 2)));
     if (bob >= 1) add(this.tweens.add({ targets: at, y: box.y + bob, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', onUpdate: draw }) as unknown as Phaser.GameObjects.GameObject);
+  }
+
+  /**
+   * A fish with no museum drawing yet (the deep ones, 8/12): its Bestiario drawing made smaller by
+   * a whole factor until it fits its case's water, each block of pixels taking its commonest
+   * colour (no blur). shortcut: a stand-in, until its two museum poses are cut with
+   * reference/pacchetti/museo/_comuni/slice_all.py like the lake's.
+   */
+  private museumStandIn(id: string, c: ReturnType<typeof caseFor>): string {
+    const key = `museum-standin:${id}`;
+    if (this.textures.exists(key)) return key;
+    const srcKey = spriteKey('fish', id);
+    if (!this.textures.exists(srcKey)) return srcKey;
+    const img = this.textures.get(srcKey).getSourceImage() as HTMLImageElement;
+    const room = { w: c.inside.x1 - c.inside.x0 - 6, h: c.inside.y1 - c.inside.y0 - 6 };
+    const k = Math.max(1, Math.ceil(Math.max(img.width / room.w, img.height / room.h)));
+    const src = document.createElement('canvas');
+    src.width = img.width;
+    src.height = img.height;
+    const sctx = src.getContext('2d')!;
+    sctx.drawImage(img, 0, 0);
+    const data = sctx.getImageData(0, 0, img.width, img.height).data;
+    const w = Math.ceil(img.width / k);
+    const h = Math.ceil(img.height / k);
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const octx = out.getContext('2d')!;
+    const px = octx.createImageData(w, h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const count = new Map<number, number>();
+        let opaque = 0;
+        let cells = 0;
+        for (let j = 0; j < k; j++)
+          for (let i = 0; i < k; i++) {
+            const sx = x * k + i;
+            const sy = y * k + j;
+            if (sx >= img.width || sy >= img.height) continue;
+            cells++;
+            const o = (sy * img.width + sx) * 4;
+            if (data[o + 3]! < 128) continue;
+            opaque++;
+            const col = (data[o]! << 16) | (data[o + 1]! << 8) | data[o + 2]!;
+            count.set(col, (count.get(col) ?? 0) + 1);
+          }
+        if (opaque * 2 < cells) continue;
+        const col = [...count.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+        const o = (y * w + x) * 4;
+        px.data[o] = col >> 16;
+        px.data[o + 1] = (col >> 8) & 255;
+        px.data[o + 2] = col & 255;
+        px.data[o + 3] = 255;
+      }
+    octx.putImageData(px, 0, 0);
+    this.textures.addCanvas(key, out);
+    return key;
   }
 
   /** The "?" on an empty museum case. */
@@ -737,7 +844,9 @@ export class HouseScene extends Phaser.Scene {
 
   override update(): void {
     if (this.moving || this.sliding) this.lastMoved = this.time.now;
-    this.playerShadow.setPosition(this.player.x, this.player.y - 1);
+    this.playerShadow.setPosition(this.player.x, this.player.y - 1).setVisible(!this.sailing);
+    this.player.setVisible(!this.sailing);
+    if (this.sailing) this.syncBoat();
     this.placeVacuum();
     this.seeThroughHud();
     this.updateHint();
@@ -788,7 +897,10 @@ export class HouseScene extends Phaser.Scene {
     const move = nextMove(this.hold, input.dir, this.facing, this.time.now);
     this.hold = move.hold;
     if (move.act === 'turn' && input.dir) this.face(input.dir);
-    else if (move.act === 'step' && input.dir) this.tryStep(input.dir);
+    else if (move.act === 'step' && input.dir) {
+      if (this.sailing) this.trySail(input.dir);
+      else this.tryStep(input.dir);
+    }
   }
 
   /** the direction held, as the last read saw it (tap or hold) */
@@ -804,6 +916,8 @@ export class HouseScene extends Phaser.Scene {
     const def = this.room.def;
     if (this.guest && this.guest.x === nx && this.guest.y === ny) return;
     if (this.ghostStage.at(nx, ny) || this.merchantAt(nx, ny)) return;
+    // a material of the Prato Alto lies there: picked with A, not walked over
+    if (this.room.materials.has(`${nx},${ny}`)) return;
     if (!isWalkable(def, nx, ny)) {
       // against a wall or a piece of furniture: the nozzle still cleans the tile in front
       if (this.vacuumOn) this.sweepHere();
@@ -839,6 +953,8 @@ export class HouseScene extends Phaser.Scene {
         emit('moved');
         if (door) this.goThrough(door);
         else if (this.vacuumOn) this.sweepHere();
+        // on the bridge over the canal: the first time, she wonders (game/boat.ts)
+        else if (def.id === 'lago' && ny === BRIDGE.y && nx >= CANAL.x0 && nx <= CANAL.x1 && !store.state.boat.bridge) void this.withBusy(crossBridge());
       },
     });
   }
@@ -846,9 +962,154 @@ export class HouseScene extends Phaser.Scene {
   private face(dir: Dir): void {
     this.facing = dir;
     if (!this.moving) this.player.setFrame(`${dir}-0`);
+    if (this.sailing) this.boat.face(dir);
+  }
+
+  // --- the boat (8/12) -----------------------------------------------------------
+
+  /** A step of the boat: only on open water (geometry isSailable); the canal leads to the Deep Waters and back. */
+  private trySail(dir: Dir): void {
+    this.face(dir);
+    const { dx, dy } = DELTA[dir];
+    const nx = this.tx + dx;
+    const ny = this.ty + dy;
+    const def = this.room.def;
+    if (!isSailable(def, nx, ny)) {
+      if (def.id === 'abissi' && terrainAt(def, nx, ny) === 'n') this.intoFog();
+      return;
+    }
+    this.moving = true;
+    this.sailTo = { x: nx, y: ny };
+    const to = this.worldOf(nx, ny);
+    const ms = input.bHeld ? SAIL_FAST_MS : SAIL_MS;
+    this.tweens.add({
+      targets: this.player,
+      x: to.x,
+      y: to.y,
+      duration: ms,
+      onComplete: () => {
+        this.tx = nx;
+        this.ty = ny;
+        this.sailTo = null;
+        this.player.setDepth(to.y + 0.1);
+        this.moving = false;
+        emit('moved');
+        this.afterSail();
+      },
+    });
+  }
+
+  /** Into the forest's tunnel at the top of the canal: the Deep Waters; out of theirs at the bottom: the lake. */
+  private afterSail(): void {
+    const id = this.room.def.id;
+    if (id === 'lago' && this.tx >= CANAL.x0 && this.tx <= CANAL.x1 && this.ty <= CANAL_END_Y) {
+      logEvent('boat', 'deep');
+      this.teleport('abissi', DEEP_ARRIVE.x, DEEP_ARRIVE.y, 'up', () => {
+        if (store.state.tipsSeen.includes('abissi')) return;
+        store.set({ ...store.state, tipsSeen: [...store.state.tipsSeen, 'abissi'] });
+        void this.withBusy(think(services().hud, services().modals, BOAT_LINES.deepWelcome));
+      });
+    } else if (id === 'abissi' && this.ty >= DEEP_EXIT_Y) {
+      logEvent('boat', 'lake');
+      this.teleport('lago', CANAL_ARRIVE.x, CANAL_ARRIVE.y, 'down');
+    }
+  }
+
+  /** the fog of the Deep Waters: she says so, not at every bump */
+  private intoFog(): void {
+    if (this.time.now - this.fogSaid < 6000) return;
+    this.fogSaid = this.time.now;
+    logEvent('deep', 'fog');
+    void this.withBusy(think(services().hud, services().modals, BOAT_LINES.fog));
+  }
+
+  /** the boat sits within a tile of the Island's landing (8/12) */
+  private nearDock(): boolean {
+    return this.room.def.id === 'abissi' && Math.max(Math.abs(ISLAND_DOCK.x - this.tx), Math.abs(ISLAND_DOCK.y - this.ty)) <= 1;
+  }
+
+  /** Ashore on the Island: she steps onto its pier, the trawler moored beside it. */
+  private dock(): void {
+    logEvent('boat', 'island');
+    this.teleport('isola', ISLAND_ARRIVE.x, ISLAND_ARRIVE.y, 'up', () => {
+      this.sailing = false;
+      this.boat.leave();
+      void this.withBusy(islandWelcomeIfDue());
+    });
+  }
+
+  /** Aboard again at the Island's pier: back on the Deep Waters, by the landing. */
+  private boardFromIsland(): void {
+    logEvent('boat', 'from island');
+    this.teleport('abissi', ISLAND_DOCK.x, ISLAND_DOCK.y, 'down', () => {
+      this.sailing = true;
+      this.boat.board('down');
+    });
+  }
+
+  /** the boat sits within a tile of a fishing spot of the Deep Waters */
+  private nearSpot(): boolean {
+    return this.room.def.id === 'abissi' && DEEP_SPOTS.some((p) => Math.max(Math.abs(p.x - this.tx), Math.abs(p.y - this.ty)) <= 1);
+  }
+
+  /** the boat is back by the pier, where it is moored */
+  private nearMooring(): boolean {
+    return this.room.def.id === 'lago' && Math.max(Math.abs(MOORING.x - this.tx), Math.abs(MOORING.y - this.ty)) <= 1;
+  }
+
+  /** A from the boat: a deep cast by a fishing spot, off at the pier; at the lake no fishing from it. */
+  private boatAction(): void {
+    if (this.nearDock()) return this.dock();
+    if (this.nearSpot()) {
+      this.busy = true;
+      void goDeepFishing().finally(() => (this.busy = false));
+      return;
+    }
+    if (this.nearMooring()) return this.disembark();
+    const { dx, dy } = DELTA[this.facing];
+    const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
+    const lines = this.room.def.id === 'lago' ? BOAT_LINES.shore : id ? (FLAVOR[id] ?? null) : null;
+    if (lines) void this.withBusy(think(services().hud, services().modals, lines));
+  }
+
+  /** She gets on the trawler at the pier (A on it once it is repaired): the boat in her place. */
+  private board(): void {
+    this.sailing = true;
+    this.refreshRoom();
+    this.placePlayer(MOORING.x, MOORING.y, 'right');
+    this.boat.board('right');
+    logEvent('boat', 'on');
+    sfx.whoosh();
+    if (!store.state.tipsSeen.includes('barca')) {
+      store.set({ ...store.state, tipsSeen: [...store.state.tipsSeen, 'barca'] });
+      void this.withBusy(think(services().hud, services().modals, BOAT_LINES.aboard));
+    }
+  }
+
+  /** Off at the pier: she stands at its end, the trawler moored again. */
+  private disembark(): void {
+    this.sailing = false;
+    this.boat.leave();
+    this.placePlayer(MOORING.x - 1, MOORING.y, 'right');
+    this.refreshRoom();
+    logEvent('boat', 'off');
+    sfx.step();
+  }
+
+  /** The boat follows the (hidden) her: behind the bridge and in its shade while it passes under it. */
+  private syncBoat(): void {
+    const r = this.room;
+    const inCanal = (t: { x: number; y: number }) => r.def.id === 'lago' && t.x >= CANAL.x0 && t.x <= CANAL.x1;
+    const here = { x: this.tx, y: this.ty };
+    const tiles = this.sailTo ? [here, this.sailTo] : [here];
+    const under = tiles.some((t) => inCanal(t) && t.y >= BRIDGE.underY0 && t.y <= BRIDGE.underY1);
+    const shaded = tiles.some((t) => inCanal(t) && t.y >= BRIDGE.y && t.y < BRIDGE.underY1);
+    const depth = under ? r.oy + BRIDGE_DEPTH - 1 : this.player.y + 0.1;
+    this.boat.sync(this.player.x, this.player.y - T / 2, this.moving, depth, shaded);
   }
 
   private interact(): void {
+    if (this.sailing) return this.boatAction();
     const { dx, dy } = DELTA[this.facing];
     if (this.ghostStage.at(this.tx + dx, this.ty + dy)) {
       // he speaks (to the lake, not to her), then fades: gone for this visit
@@ -872,6 +1133,12 @@ export class HouseScene extends Phaser.Scene {
       void meetGuest().finally(() => (this.busy = false));
       return;
     }
+    const mat = this.room.materials.get(`${this.tx + dx},${this.ty + dy}`);
+    if (mat !== undefined) {
+      this.busy = true;
+      void pickHere(mat).finally(() => (this.busy = false));
+      return;
+    }
     const bug = this.room.insects.get(`${this.tx + dx},${this.ty + dy}`);
     if (bug) {
       this.busy = true;
@@ -882,6 +1149,18 @@ export class HouseScene extends Phaser.Scene {
     }
     const id = interactionAt(this.room.def, this.tx + dx, this.ty + dy);
     if (!id) return;
+    // a part of the boat waits at the canal's mouth: the cast is for it (game/boat.ts)
+    const part = id === 'lago' && this.room.def.id === 'lago' ? mouthPart(this.tx + dx, this.ty + dy) : null;
+    if (part) {
+      this.busy = true;
+      void fishPart(part)
+        .then(() => this.refreshRoom())
+        .finally(() => (this.busy = false));
+      return;
+    }
+    // the trawler (stage 3): A on it and she is aboard
+    if (id === 'barcaLago' && deepOpen(store.state)) return this.board();
+    if (id === 'barcaIsola') return this.boardFromIsland();
     if (id === 'portale') return this.teleport('grotta', HALL_ARRIVE.x, HALL_ARRIVE.y, 'down');
     if (id === 'portaleRitorno') return this.backThrough(PORTAL, PORTAL_SPOT);
     if (id === 'portaleLago') {
@@ -903,6 +1182,7 @@ export class HouseScene extends Phaser.Scene {
     }
     this.busy = true;
     void interact(id)
+      .then(() => id === 'barcaLago' && this.refreshRoom())
       .then(() => emit('interacted'))
       .then(() => maybeEvent())
       .then(() => maybeVisit())
@@ -911,9 +1191,14 @@ export class HouseScene extends Phaser.Scene {
 
   /** The crack, the cases, the guide ant, the way home: null for anything else. */
   private museumAction(id: string, x: number, y: number): Promise<void> | null {
-    if (id === 'fessura') return atCrack().then((go) => (go ? this.shrinkInto() : undefined));
+    if (id === 'fessura') return atCrack().then((go) => (go ? this.shrinkInto(MUSEUM_ENTRANCE, MUSEUM_ARRIVE, museumWelcome) : undefined));
+    // the Island's stump and the Prato Alto behind it (8/12): the same shrinking, the same growing back
+    if (id === 'fessuraCeppo') return atStump().then((go) => (go ? this.shrinkInto('prato', PRATO_ARRIVE, pratoWelcomeIfDue) : undefined));
+    if (id === 'fessuraPrato') return leavePrato().then((go) => (go ? this.growOut('isola', STUMP_FRONT) : undefined));
+    if (id === ELDER) return talkToElder();
+    if (id === COLONY) return lookAtColony();
     // the way home: the arch of the entrance, or the crack at the far end of a hall
-    if (id === 'uscitaMuseo' || id === 'fessuraMuseo') return leaveMuseum().then((go) => (go ? this.growOut() : undefined));
+    if (id === 'uscitaMuseo' || id === 'fessuraMuseo') return leaveMuseum().then((go) => (go ? this.growOut(CRACK_SPOT.room, CRACK_SPOT) : undefined));
     if (id === 'formicaGuida') return talkToGuide();
     if (id.startsWith('formicaMuseo:')) return talkToWorker(id.slice('formicaMuseo:'.length));
     if (id === 'targaSala') {
@@ -927,15 +1212,15 @@ export class HouseScene extends Phaser.Scene {
     return null;
   }
 
-  /** She eats the portion: she shrinks to nothing in front of the crack and is in the museum. */
-  private shrinkInto(): Promise<void> {
+  /** She eats the portion: she shrinks to nothing in front of the crack and is in the small world (the museum, the Prato Alto). */
+  private shrinkInto(room: RoomId, at: { readonly x: number; readonly y: number }, welcome: () => Promise<void>): Promise<void> {
     return new Promise((resolve) => {
       sfx.sparkle();
       const done = () => {
-        this.teleport(MUSEUM_ENTRANCE, MUSEUM_ARRIVE.x, MUSEUM_ARRIVE.y, 'down', () => {
+        this.teleport(room, at.x, at.y, room === 'prato' ? 'up' : 'down', () => {
           this.player.setScale(1);
           this.busy = true;
-          void museumWelcome().finally(() => {
+          void welcome().finally(() => {
             this.busy = false;
             resolve();
           });
@@ -946,10 +1231,10 @@ export class HouseScene extends Phaser.Scene {
     });
   }
 
-  /** Out of the museum: back in the kitchen in front of the crack, growing back to her size. */
-  private growOut(): Promise<void> {
+  /** Out of the small world: back in front of its crack (the kitchen's, the stump's), growing back to her size. */
+  private growOut(room: RoomId, at: { readonly x: number; readonly y: number }): Promise<void> {
     return new Promise((resolve) => {
-      this.teleport(CRACK_SPOT.room, CRACK_SPOT.x, CRACK_SPOT.y, 'down', () => {
+      this.teleport(room, at.x, at.y, 'down', () => {
         if (lessMotionNow()) return resolve();
         this.player.setScale(0.15);
         sfx.sparkle();
@@ -1121,7 +1406,12 @@ export class HouseScene extends Phaser.Scene {
 
   private buildRoom(baseDef: RoomDef, regionX: number, regionY: number): LoadedRoom {
     // the room as she arranged it (fixed pieces + her furniture), then posters and dirt
-    const def = this.withPosters(composeRoom(baseDef, homeOf(store.state.home, ROOMS), ROOMS, this.hiddenUid ?? undefined));
+    const composed = this.withPosters(composeRoom(baseDef, homeOf(store.state.home, ROOMS), ROOMS, this.hiddenUid ?? undefined));
+    // the lake: the moored trawler is not there while she sails it, the canal's reeds go with the trawler
+    const def: RoomDef =
+      composed.id === 'lago'
+        ? { ...composed, placements: composed.placements.filter((p) => !(this.sailing && p.interact === 'barcaLago') && !(p.interact === CANAL_REEDS && deepOpen(store.state))) }
+        : composed;
     const pending = pendingQuestObjects();
     this.neglect = neglectOf(store.state, now());
     // a small room sits in the middle of its screen; a big one starts at the region's corner
@@ -1140,7 +1430,7 @@ export class HouseScene extends Phaser.Scene {
     // what the wind moves in this room (outdoors): one gust crosses them all
     const swayers: Swayer[] = [];
     // a map with no walls (the lake): its ground is one painted picture (art/lakeGround.ts)
-    if (def.terrain) add(this.add.image(ox, oy, this.groundTexture(def.id, def.terrain)).setOrigin(0, 0).setDepth(DEPTH_TILES));
+    if (def.terrain) add(this.add.image(ox, oy, this.groundTexture(def.id, def.terrain, def.palette)).setOrigin(0, 0).setDepth(DEPTH_TILES));
     for (let y = 0; y < (def.terrain ? 0 : def.height); y++) {
       for (let x = 0; x < def.width; x++) {
         const tile = this.tileFor(def, x, y);
@@ -1186,8 +1476,14 @@ export class HouseScene extends Phaser.Scene {
     for (const p of def.placements) {
       if (p.hidden) continue;
       const layer = p.layer ?? 'object';
-      const img = add(this.add.image(0, 0, furnitureTexture(this, p.sprite, p.tint)));
-      const dx = p.dx ?? 0;
+      // the boat at the pier: its drawing follows its repairs (game/boat.ts)
+      // a drawing still to come (the Deep Waters' rocks and reeds): the lake's in its place
+      const fallback = DEEP_FALLBACK[p.sprite] && !hasSprite('furniture', p.sprite.slice(4)) ? DEEP_FALLBACK[p.sprite]! : p.sprite;
+      // the old colony of the Prato Alto: its drawing follows the stages rebuilt (core/colony.ts)
+      const drawn = p.interact === COLONY ? (colonySprite(store.state.colony.stage) as PieceSprite) : fallback;
+      const img = add(this.add.image(0, 0, furnitureTexture(this, p.interact === 'barcaLago' ? boatPiece() : drawn, p.tint)));
+      // every stage in the middle of the same footprint (the last drawing is narrower)
+      const dx = (p.dx ?? 0) + (p.interact === COLONY ? Math.round((COLONY_AT.w * T - img.width) / 2) : 0);
       const dy = p.dy ?? 0;
       if (p.flip) img.setFlipX(true);
       if (p.sprite === PORTAL) {
@@ -1223,7 +1519,7 @@ export class HouseScene extends Phaser.Scene {
       }
       if (p.sprite === DRYING_RACK) swayers.push(clothes(amb, img, CLOTHES));
       // by the lake the wind moves the reeds and the crowns of the trees
-      const sway = def.terrain ? SWAYS[p.sprite] : undefined;
+      const sway = def.terrain ? SWAYS[drawn] : undefined;
       if (sway) swayers.push(clothes(amb, img, { x0: 0, x1: img.width, y0: 0, y1: Math.round(img.height * sway) }));
       // the lake's portal is one picture: its water turns in code (the cave's has four frames); its gem
       // sits in the top 8 rows
@@ -1242,10 +1538,11 @@ export class HouseScene extends Phaser.Scene {
         if (this.textures.exists(key)) add(this.add.image(img.x + 2, img.y + 2, key).setOrigin(0, 0).setDepth(DEPTH_WALL_DECOR - 1));
       }
       if (p.exhibit) this.showExhibit(p.exhibit, img, add);
-      // the guide ant shifts from foot to foot (her second pose, when drawn)
-      if (p.sprite === 'gen:antGuide' && this.textures.exists(spriteKey('furniture', 'antGuide-2'))) {
-        const a = spriteKey('furniture', 'antGuide');
-        const b = spriteKey('furniture', 'antGuide-2');
+      // the guide ant shifts from foot to foot, the Decana breathes (their second pose, when drawn)
+      const ant = p.sprite === 'gen:antGuide' || p.sprite === 'gen:antElder' ? p.sprite.slice(4) : null;
+      if (ant && this.textures.exists(spriteKey('furniture', `${ant}-2`))) {
+        const a = spriteKey('furniture', ant);
+        const b = spriteKey('furniture', `${ant}-2`);
         let frame = 0;
         add(this.time.addEvent({ delay: 600, loop: true, callback: () => img.setTexture((frame ^= 1) ? b : a) }) as unknown as Phaser.GameObjects.GameObject);
       }
@@ -1316,6 +1613,10 @@ export class HouseScene extends Phaser.Scene {
       }
     }
     if (def.terrain) this.lakeLife(def, ox, oy, amb, swayers);
+    // the bridge over the canal, in layers; the Deep Waters' fog, Island and fishing spots
+    if (def.id === 'lago') drawBridge(amb, ox, oy);
+    if (def.id === 'lago') drawMouth(amb, ox, oy, partAt(store.state, 'mouth'));
+    if (def.id === 'abissi' && def.terrain) drawDeep(amb, def.terrain, ox, oy, DEPTH_TINT - 1);
     wind(amb, swayers, ox);
     // a meal is due: a wisp of steam over the stove
     const stove = def.id === 'cucina' ? def.placements.find((p) => p.interact === 'fornelli') : undefined;
@@ -1333,18 +1634,21 @@ export class HouseScene extends Phaser.Scene {
           .setDepth(DEPTH_TINT),
       );
     }
-    // the insect out on this shore now (core/insects.ts): hovering, fluttering, A to catch it
+    // the insect out on this shore now (core/insects.ts): hovering, fluttering, A to catch it. In
+    // the Prato Alto the Minuscoli (8/12), drawn whole: she is as small as they are
     const insects = new Map<string, string>();
-    for (const here of def.id === 'lago' ? insectsOut(store.state) : []) {
-      const spot = INSECT_SPOTS[here.shore];
+    const prato = def.id === 'prato';
+    const spots = prato ? TINY_SPOTS : INSECT_SPOTS;
+    for (const here of def.id === 'lago' || prato ? insectsOut(store.state, prato ? 'prato' : 'lago') : []) {
+      const spot = spots[here.shore];
       if (!spot) continue;
-      const sp = INSECTS.find((i) => i.id === here.id);
+      const sp = ALL_INSECTS.find((i) => i.id === here.id);
       if (sp) {
         insects.set(`${spot.x},${spot.y}`, sp.id);
-        const flies = sp.family !== 'beetles' && sp.family !== 'hoppers';
+        const flies = sp.flies ?? (sp.family !== 'beetles' && sp.family !== 'hoppers' && sp.family !== 'tiny');
         const cx = ox + spot.x * T + T / 2;
         const cy = oy + spot.y * T + T - 2;
-        const tex = fieldTexture(this, sp.id, sp.family);
+        const tex = prato ? insectTexture(this, sp.id, sp.family) : fieldTexture(this, sp.id, sp.family);
         const shadow = add(this.add.ellipse(cx, cy, 8, 3, SHADOW_COLOR, 0.25).setDepth(DEPTH_FLOOR_DECOR + 0.4));
         const bug = add(this.add.image(cx, flies ? cy - 6 : cy, tex.a).setOrigin(0.5, 1).setDepth(oy + spot.y * T + T + 0.2));
         // every insect she can catch has the twinkle of the things to do (the same as in the house),
@@ -1359,7 +1663,7 @@ export class HouseScene extends Phaser.Scene {
         // the halo of its rarity, behind it and following it; the legendary one breathes
         const halo = FIELD_HALO[sp.kind];
         if (halo) {
-          const glow = add(this.add.image(bug.x, bug.y - bug.height / 2, this.glowTexture()).setScale(26 / 64).setTint(halo.color).setAlpha(halo.alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(bug.depth - 0.01));
+          const glow = add(this.add.image(bug.x, bug.y - bug.height / 2, this.glowTexture()).setScale(Math.max(26, bug.width + 10) / 64).setTint(halo.color).setAlpha(halo.alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(bug.depth - 0.01));
           bug.on('destroy', () => glow.destroy());
           const follow = () => {
             if (!bug.active || !glow.active) return void this.events.off('update', follow);
@@ -1379,7 +1683,24 @@ export class HouseScene extends Phaser.Scene {
         }
       }
     }
-    return { def, ox, oy, objects, regionX, regionY, dust, insects };
+    // the materials of the Prato Alto out today (core/colony.ts): on the ground, bobbing a little
+    const materials = new Map<string, number>();
+    if (prato)
+      for (const m of materialsOut(store.state, now())) {
+        const place = MATERIAL_PLACES[m.spot];
+        if (!place) continue;
+        materials.set(`${place.x},${place.y}`, m.spot);
+        const cx = ox + place.x * T + T / 2;
+        const bottom = oy + (place.y + 1) * T - 1;
+        add(this.add.ellipse(cx, bottom - 1, 12, 4, SHADOW_COLOR, 0.25).setDepth(DEPTH_FLOOR_DECOR + 0.4));
+        const icon = add(this.add.image(cx, bottom - 2, spriteKey('ui', MAT_ICON[m.mat])).setOrigin(0.5, 1).setDepth(bottom + 0.2));
+        const spark = add(this.add.image(cx + 6, bottom - icon.height - 3, this.sparkleTexture()).setDepth(DEPTH_TINT + 5));
+        if (!lessMotionNow()) {
+          add(this.tweens.add({ targets: icon, y: bottom - 4, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: m.spot * 130 }) as unknown as Phaser.GameObjects.GameObject);
+          add(this.tweens.add({ targets: spark, alpha: 0.35, scale: 0.75, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: m.spot * 90 }) as unknown as Phaser.GameObjects.GameObject);
+        }
+      }
+    return { def, ox, oy, objects, regionX, regionY, dust, insects, materials };
   }
 
   // --- the vacuum ---------------------------------------------------------------
@@ -1747,6 +2068,8 @@ export class HouseScene extends Phaser.Scene {
    */
   private lakeLife(def: RoomDef, ox: number, oy: number, amb: Ambience, swayers: Swayer[]): void {
     const terrain = def.terrain!;
+    // the Prato Alto: no grass tufts on the earth (she is as small as an ant), no water
+    if (def.palette === 'prato') return;
     for (let y = 1; y < def.height - 1; y++)
       for (let x = 1; x < def.width - 1; x++) {
         const c = terrain[y]![x]!;
@@ -1768,6 +2091,8 @@ export class HouseScene extends Phaser.Scene {
       return { x: ox + w.x0 * T + 8, y: oy + w.y0 * T + 8 };
     };
     ripples(amb, spot, 3, DEPTH_FLOOR_DECOR + 0.6);
+    // the Deep Waters: no meadows, no flowers (their life is the fog and the spots: drawDeep)
+    if (def.id !== 'lago') return;
     // the zones of a ground, as rectangles in px (the box around its tiles)
     const box = (c: string) => {
       let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
@@ -1785,10 +2110,10 @@ export class HouseScene extends Phaser.Scene {
   }
 
   /** The painted ground of a map room (the lake): painted once, then kept. */
-  private groundTexture(id: string, terrain: readonly string[]): string {
+  private groundTexture(id: string, terrain: readonly string[], palette?: 'deep' | 'prato'): string {
     const key = `ground:${id}`;
     if (this.textures.exists(key)) return key;
-    const p = paintLake(terrain);
+    const p = paintLake(terrain, palette ?? 'lake');
     const c = document.createElement('canvas');
     c.width = p.w;
     c.height = p.h;

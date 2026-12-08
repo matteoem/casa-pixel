@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FISH_SPECIES } from '../content/fish';
-import { INSECTS } from '../content/insects';
+import { ALL_FISH } from '../content/fish';
+import { ALL_INSECTS, INSECTS, TINY_INSECTS } from '../content/insects';
 import { creaturePx, fishPx, HALLS } from '../content/museum';
 import { newState, type GameState } from './state';
 import { migrate } from './saves';
@@ -10,10 +10,12 @@ describe('the halls', () => {
   it('every fish and every insect in exactly one hall of its wing', () => {
     const fish = HALLS.filter((h) => h.wing === 'fish').flatMap((h) => h.members);
     const bugs = HALLS.filter((h) => h.wing === 'insects').flatMap((h) => h.members);
-    expect([...fish].sort()).toEqual(FISH_SPECIES.map((f) => f.id).sort());
-    expect([...bugs].sort()).toEqual(INSECTS.map((i) => i.id).sort());
-    expect(HALLS).toHaveLength(11);
-    expect(new Set(HALLS.map((h) => h.id)).size).toBe(11);
+    expect([...fish].sort()).toEqual(ALL_FISH.map((f) => f.id).sort());
+    expect([...bugs].sort()).toEqual(ALL_INSECTS.map((i) => i.id).sort());
+    expect(HALLS).toHaveLength(13);
+    expect(new Set(HALLS.map((h) => h.id)).size).toBe(13);
+    // the Minuscoli (8/12): a corner of their own
+    expect(HALLS.find((h) => h.id === 'museoMinuscoli')!.members).toEqual(TINY_INSECTS.map((i) => i.id));
   });
   it('the compressed scale of the sheets: the minnow 24, the whale 104', () => {
     expect(fishPx(9)).toBe(24);

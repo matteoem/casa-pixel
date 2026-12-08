@@ -10,7 +10,7 @@ import { FURNITURE } from './art/furniture';
 import { gridSize, paint, type Grid } from './art/grid';
 import { FURNITURE_SHOP } from './core/catalog';
 import { FISH_SPECIES } from './content/fish';
-import { INSECTS } from './content/insects';
+import { ALL_INSECTS } from './content/insects';
 import { HALLS } from './content/museum';
 import { ROOMS } from './world/rooms';
 
@@ -66,7 +66,7 @@ function variants(folder: string, base: string, caption = ''): Img[] {
 
 const sections: Section[] = [];
 const FISH_NAME = new Map(FISH_SPECIES.map((f) => [f.id, f.name]));
-const INSECT_NAME = new Map(INSECTS.map((i) => [i.id, i.name]));
+const INSECT_NAME = new Map(ALL_INSECTS.map((i) => [i.id, i.name]));
 
 // animals: the fish by hall, the insects by family (the museum's own order)
 {

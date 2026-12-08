@@ -7,8 +7,9 @@
 import { furnitureDataUrl } from '../art/textures';
 import { hasSprite, spriteUrl } from '../art/sprites';
 import { sfx } from '../audio/sfx';
-import { FISH_SPECIES } from '../content/fish';
-import { INSECTS } from '../content/insects';
+import { ALL_FISH, FISH_SPECIES } from '../content/fish';
+import { deepOpen } from '../core/deep';
+import { ALL_INSECTS, INSECTS, sizeText } from '../content/insects';
 import { HALLS } from '../content/museum';
 import { ANT_WORKERS, GUIDE_CONTEXT, GUIDE_FIRST } from '../content/antLore';
 import { antGift, eatPortion } from '../core/magic';
@@ -40,7 +41,7 @@ const me = (lines: readonly string[]) => {
  */
 export async function atCrack(): Promise<boolean> {
   const { hud, modals } = services();
-  let s = store.state;
+  const s = store.state;
   if (!s.magic.gifted && s.magic.dust <= 0) {
     await me(['Una fessura nello zoccolino.', 'Da dentro viene una lucina viola… e un rumore di passettini.']);
     return false;
@@ -61,19 +62,28 @@ export async function atCrack(): Promise<boolean> {
       'Le prossime te le prepari da sola: tre pizzichi di polvere su un piatto, ai fornelli, e il piatto diventa magico.',
       'Ogni insetto che prendi al lago lascia un pizzico.',
     ]);
-    s = store.state;
   }
-  if (s.magic.portions <= 0) {
-    await me(['La lucina viola… le formiche mi aspettano.', 'Mi serve una porzione magica: tre pizzichi di polvere su un piatto, ai fornelli.']);
+  return offerPortion(['La lucina viola… le formiche mi aspettano.', 'Mi serve una porzione magica: tre pizzichi di polvere su un piatto, ai fornelli.'], 'museum');
+}
+
+/**
+ * In front of a magic crack (the kitchen's, the Island's stump): without a portion her `none`
+ * thought; with one, "Mangi una porzione magica?" and, yes, it is eaten (one dish, one
+ * shrinking). True when she ate it: the scene makes her tiny and takes her in.
+ */
+export async function offerPortion(none: readonly string[], log: string): Promise<boolean> {
+  const { hud, modals } = services();
+  const n = store.state.magic.portions;
+  if (n <= 0) {
+    await me(none);
     return false;
   }
-  const n = s.magic.portions;
   const pick = await choose(hud, modals, `Mangi una porzione magica? (${n === 1 ? 'ne hai una' : `ne hai ${n}`})`, ['Sì, mangio ✨', 'Non ora']);
   if (pick !== 0) return false;
   const next = eatPortion(store.state);
   if (!next) return false;
   store.set(next);
-  logEvent('museum', 'in');
+  logEvent(log, 'in');
   return true;
 }
 
@@ -97,10 +107,14 @@ export async function museumWelcome(): Promise<void> {
 /** Talking to the guide ant again. */
 export async function talkToGuide(): Promise<void> {
   if (museumNews(store.state).fish.length || museumNews(store.state).insects.length) return museumWelcome();
-  const fish = FISH_SPECIES.filter((f) => store.state.museum.shown.includes(f.id)).length;
-  const bugs = INSECTS.filter((i) => store.state.museum.shown.includes(i.id)).length;
+  const fish = ALL_FISH.filter((f) => store.state.museum.shown.includes(f.id)).length;
+  const bugs = ALL_INSECTS.filter((i) => store.state.museum.shown.includes(i.id)).length;
   const context = GUIDE_CONTEXT[Math.floor(Math.random() * GUIDE_CONTEXT.length)] ?? [];
-  await ant([`Finora in mostra: ${fish} pesci su ${FISH_SPECIES.length} e ${bugs} insetti su ${INSECTS.length}.`, ...context]);
+  // the deep fish are counted once she can fish them (the trawler): before, the 40 of the lake
+  const all = deepOpen(store.state) ? ALL_FISH.length : FISH_SPECIES.length;
+  // the Minuscoli likewise, once the Island is in reach
+  const allBugs = deepOpen(store.state) ? ALL_INSECTS.length : INSECTS.length;
+  await ant([`Finora in mostra: ${fish} pesci su ${all} e ${bugs} insetti su ${allBugs}.`, ...context]);
 }
 
 /** An ant at work in the entrance: always her own piece of the story (content/antLore.ts), with her own face. */
@@ -116,8 +130,8 @@ export async function talkToWorker(who: string): Promise<void> {
 
 /** A in front of a case: what is in it, or the "?" of one still empty. */
 export async function lookAtCase(id: string): Promise<void> {
-  const fish = FISH_SPECIES.find((f) => f.id === id);
-  const bug = INSECTS.find((i) => i.id === id);
+  const fish = ALL_FISH.find((f) => f.id === id);
+  const bug = ALL_INSECTS.find((i) => i.id === id);
   const sp = fish ?? bug;
   if (!sp) return;
   logEvent('museum', `case ${id}`);
@@ -126,7 +140,8 @@ export async function lookAtCase(id: string): Promise<void> {
     return;
   }
   const record = store.state.bestiary.records[id];
-  await me([`${sp.name} · lungo fino a ${sp.size[1]} cm`, ...(record ? [`Il più grande che ho preso: ${record} cm.`] : []), sp.note]);
+  const unit = bug?.unit;
+  await me([`${sp.name} · lungo fino a ${sizeText(sp.size[1], unit)}`, ...(record ? [`Il più grande che ho preso: ${sizeText(record, unit)}.`] : []), sp.note]);
 }
 
 /** A at the plaque of a corner: its name and how much of it is on show. */
@@ -138,9 +153,9 @@ export async function readPlaque(hallId: string): Promise<void> {
   await me([`«${hall.name}»`, shown === hall.members.length ? `Tutte le ${hall.members.length} vetrine piene!` : `In mostra: ${shown} su ${hall.members.length}.`]);
 }
 
-/** Leaving: the way home. */
-export async function leaveMuseum(): Promise<boolean> {
+/** Leaving: the way home (or, from the Prato Alto, back to the Island: its own question). */
+export async function leaveMuseum(question = 'Torno a casa?'): Promise<boolean> {
   const { hud, modals } = services();
-  const pick = await choose(hud, modals, 'Torno a casa?', ['Sì, torno grande', 'Resto ancora un po’']);
+  const pick = await choose(hud, modals, question, ['Sì, torno grande', 'Resto ancora un po’']);
   return pick === 0;
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { INSECTS } from '../content/insects';
+import { INSECTS, TINY_INSECTS, ALL_INSECTS } from '../content/insects';
 import { FISH_SPECIES } from '../content/fish';
 import { newState, type GameState } from './state';
 import { migrate } from './saves';
 import type { Phase } from './calendar';
-import { catchInsect, INSECT_NET, INSECT_QUIZ, insectEscapes, insectLanded, insectView, insectsOut, INSECTS_OUT, netLeft, respawnInsects, SHORES, useNet } from './insects';
+import { catchInsect, outIn, INSECT_NET, INSECT_QUIZ, insectEscapes, insectLanded, insectView, insectsOut, INSECTS_OUT, netLeft, respawnInsects, SHORES, useNet } from './insects';
 import { LEGEND_PITY } from './draws';
 
 const at = (s: GameState, day: number, phase: Phase): GameState => ({ ...s, calendar: { ...s.calendar, day, phase } });
@@ -132,7 +132,7 @@ describe('when it gets away (the chase lost, or the quizzes)', () => {
 
 describe('the new ones follow the rules of the fish (core/draws.ts)', () => {
   it(`after ${LEGEND_PITY} without a legendary, the one that flies in is a legendary she misses`, () => {
-    const s0 = { ...at(newState(), 3, 'mattina'), pity: { fish: 0, insects: LEGEND_PITY } };
+    const s0 = { ...at(newState(), 3, 'mattina'), pity: { fish: 0, insects: LEGEND_PITY, deep: 0, tiny: 0 } };
     const first = insectsOut(s0)[0]!;
     // the lot itself already brings one
     const legends = insectsOut(s0).filter((o) => INSECTS.find((i) => i.id === o.id)!.kind === 'leggendario');
@@ -213,3 +213,62 @@ describe('new insects on the shores (the dev command ?insetti)', () => {
     expect(insectsOut(later)).toEqual(insectsOut(at(newState(), 3, 'pomeriggio')));
   });
 });
+
+describe('the Minuscoli of the Prato Alto (8/12)', () => {
+  const s0 = at(newState(), 3, 'mattina');
+  it('12: 5 common, 4 uncommon, 2 rare, 1 legendary, their own family, ids never like another creature', () => {
+    expect(TINY_INSECTS).toHaveLength(12);
+    const n = (k: string) => TINY_INSECTS.filter((i) => i.kind === k).length;
+    expect([n('comune'), n('noncomune'), n('raro'), n('leggendario')]).toEqual([5, 4, 2, 1]);
+    expect(TINY_INSECTS.every((i) => i.family === 'tiny' && i.unit === 'mm')).toBe(true);
+    const ids = new Set([...ALL_INSECTS.map((i) => i.id), ...FISH_SPECIES.map((f) => f.id)]);
+    expect(ids.size).toBe(ALL_INSECTS.length + FISH_SPECIES.length);
+  });
+  it('out in the Prato Alto: only Minuscoli, on its own places; at the lake never a Minuscolo', () => {
+    const { out, spots } = outIn('prato');
+    for (let day = 1; day <= 40; day++)
+      for (const phase of ['mattina', 'pomeriggio', 'sera'] as Phase[]) {
+        const s = at(newState(), day, phase);
+        const tiny = insectsOut(s, 'prato');
+        expect(tiny).toHaveLength(out);
+        expect(new Set(tiny.map((o) => o.shore)).size).toBe(out);
+        for (const o of tiny) {
+          expect(TINY_INSECTS.some((i) => i.id === o.id)).toBe(true);
+          expect(o.shore).toBeLessThan(spots);
+        }
+        for (const o of insectsOut(s)) expect(INSECTS.some((i) => i.id === o.id)).toBe(true);
+      }
+  });
+  it('caught: counted like the others, a pinch of dust, another one on the free place; the lake untouched', () => {
+    const lake = insectsOut(s0);
+    const [a, b] = insectsOut(s0, 'prato');
+    const r = catchInsect(s0, a!.id, half, '2026-12-08')!;
+    expect(r.state.bestiary.insects[a!.id]).toBe(1);
+    expect(r.state.magic.dust).toBe(1);
+    const now = insectsOut(r.state, 'prato');
+    expect(now).toHaveLength(2);
+    expect(now).toContainEqual(b);
+    expect(now.map((o) => o.id)).not.toContain(a!.id);
+    expect(now.find((o) => o.id !== b!.id)!.shore).not.toBe(a!.shore);
+    expect(insectsOut(r.state)).toEqual(lake);
+    // its own count towards a legendary
+    expect(r.state.pity.insects).toBe(0);
+    expect(r.state.pity.tiny).toBeGreaterThan(0);
+  });
+  it('got away: to the other free place', () => {
+    const [a, b] = insectsOut(s0, 'prato');
+    const s = insectEscapes(s0, a!.id, half)!;
+    const moved = insectsOut(s, 'prato').find((o) => o.id === a!.id)!;
+    expect([a!.shore, b!.shore]).not.toContain(moved.shore);
+  });
+  it('the Minuscoli page lists the 12; the Insetti page stays the lake’s 40', () => {
+    expect(insectView(s0, 'prato').map((x) => x.id)).toEqual(TINY_INSECTS.map((x) => x.id));
+    expect(insectView(s0)).toHaveLength(40);
+  });
+  it('a new lot in the Prato Alto (dev) leaves the lake alone', () => {
+    const again = respawnInsects(s0, 'prato');
+    expect(insectsOut(again)).toEqual(insectsOut(s0));
+    expect(insectsOut(again, 'prato')).toHaveLength(2);
+  });
+});
+

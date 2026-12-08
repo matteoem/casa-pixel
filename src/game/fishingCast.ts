@@ -49,10 +49,10 @@ export function fishingStage(): FishingStage | null {
  * One cast at the lake, the same rules as ever: A casts, the float waits 1.4-4.2 s, then "!" for
  * 1.1 s: A in time and it bites, A before is too early, nothing is too late. Before the bite the
  * shadow nibbles once or twice, and A on a nibble is forgiven. B before casting goes back to the
- * shore. `onCast` takes the cast (false: none left today). Page timers, so ?veloce speeds them up.
+ * shore. `onCast` takes the cast (false: none left today), `left` says the casts left in one line. Page timers, so ?veloce speeds them up.
  * While it runs `document.body.dataset.pesca` says the phase (for the test pilot).
  */
-export function castLine(hud: HTMLElement, modals: ModalStack, kind: FishKind, onCast: () => boolean, left: () => number, tickets: () => number = () => 0): Promise<CastResult> {
+export function castLine(hud: HTMLElement, modals: ModalStack, kind: FishKind, onCast: () => boolean, left: () => string, tickets: () => number = () => 0): Promise<CastResult> {
   const st = stage;
   return new Promise((resolve) => {
     const hint = h('div', 'fishing-hint');
@@ -65,7 +65,8 @@ export function castLine(hud: HTMLElement, modals: ModalStack, kind: FishKind, o
     const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
     const show = () => {
       document.body.dataset.pesca = phase;
-      count.textContent = `Lanci di oggi: ${left()}${tickets() > 0 ? ` · 🎫 ${tickets()}` : ''}`;
+      // one line for the casts left: "Lanci 14 · Abissi 4" (core/deep.ts castsLine)
+      count.textContent = `${left()}${tickets() > 0 ? ` · 🎫 ${tickets()}` : ''}`;
       hint.textContent = phase === 'ready' ? 'A: lancia la lenza · B: torna a riva' : phase === 'waiting' ? 'Aspetta che abbocchi…' : phase === 'bite' ? 'Ora! Premi A!' : '';
       box.classList.toggle('now', phase === 'bite');
     };

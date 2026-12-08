@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LAKE_MAP } from '../content/lake';
 import { DELTA, interactionAt, isWalkable, isWater } from './geometry';
 import { GHOST_SPOT_COUNT } from '../core/lakeGhost';
-import { GHOST_SPOTS, INSECT_SPOTS, LAKE, LAKE_ARRIVE } from './lake';
+import { CANAL, CANAL_MOUTH, GHOST_SPOTS, INSECT_SPOTS, LAKE, LAKE_ARRIVE } from './lake';
 import type { RoomDef } from './types';
 
 /** every tile she can walk to from where she arrives */
@@ -25,12 +25,12 @@ function reachable(room: RoomDef, from: { x: number; y: number }): Set<string> {
 const at = (x: number, y: number) => LAKE_MAP[y]![x]!;
 
 describe('the map of the lake', () => {
-  it('a rectangle of tiles, closed all around by the forest', () => {
+  it('a rectangle of tiles, closed all around by the forest (but for the canal, which leaves it to the north)', () => {
     const w = LAKE_MAP[0]!.length;
     expect(LAKE_MAP.every((r) => r.length === w)).toBe(true);
     expect(LAKE.width).toBe(w);
     expect(LAKE.height).toBe(LAKE_MAP.length);
-    for (let x = 0; x < w; x++) expect(at(x, 0) + at(x, LAKE_MAP.length - 1)).toBe('TT');
+    for (let x = 0; x < w; x++) expect(at(x, 0) + at(x, LAKE_MAP.length - 1)).toBe(x >= CANAL.x0 && x <= CANAL.x1 ? 'wT' : 'TT');
     for (let y = 0; y < LAKE_MAP.length; y++) expect(at(0, y) + at(w - 1, y)).toBe('TT');
     expect(LAKE_MAP.join('')).toMatch(/^[Twrgpshfmo]+$/);
   });
@@ -80,11 +80,11 @@ describe('walking around the lake', () => {
     }
   });
 
-  it('only the pier, the lilies, the boat and the reeds stand on the water', () => {
+  it('only the pier, the lilies, the boat, the reeds and the canal pieces stand on the water', () => {
     for (const p of LAKE.placements)
       for (let x = p.x; x < p.x + (p.w ?? 1); x++)
         for (let y = p.y; y < p.y + (p.h ?? 1); y++) {
-          if ('wr'.includes(at(x, y))) expect(['gen:lakePier', 'gen:lakeLily', 'gen:lakeBoat', 'gen:shoreReeds', 'gen:lakeReeds', 'gen:shoreRocks'], `${p.sprite} at ${x},${y}`).toContain(p.sprite);
+          if ('wr'.includes(at(x, y))) expect(['gen:lakePier', 'gen:lakeLily', 'gen:lakeBoat', 'gen:shoreReeds', 'gen:lakeReeds', 'gen:shoreRocks', 'gen:canalMouth', 'gen:canalBankV', 'gen:canalReeds', 'gen:lakeBridge'], `${p.sprite} at ${x},${y}`).toContain(p.sprite);
           else expect(at(x, y) === 'T' && p.layer === 'floor', `${p.sprite} on the forest floor`).toBe(false);
         }
   });
@@ -153,4 +153,19 @@ describe('the insects of the lake', () => {
       expect('wr'.includes(LAKE_MAP[g.y + d!.dy]![g.x + d!.dx]!), `${g.x},${g.y} faces the water`).toBe(true);
     }
   });
+
+  it('the canal mouth: open water of the canal, fished from a bank she can reach (the boat parts, 8/12)', () => {
+    const walk = reachable(LAKE, LAKE_ARRIVE);
+    let banks = 0;
+    for (let y = CANAL_MOUTH.y0; y <= CANAL_MOUTH.y1; y++)
+      for (let x = CANAL_MOUTH.x0; x <= CANAL_MOUTH.x1; x++) {
+        expect(LAKE_MAP[y]![x], `${x},${y}`).toBe('w');
+        expect(interactionAt(LAKE, x, y), `${x},${y}`).toBe('lago');
+        for (const d of Object.values(DELTA)) if (walk.has(`${x - d.dx},${y - d.dy}`)) banks++;
+      }
+    expect(banks).toBeGreaterThan(0);
+    expect(x0in(CANAL_MOUTH.spot.x) && CANAL_MOUTH.spot.y >= CANAL_MOUTH.y0 && CANAL_MOUTH.spot.y <= CANAL_MOUTH.y1).toBe(true);
+  });
 });
+
+const x0in = (x: number) => x >= CANAL.x0 && x <= CANAL.x1;

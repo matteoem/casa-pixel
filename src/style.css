@@ -11,6 +11,8 @@
   --ghost-ink: #262b44;
   --ghost-edge: #5a6988;
   --heart: #e2574c; /* the hearts of the insect minigame (always with the label "cuori") */
+  --tense: #c0533f; /* "Tira e molla": the line about to break (always with the label "tensione") */
+  --near: #8fd3e0; /* "Tira e molla": how close the fish is (always with the label "vicino") */
   /* status: still to do / all done (the "Oggi" counter) */
   --todo: #c0533f;
   --done: #5e8a3c;
@@ -5668,4 +5670,36 @@ body.arranging .tutorial-goal {
   background: var(--gold);
   border-color: var(--gold);
   opacity: 1;
+}
+
+/* ---- deep-water minigame "Tira e molla" (texts over the tug scene) ------------------------- */
+.tug-meter .chase-seg.on.danger {
+  background: var(--tense);
+}
+
+.tug-meter .chase-seg.on.near {
+  background: var(--near);
+}
+
+.tug-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  padding: calc(var(--px) * 1) calc(var(--px) * 4);
+  background: rgba(62, 39, 49, 0.9);
+  color: var(--paper-light);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 6);
+  white-space: nowrap;
+}
+
+.tug-hint:empty {
+  display: none;
+}
+
+.tug-hint.pull {
+  color: var(--gold);
+  border-color: var(--gold);
 }

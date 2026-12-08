@@ -3,7 +3,7 @@ import type { GameState } from '../core/state';
 import { sfx } from '../audio/sfx';
 import { content, line } from '../content/bundle';
 import { ALL_RECIPES, RECIPE_BOOK } from '../content/cookbook';
-import { FISH_SPECIES } from '../content/fish';
+import { ALL_FISH, FISH_SPECIES } from '../content/fish';
 import { drawCatch, drawSize, drawSpecies, recordCatch } from '../core/bestiary';
 import { BOOKS, DUPLICATE_COINS, FISH, PIECES_PER_PAGE, TICKET_CASTS, cast, castsLeft, catchFish, landed, useFishTicket, withLakePortal, type FishKind } from '../core/books';
 import { addQuizAnswers } from '../core/calendar';
@@ -20,6 +20,7 @@ import { recordCatchForQuests } from '../core/quests';
 import { logEvent } from './log';
 import { gameNow, now, store } from './store';
 import { dayKey } from '../core/time';
+import { castsLine } from '../core/deep';
 
 const FISH_NAME: Record<FishKind, string> = { comune: 'Un pesce comune', noncomune: 'Un pesce non comune', raro: 'Un pesce raro ✦', leggendario: 'Un pesce leggendario ✦✦✦' };
 const AURA: Record<FishKind, string | undefined> = { comune: undefined, noncomune: 'rara', raro: 'epica', leggendario: 'leggendaria' };
@@ -144,7 +145,7 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
       store.set(next);
       return true;
     },
-    () => castsLeft(store.state, now()),
+    () => castsLine(store.state, now()),
     () => store.state.fishTickets,
   );
   if (how === null) return;
@@ -157,49 +158,74 @@ async function fishFor(kind: FishKind, species: string, dev: URLSearchParams | n
   }
   stage?.hooked();
   logEvent('fish', `bite ${kind}`);
+  await think(hud, modals, [`${FISH_NAME[kind]} ha abboccato!`, `Per tirarlo su: ${FISH[kind].quizzes} risposte giuste${FISH[kind].mistakes ? ` (puoi sbagliarne ${FISH[kind].mistakes})` : ''}.`]);
+  await reelIn(kind, species, { title: 'Lago delle ricette', log: 'fish', preso: Boolean(dev?.has('preso')), stage });
+}
+
+/**
+ * The quizzes of something on the hook (a fish, or a part of the boat at the canal's mouth): the
+ * answers count like any quiz of the day; `onLanded` adds what it brings when it is landed. Null
+ * when the questions did not load or she left the quiz.
+ */
+export async function hookQuiz(
+  kind: FishKind,
+  how: { readonly title: string; readonly subtitle: string; readonly preso: boolean; readonly result?: readonly [string, string] },
+  onLanded: (s: GameState) => GameState,
+): Promise<boolean | null> {
+  const { hud, modals } = services();
   const need = FISH[kind].quizzes;
-  const allowed = FISH[kind].mistakes;
-  await think(hud, modals, [`${FISH_NAME[kind]} ha abboccato!`, `Per tirarlo su: ${need} risposte giuste${allowed ? ` (puoi sbagliarne ${allowed})` : ''}.`]);
   const bank = await loadBank().catch(() => null);
   if (!bank) {
     await think(hud, modals, ['Le domande non si caricano…', 'La prima volta serve internet: poi funziona anche offline.']);
-    return;
+    return null;
   }
   const review = statsView(store.state, now(), bank.chapters).review.map((t) => t.chapter);
   const questions = buildMixed(bank, review, Math.random, need, Math.ceil(need / 2));
   let got = false;
   const grade = await runQuiz(hud, modals, {
     mode: 'practice',
-    title: 'Lago delle ricette',
-    subtitle: `${FISH_NAME[kind]}: ${need} risposte giuste per tirarlo su.`,
+    title: how.title,
+    subtitle: how.subtitle,
     questions,
     onFinish: (g) => {
-      // the answers count like any other quiz of the day, caught or not
+      // the answers count like any other quiz of the day, landed or not
       let s = addQuizAnswers(recordAnswers(store.state, g.byChapter, now()), questions.length);
       const answers = questions.map((_, i) => i >= g.errors);
-      got = landed(kind, answers) || Boolean(dev?.has('preso'));
-      if (got) {
-        const r = catchFish(s, Math.random);
-        const size = drawSize(species, Math.random);
-        const b = recordCatch(r.state, species, { size, day: dayKey(now()) });
-        s = recordCatchForQuests(b.state, gameNow());
-        lastCatch = { ...r, first: b.first, record: b.record, size, complete: b.complete };
-      }
+      got = landed(kind, answers) || how.preso;
+      if (got) s = onLanded(s);
       store.set(s);
-      return got ? 'Preso!' : 'Il pesce è scappato…';
+      return got ? (how.result?.[0] ?? 'Preso!') : (how.result?.[1] ?? 'Il pesce è scappato…');
     },
   });
-  if (!grade) return;
+  return grade ? got : null;
+}
+
+/** The quizzes of a fish on the hook, and what it brings: the same at the lake and in the deep. */
+export async function reelIn(
+  kind: FishKind,
+  species: string,
+  how: { readonly title: string; readonly log: 'fish' | 'deep'; readonly preso: boolean; readonly stage: ReturnType<typeof fishingStage> | null },
+): Promise<void> {
+  const { hud, modals } = services();
+  const { stage } = how;
+  const got = await hookQuiz(kind, { title: how.title, subtitle: `${FISH_NAME[kind]}: ${FISH[kind].quizzes} risposte giuste per tirarlo su.`, preso: how.preso }, (s) => {
+    const r = catchFish(s, Math.random);
+    const size = drawSize(species, Math.random);
+    const b = recordCatch(r.state, species, { size, day: dayKey(now()) });
+    lastCatch = { ...r, first: b.first, record: b.record, size, complete: b.complete };
+    return recordCatchForQuests(b.state, gameNow());
+  });
+  if (got === null) return;
   if (!got || !lastCatch) {
-    logEvent('fish', `escaped ${kind}`);
+    logEvent(how.log, `escaped ${kind}`);
     await stage?.lost();
     await think(hud, modals, ['La lenza si è spezzata: il pesce è scappato.', 'Riprova, i pesci non vanno lontano.']);
     return;
   }
   const r = lastCatch;
   lastCatch = null;
-  logEvent('fish', `caught ${kind} ${species} ${r.got.length}`);
-  const sp = FISH_SPECIES.find((x) => x.id === species);
+  logEvent(how.log, `caught ${kind} ${species} ${r.got.length}`);
+  const sp = ALL_FISH.find((x) => x.id === species);
   const name = sp?.name ?? FISH_NAME[kind];
   // two collections caught together: first the fish, out of the water (no box)...
   await stage?.landed();

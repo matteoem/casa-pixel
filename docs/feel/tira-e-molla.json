@@ -1,0 +1,190 @@
+{
+  "contract_version": 1,
+  "mechanic": {
+    "name": "Tira e molla: reeling a deep-water fish from the trawler",
+    "build": "main, working tree of 8 Dec 2026 (step 2: bridge, boat, Deep Waters)",
+    "scene": "Tug scene over the Deep Waters, launched by A beside a fishing spot; test bench ?tiraemolla=comune|noncomune|raro|leggendario",
+    "target_devices": [
+      "phone in landscape, touch (A button held, or a finger anywhere on the screen)",
+      "desktop browser, keyboard (Z = A held, X = B)"
+    ],
+    "network_state": "offline single-player, local save",
+    "camera": "fixed 272x176 screen, pixel-perfect; the micro-shake moves only the scene camera"
+  },
+  "goal": "Make holding and letting go read at a glance: she reels while the fish rests, lets go when it warns and pulls, sees the line tighten before it breaks, and feels the fish tire and come closer. No timer and no new way to lose beyond a broken line (the cast is spent).",
+  "baseline": {
+    "capture": "New mechanic, no earlier version: the baseline is the model alone (core/tug.test.ts simulations at 16 ms steps) and the pilot playing it by the rules in tools/check-abissi.mjs (A held on data-tira=rest, released otherwise).",
+    "observations": [
+      "Played by the rules every rarity comes up and the line never breaks (20 seeds each); a beat late (200 ms into the pull) is still fine.",
+      "Median length played well: common ~7 s, uncommon ~8 s, rare ~12 s, legendary ~16 s (30 seeds).",
+      "Holding A all the time: a common fish forgives it, every other rarity breaks the line on its first pull.",
+      "Doing nothing: after 300 s nothing happens (no timer), tension 0, distance capped at 1."
+    ],
+    "measured_stages": [
+      "simulation decision",
+      "trusted state change"
+    ],
+    "inferred_stages": [
+      "player intent",
+      "input",
+      "rendered response",
+      "feedback channels",
+      "recovery"
+    ]
+  },
+  "response_chain": [
+    {
+      "stage": "intent",
+      "owner": "player",
+      "evidence": "Hint line at the bottom names the action of the phase: 'Tieni premuto A: riavvolgi', 'Sta per tirare…', 'Tira! Molla A'.",
+      "status": "inferred"
+    },
+    {
+      "stage": "input",
+      "owner": "scenes/TugScene.ts",
+      "evidence": "input.aHeld or a pointer down, read every frame; B lets the fish go (cast spent, said in words).",
+      "status": "inferred"
+    },
+    {
+      "stage": "simulation",
+      "owner": "core/tug.ts stepTug",
+      "evidence": "Pure step with dt capped at 50 ms; phases rest, warn, pull; tension and distance in [0,1]; tests in core/tug.test.ts.",
+      "status": "measured"
+    },
+    {
+      "stage": "state",
+      "owner": "core/deep.ts and core/bestiary.ts",
+      "evidence": "check-abissi reads the save: one deep cast counted apart from the lake's, quizzes counted, the deep species in bestiary.fish.",
+      "status": "measured"
+    },
+    {
+      "stage": "render",
+      "owner": "scenes/TugScene.ts",
+      "evidence": "Shadow sized by rarity, high when far and near the boat when close; line sagging when slack, straight when taut; screenshot tools/_shots/tiraemolla.png.",
+      "status": "inferred"
+    },
+    {
+      "stage": "feedback",
+      "owner": "TugScene, sfx, tug-hint and meters",
+      "evidence": "Warning: the shadow flicks its tail, hint text. Pull: dart to a side, splash ring, splash sound, micro-shake. Tension: line colour cream/gold/red plus the labelled meter (the top three segments in --tense) and a creak over 75%.",
+      "status": "inferred"
+    },
+    {
+      "stage": "recovery",
+      "owner": "TugScene.end and SHUTDOWN",
+      "evidence": "Every outcome (landed, snapped, let go) shows a banner for 1.1 s, then stops the scene; the HUD, the data-tira attribute and the 'cooking' class are removed on shutdown; the house resumes.",
+      "status": "inferred"
+    }
+  ],
+  "primary_hypothesis": {
+    "weak_link": "impact recognition: telling 'it is resting, reel' from 'it is pulling, let go' in time",
+    "problem": "A hold-and-release fight is only fair if the change of phase is seen before it costs anything.",
+    "change": "A warning phase before every pull (700 ms common down to 420 ms legendary) shown by the shadow, the hint and, at the pull, the splash and micro-shake; tension shown by line shape, colour and a labelled meter.",
+    "expected_signal": "She lets go during the warning most of the time and breaks the line rarely, mostly on rare and legendary fish.",
+    "falsifier": "On her phone she breaks the line on common and uncommon fish, or holds A through pulls without noticing them.",
+    "competing_explanation": "The warning may be too short to read on a small screen for the rarer fish; tune warn in core/tug.ts on the bench."
+  },
+  "event_channels": [
+    {
+      "event": "pull",
+      "importance": "high",
+      "channels": [
+        "shadow darts to a side",
+        "splash ring",
+        "splash sound",
+        "micro-shake 1.5 px, 260 ms, once a pull",
+        "hint 'Tira! Molla A' in gold"
+      ],
+      "necessary_information": "Let go now or the line tightens.",
+      "accessibility_alternative": "With 'Meno animazioni' no shake and no sway: the dart, the ring, the sound and the gold hint remain."
+    },
+    {
+      "event": "warning",
+      "importance": "routine",
+      "channels": [
+        "shadow flicks its tail",
+        "hint 'Sta per tirare…'"
+      ],
+      "necessary_information": "A pull is coming (or a feint, for the sneakier fish).",
+      "accessibility_alternative": "The hint text carries it without motion; a beat late is still safe (tested)."
+    },
+    {
+      "event": "tension high",
+      "importance": "high",
+      "channels": [
+        "line straight and red",
+        "tension meter top segments in --tense",
+        "creak sound every 180 ms"
+      ],
+      "necessary_information": "The line is about to break.",
+      "accessibility_alternative": "The meter has its label 'tensione' and counts segments: colour is never the only signal."
+    },
+    {
+      "event": "landed / snapped",
+      "importance": "high",
+      "channels": [
+        "banner 'Preso!' or 'La lenza si è spezzata…'",
+        "sound",
+        "shadow to the boat or away"
+      ],
+      "necessary_information": "How it ended; then the quizzes, or a thought that says the cast is spent.",
+      "accessibility_alternative": "The banner and the following thought say it in words."
+    }
+  ],
+  "safety": {
+    "simulation_truth": "The fight is decided only by core/tug.ts; the shake, sway and colours are presentation. The deep casts (6 a day), the quiz cost by rarity, pieces and saves follow the lake's rules.",
+    "input_policy": "A held or a finger anywhere reels; B lets the fish go. No timer: doing nothing loses nothing.",
+    "return_to_rest": "The camera shake ends by itself; the scene is stopped after every outcome and removes its HUD and body attribute.",
+    "multiplayer_authority": "Not applicable: single-player, local save."
+  },
+  "accessibility": {
+    "settings": [
+      {
+        "control": "Impostazioni > Schermo > Animazioni: meno",
+        "affected_channels": [
+          "camera motion",
+          "shadow sway and tail flick"
+        ],
+        "behavior": "No micro-shake, no sway, no flick; hint text, meters, line colour and sounds unchanged.",
+        "persistence": "Per device in localStorage (casa:movimento); it follows the phone's reduce-motion setting until chosen."
+      }
+    ],
+    "redundant_signals": "Every phase is in the hint text; tension is in the labelled meter, the line's shape and colour and a sound."
+  },
+  "comparison": {
+    "control": "The model alone, simulated (core/tug.test.ts).",
+    "variant": "The scene played by the pilot with the same rule (tools/check-abissi.mjs).",
+    "matched_conditions": [
+      "same core/tug.ts numbers",
+      "same phone-landscape viewport as the other checks",
+      "a common fish (?pesce=comune) in the check"
+    ],
+    "repetition_basis": "check-abissi on every run; the bench ?tiraemolla=raro (or another rarity) for hand tuning, A again with a new seed.",
+    "acceptance": [
+      "core/tug.test.ts green: played well always lands, holding always breaks the line for every rarity but the common one, no timer.",
+      "check-abissi green: landed by the rule, quizzes, the deep fish in the save.",
+      "With 'Meno animazioni' there is no shake and the phases still read."
+    ]
+  },
+  "performance": {
+    "budgets": "No budget is set yet (Art Bible §8).",
+    "basis": "One background image, two ellipses, one line of 17 points redrawn a frame, short-lived rings.",
+    "measurement": "Not measured on her phone yet."
+  },
+  "decisions": [
+    {
+      "decision": "Hold to reel, let go when it pulls; no timer; a broken line spends the cast.",
+      "basis": "Decided with the project owner on 8 Dec 2026 (reference/docs/lago-ricette.md).",
+      "owner": "project owner"
+    },
+    {
+      "decision": "The rarer, the stronger, the shorter the warning, the more feints; a common fish forgives holding.",
+      "basis": "Starting numbers by Claude, to be tuned on the bench.",
+      "owner": "Claude, pending the project owner"
+    }
+  ],
+  "route_out": {
+    "next_owner": "project owner: try the bench ?tiraemolla on her phone for each rarity, then tune core/tug.ts",
+    "reason": "Timings were only simulated and piloted headless, never felt on a phone."
+  }
+}

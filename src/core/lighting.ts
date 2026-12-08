@@ -37,7 +37,7 @@ export function lightingAt(date: Date): Lighting {
 }
 
 /** The rooms out in the open: only there the evening and the night get dark. */
-const OUTDOORS: ReadonlySet<string> = new Set(['cortile', 'esterno', 'lago']);
+const OUTDOORS: ReadonlySet<string> = new Set(['cortile', 'esterno', 'lago', 'abissi', 'isola', 'prato']);
 
 /**
  * The look of a room: indoors it is never dark (she often plays in the evening: a dark screen spoils

@@ -2,7 +2,7 @@ import type { PieceSprite } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Dir } from '../input/input';
 
-export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro' | 'lago' | 'museo' | `museo${string}`;
+export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro' | 'lago' | 'abissi' | 'isola' | 'prato' | 'museo' | `museo${string}`;
 
 /** Key into the flavour/interaction texts (src/content). */
 export type InteractionId = string;
@@ -36,6 +36,8 @@ export interface RoomDef {
    * kind (content/lake.ts). With it the room has no back wall and no frame: the forest closes it.
    */
   readonly terrain?: readonly string[];
+  /** how a map's ground is painted (art/lakeGround.ts): the Deep Waters (and the Island) darker, the Prato Alto earth and giant grass */
+  readonly palette?: 'deep' | 'prato';
   /** patches of another floor (x1, y1 excluded), the later ones over the earlier: the corners of the museum */
   readonly areas?: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly floor: readonly TileKey[] }[];
 }
@@ -71,6 +73,8 @@ export interface Placement {
   readonly overlay?: boolean;
   /** a floor piece you can walk on over the water (a pier) */
   readonly bridge?: boolean;
+  /** a bridge high enough for a boat to pass under it (the lake's, over the canal; not the pier) */
+  readonly underpass?: boolean;
   /** Blocks movement (default: true for objects, false for floor/wall). */
   readonly solid?: boolean;
   readonly interact?: InteractionId;

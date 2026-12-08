@@ -7,7 +7,8 @@ import type { FishKind } from '../core/books';
  * Sprites: src/assets/sprites/insects/<id>.png (pose A; <id>-2.png pose B); until there is one,
  * the drawing of its family.
  */
-export type InsectFamily = 'butterflies' | 'beetles' | 'bees' | 'hoppers' | 'water' | 'night';
+/** 'tiny': the Minuscoli of the Prato Alto, on the Island (8/12), never at the lake */
+export type InsectFamily = 'butterflies' | 'beetles' | 'bees' | 'hoppers' | 'water' | 'night' | 'tiny';
 /** when it can be found: a part of the game day, or always */
 export type InsectMoment = 'mattina' | 'pomeriggio' | 'sera' | 'sempre';
 
@@ -25,6 +26,10 @@ export interface Insect {
   readonly size: readonly [number, number];
   /** its size on screen in the museum, in game pixels (a squeezed scale of the real one) */
   readonly px: number;
+  /** the unit of `size` (default cm): the Minuscoli are measured in mm */
+  readonly unit?: 'mm';
+  /** out in its place it hovers and drifts (the lake's: every family but the beetles and the hoppers) */
+  readonly flies?: boolean;
 }
 
 export const FAMILY_NAME: Readonly<Record<InsectFamily, string>> = {
@@ -34,6 +39,7 @@ export const FAMILY_NAME: Readonly<Record<InsectFamily, string>> = {
   hoppers: 'Cavallette e grilli',
   water: "Libellule e insetti d'acqua",
   night: 'Lucciole e notturni',
+  tiny: 'Minuscoli',
 };
 
 export const INSECTS: readonly Insect[] = [
@@ -78,3 +84,41 @@ export const INSECTS: readonly Insect[] = [
   { id: 'lanternFirefly', name: "Lucciola Lanterna", family: 'night', moment: 'sera', kind: 'raro', note: "Si porta dietro una lanterna di carta, come le bancarelle di notte.", hint: "Di notte gira con una piccola lanterna rossa.", size: [2, 3], px: 28 },
   { id: 'cometFirefly', name: "La Lucciola Cometa", family: 'night', moment: 'sera', kind: 'leggendario', note: "Lascia una scia di zucchero dorato. Esprimi un desiderio.", hint: "Di notte lascia una scia dorata, come una stella cadente.", size: [3, 5], px: 56 },
 ];
+
+/**
+ * The Minuscoli (decided 8/12, reference/docs/lago-ricette.md "Passo 3"): the tiny creatures of the
+ * Prato Alto, the small world behind the crack of the Island's stump. Seen only when she is as
+ * small as an ant; caught like the insects of the lake (the same chase, quizzes and net), never
+ * at the lake (and the lake's never there). Their own part of the Bestiario and a corner of the
+ * museum's insect hall. Always out (the Prato Alto has no time of day). Sizes in mm (`unit`). Names and lines: Claude's drafts, to be approved by
+ * the developer. Ids are for ever.
+ */
+export const TINY_INSECTS: readonly Insect[] = [
+  { id: 'crumbMite', name: 'Acaro Briciola', family: 'tiny', moment: 'sempre', kind: 'comune', note: 'Vive dentro una briciola di biscotto. Quando la finisce, trasloca nella briciola accanto.', hint: 'Tondo, dorato e un po’ friabile: abita dove cadono le briciole.', size: [1, 3], unit: 'mm', px: 24 },
+  { id: 'sesameLadybug', name: 'Coccinella Sesamo', family: 'tiny', moment: 'sempre', kind: 'comune', note: 'Al posto dei puntini ha i semi di sesamo. Li conta ogni mattina: sono sempre sette.', hint: 'Una coccinella chiara, coi semini al posto dei puntini.', size: [2, 4], unit: 'mm', px: 24 },
+  { id: 'dewSnail', name: 'Chiocciolina Rugiada', family: 'tiny', moment: 'sempre', kind: 'comune', note: 'Si porta in giro una goccia di rugiada come casetta. Quando piove, fa le valigie.', hint: 'Lentissima, con una goccia trasparente sulla schiena.', size: [3, 6], unit: 'mm', px: 24, flies: false },
+  { id: 'pepperFlea', name: 'Pulce Pepe Nero', family: 'tiny', moment: 'sempre', kind: 'comune', note: 'Salta così in alto che ogni tanto atterra dentro una ricetta. Nessuno se ne accorge.', hint: 'Piccolissima e nera: salta via appena ti avvicini.', size: [1, 2], unit: 'mm', px: 24, flies: true },
+  { id: 'aphidPea', name: 'Afide Pisello', family: 'tiny', moment: 'sempre', kind: 'comune', note: 'Tondo e verde, rotola invece di camminare. Dice che è più comodo.', hint: 'Verde e tondo come un pisello: rotola.', size: [2, 4], unit: 'mm', px: 24 },
+  { id: 'saltSpringtail', name: 'Collembolo Sale', family: 'tiny', moment: 'sempre', kind: 'noncomune', note: 'Bianco come un granello di sale grosso. Quando si spaventa, scatta come un pizzico buttato in pentola.', hint: 'Un granello bianco che scatta via all’improvviso.', size: [1, 3], unit: 'mm', px: 24, flies: true },
+  { id: 'poppyWeevil', name: 'Punteruolo Papavero', family: 'tiny', moment: 'sempre', kind: 'noncomune', note: 'Ha il naso lungo e i semi di papavero sulla schiena. Il naso lo usa per annusare le torte.', hint: 'Naso lunghissimo e la schiena puntinata di semini neri.', size: [3, 5], unit: 'mm', px: 28 },
+  { id: 'mossBear', name: 'Orsetto d’Acqua Muschio', family: 'tiny', moment: 'sempre', kind: 'noncomune', note: 'Il tardigrado: resiste al gelo, al caldo, al vuoto. Ma non a una carezza sul pancino.', hint: 'Paffuto, otto zampette e un cappottino di muschio.', size: [1, 1], unit: 'mm', px: 28 },
+  { id: 'riceMoth', name: 'Falenina Chicco di Riso', family: 'tiny', moment: 'sempre', kind: 'noncomune', note: 'Ha le ali bianche e lisce come chicchi di riso. Svolazza sempre verso la pentola più vicina.', hint: 'Ali bianche e lisce, a forma di chicco.', size: [4, 8], unit: 'mm', px: 28, flies: true },
+  { id: 'saffronFirefly', name: 'Lucciola Zafferano', family: 'tiny', moment: 'sempre', kind: 'raro', note: 'Fa una luce color zafferano. Dove si posa, tutto sa un po’ di risotto alla milanese.', hint: 'Una lucina dorata che sa di risotto.', size: [5, 9], unit: 'mm', px: 28, flies: true },
+  { id: 'caramelBeetle', name: 'Scarabeo Caramello', family: 'tiny', moment: 'sempre', kind: 'raro', note: 'La corazza è di caramello lucido. D’estate diventa un po’ appiccicoso e se ne vergogna.', hint: 'Lucido, ambrato e un po’ appiccicoso.', size: [6, 11], unit: 'mm', px: 28 },
+  { id: 'sugarQueenBee', name: 'La Regina di Zucchero', family: 'tiny', moment: 'sempre', kind: 'leggendario', note: 'Un’ape di zucchero filato con la coroncina. Quando ronza, nell’aria resta un profumo di luna park.', hint: 'Dicono che nel Prato Alto voli una regina tutta di zucchero.', size: [8, 12], unit: 'mm', px: 32, flies: true },
+];
+
+/** "4 cm", "3 mm": a size with its unit. */
+export const sizeText = (n: number, unit?: 'mm'): string => `${n} ${unit ?? 'cm'}`;
+
+/** Every insect, the lake's and the Minuscoli: for the things that look one up by id. */
+export const ALL_INSECTS: readonly Insect[] = [...INSECTS, ...TINY_INSECTS];
+
+/** Where insects are caught: the shores of the lake, or the Prato Alto (each its own). */
+export type Field = 'lago' | 'prato';
+
+/** The insects of a place. */
+export const insectsOf = (field: Field): readonly Insect[] => (field === 'prato' ? TINY_INSECTS : INSECTS);
+
+/** Where this insect lives. */
+export const fieldOf = (id: string): Field => (TINY_INSECTS.some((i) => i.id === id) ? 'prato' : 'lago');

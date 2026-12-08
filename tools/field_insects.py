@@ -19,8 +19,9 @@ OUTLINE = (42, 23, 25, 255)
 INNER = {'comune': 8, 'noncomune': 9, 'raro': 10, 'leggendario': 12}
 
 def kinds():
+    # the lake's insects only: the Minuscoli (family 'tiny') are met in the Prato Alto, drawn whole
     txt = (ROOT / 'src/content/insects.ts').read_text(encoding='utf-8')
-    return {m.group(1): m.group(2) for m in re.finditer(r"id: '(\w+)'.*?kind: '(\w+)'", txt)}
+    return {m.group(1): m.group(3) for m in re.finditer(r"id: '(\w+)'.*?family: '(\w+)'.*?kind: '(\w+)'", txt) if m.group(2) != 'tiny'}
 
 def dark(c):
     return c[0] + c[1] + c[2] < 150

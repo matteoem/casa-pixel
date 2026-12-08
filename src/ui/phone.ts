@@ -1,6 +1,9 @@
 import { bestiaryView } from '../core/bestiary';
+import { deepOpen } from '../core/deep';
+import { DEEP_SPECIES } from '../content/fish';
 import { fishImage } from '../game/fishing';
 import { insectView } from '../core/insects';
+import { sizeText, TINY_INSECTS } from '../content/insects';
 import { insectImage } from '../game/insects';
 import { openBook } from './bookViewer';
 import { booksView, castsLeft, lakeOpen, TICKET_CASTS, useFishTicket } from '../core/books';
@@ -71,6 +74,8 @@ import { ornamentEl, ornamentImage, ornamentName, photoIds, rarityLabel, showMem
  */
 type AppId = 'calendario' | 'promemoria' | 'messaggi' | 'galleria' | 'negozio' | 'arreda' | 'zaino' | 'avvento' | 'trofei' | 'cartelli' | 'statistiche' | 'ricettario' | 'bestiario' | 'delivery' | 'chiama' | 'rubrica' | 'profilo' | 'impostazioni';
 
+/** the collections of the Bestiario: the lake's fish, the deep ones (8/12), the insects */
+type BestiaryTab = 'pesci' | 'abissi' | 'insetti' | 'minuscoli';
 /** a creature of the Bestiario, fish or insect */
 type BestiaryEntry = {
   readonly id: string;
@@ -423,23 +428,25 @@ export class Phone implements Modal {
       if (k === 'right' || k === 'down') this.flipFish(1);
       return;
     }
-    if (this.view === 'bestiario' && this.bestiaryTabs) {
-      // the two tabs are the first two items: ◀ ▶ between them, ▼ into the grid; ▲ from the top row back up
+    if (this.view === 'bestiario' && this.bestiaryTabs.length) {
+      // the tabs are the first items: ◀ ▶ between them, ▼ into the grid; ▲ from the top row back up
       const n = this.items.length;
-      if (this.sel < 2) {
-        if (k === 'left' || k === 'right') this.items[k === 'left' ? 0 : 1]?.click();
-        else if (k === 'down') this.sel = Math.min(n - 1, 2);
+      const tabs = this.bestiaryTabs.length;
+      const mine = this.bestiaryTabs.indexOf(this.bestiaryTab);
+      if (this.sel < tabs) {
+        if (k === 'left' || k === 'right') this.items[Math.max(0, Math.min(tabs - 1, mine + (k === 'left' ? -1 : 1)))]?.click();
+        else if (k === 'down') this.sel = Math.min(n - 1, tabs);
         else if (k === 'a') this.items[this.sel]?.click();
         return this.highlight();
       }
-      const j = this.sel - 2;
+      const j = this.sel - tabs;
       if (k === 'up' && j < BESTIARY_COLS) {
-        this.sel = this.bestiaryTab === 'pesci' ? 0 : 1;
+        this.sel = mine;
         return this.highlight();
       }
-      if (k === 'left') this.sel = Math.max(2, this.sel - 1);
+      if (k === 'left') this.sel = Math.max(tabs, this.sel - 1);
       if (k === 'right') this.sel = Math.min(n - 1, this.sel + 1);
-      if (k === 'up') this.sel = Math.max(2, this.sel - BESTIARY_COLS);
+      if (k === 'up') this.sel = Math.max(tabs, this.sel - BESTIARY_COLS);
       if (k === 'down') this.sel = Math.min(n - 1, this.sel + BESTIARY_COLS);
       if (k === 'a') this.items[this.sel]?.click();
       return this.highlight();
@@ -1324,48 +1331,55 @@ export class Phone implements Modal {
   /** the fish page open in the Bestiario (index in the list), null: the index */
   private fishPage: number | null = null;
   /** which collection the Bestiario shows */
-  private bestiaryTab: 'pesci' | 'insetti' = 'pesci';
-  /** the index has the two tabs on top (she has caught an insect) */
-  private bestiaryTabs = false;
+  private bestiaryTab: BestiaryTab = 'pesci';
+  /** the tabs on top of the index (none: only the lake's fish so far) */
+  private bestiaryTabs: BestiaryTab[] = [];
 
   /** The creatures of the open tab, the same shape for fish and insects. */
   private bestiaryEntries(): BestiaryEntry[] {
     const s = store.state;
-    if (this.bestiaryTab === 'insetti')
-      return insectView(s).map((i) => ({ ...i, image: insectImage(i.id, i.family), verb: 'Preso' }));
-    return bestiaryView(s).map((f) => ({ ...f, image: fishImage(f.id, f.kind), verb: 'Pescato' }));
+    if (this.bestiaryTab === 'insetti' || this.bestiaryTab === 'minuscoli')
+      return insectView(s, this.bestiaryTab === 'minuscoli' ? 'prato' : 'lago').map((i) => ({ ...i, image: insectImage(i.id, i.family), verb: 'Preso' }));
+    return bestiaryView(s, this.bestiaryTab === 'abissi' ? 'abissi' : 'lago').map((f) => ({ ...f, image: fishImage(f.id, f.kind), verb: 'Pescato' }));
   }
 
   /**
    * The Bestiario: every creature numbered in one grid, a dark silhouette until she catches it;
-   * A opens its page (◀ ▶ leaf through it like a book, B back to the index). Once she has caught an
-   * insect, two tabs on top: Pesci and Insetti.
+   * A opens its page (◀ ▶ leaf through it like a book, B back to the index). Tabs on top once
+   * there is more than the lake: Pesci, Abissi (the trawler is ready, 8/12), Insetti (one caught).
    */
   private renderBestiario(): void {
-    this.bestiaryTabs = Object.keys(store.state.bestiary.insects).length > 0;
-    if (!this.bestiaryTabs) this.bestiaryTab = 'pesci';
+    const s0 = store.state;
+    // the Minuscoli (8/12) once she has been in the Prato Alto, or caught one
+    const tiny = s0.tipsSeen.includes('prato') || TINY_INSECTS.some((i) => s0.bestiary.insects[i.id]);
+    const more: BestiaryTab[] = [
+      ...(deepOpen(s0) || DEEP_SPECIES.some((f) => s0.bestiary.fish[f.id]) ? ['abissi' as const] : []),
+      ...(Object.keys(s0.bestiary.insects).length > 0 ? ['insetti' as const] : []),
+      ...(tiny ? ['minuscoli' as const] : []),
+    ];
+    this.bestiaryTabs = more.length ? ['pesci', ...more] : [];
+    if (!this.bestiaryTabs.includes(this.bestiaryTab)) this.bestiaryTab = 'pesci';
     const all = this.bestiaryEntries();
     if (this.fishPage !== null) return this.renderFishPage(all, this.fishPage);
-    const insects = this.bestiaryTab === 'insetti';
+    const insects = this.bestiaryTab === 'insetti' || this.bestiaryTab === 'minuscoli';
     const body = h('div', 'app-body');
-    const tabs = this.bestiaryTabs
-      ? (['pesci', 'insetti'] as const).map((t) => {
-          const b = h('button', `shop-tab ${this.bestiaryTab === t ? 'active' : ''}`, t === 'pesci' ? '🐟 Pesci' : '🦋 Insetti');
+    const TAB_LABEL: Record<BestiaryTab, string> = { pesci: '🐟 Pesci', abissi: '🌊 Abissi', insetti: '🦋 Insetti', minuscoli: '🐞 Minuscoli' };
+    const tabs = this.bestiaryTabs.map((t, ti) => {
+          const b = h('button', `shop-tab ${this.bestiaryTab === t ? 'active' : ''}`, TAB_LABEL[t]);
           b.onclick = () => {
             if (this.bestiaryTab === t) return;
             this.bestiaryTab = t;
-            this.sel = t === 'pesci' ? 0 : 1;
+            this.sel = ti;
             sfx.page();
             this.redraw();
           };
           this.items.push(b);
           return b;
-        })
-      : [];
+        });
     const caught = all.filter((f) => f.caught).length;
     const fill = h('span', 'collection-fill');
     fill.style.width = `${Math.round((caught / all.length) * 100)}%`;
-    body.append(h('div', 'collection-bar', undefined, [h('span', 'collection-label', insects ? 'Insetti' : 'Pesci'), h('span', 'collection-track', undefined, [fill]), h('b', '', `${caught}/${all.length}`)]));
+    body.append(h('div', 'collection-bar', undefined, [h('span', 'collection-label', this.bestiaryTab === 'minuscoli' ? 'Minuscoli' : insects ? 'Insetti' : this.bestiaryTab === 'abissi' ? 'Acque Profonde' : 'Pesci'), h('span', 'collection-track', undefined, [fill]), h('b', '', `${caught}/${all.length}`)]));
     const grid = h('div', `bestiary-index${insects ? ' insects' : ''}`);
     const mark = { comune: '', noncomune: '', raro: '✦', leggendario: '✦✦✦' } as const;
     all.forEach((f, i) => {
@@ -1378,7 +1392,7 @@ export class Phone implements Modal {
       ]);
       cell.onclick = () => {
         this.fishPage = i;
-        this.sel = i + (this.bestiaryTabs ? 2 : 0);
+        this.sel = i + this.bestiaryTabs.length;
         sfx.page();
         this.redraw();
       };
@@ -1388,7 +1402,7 @@ export class Phone implements Modal {
     body.append(grid);
     // fishing tickets (a streak prize): she sees she has them, and uses one whenever she likes
     const tickets = store.state.fishTickets;
-    if (tickets > 0 && !insects) {
+    if (tickets > 0 && this.bestiaryTab === 'pesci') {
       const use = h('button', 'picker-ok ticket-use', `🎫 Usa un biglietto di pesca: +${TICKET_CASTS} lanci oggi`);
       use.onclick = async () => {
         const next = useFishTicket(store.state, now());
@@ -1417,13 +1431,13 @@ export class Phone implements Modal {
     const rarity = { comune: 'Comune', noncomune: 'Non comune', raro: 'Raro ✦', leggendario: 'Leggendario ✦✦✦' }[f.kind];
     const date = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
     const row = (label: string, value: string) => h('div', 'fish-stat', undefined, [h('span', 'fish-stat-label', label), h('span', '', value)]);
-    const tank = h('div', `fish-tank${ok ? '' : ' unknown'}${this.bestiaryTab === 'insetti' ? ' insect' : ''}`, undefined, [h('span', 'fish-tank-num', `#${String(f.number).padStart(2, '0')}`), Object.assign(h('img', 'fish-tank-pic'), { src: f.image, alt: '' })]);
+    const tank = h('div', `fish-tank${ok ? '' : ' unknown'}${this.bestiaryTab === 'insetti' || this.bestiaryTab === 'minuscoli' ? ' insect' : ''}`, undefined, [h('span', 'fish-tank-num', `#${String(f.number).padStart(2, '0')}`), Object.assign(h('img', 'fish-tank-pic'), { src: f.image, alt: '' })]);
     const info = h('div', 'fish-info', undefined, [
       h('div', 'fish-name', ok ? f.name : '???'),
       h('span', `fish-rarity ${f.kind}`, rarity),
       ok ? h('div', 'fish-note', f.note) : h('div', 'fish-hint', `Indizio: «${f.hint}»`),
       h('div', 'fish-stats', undefined, [
-        row('Record', f.record !== null ? `${f.record} cm` : '—'),
+        row('Record', f.record !== null ? sizeText(f.record, 'unit' in f ? (f.unit as 'mm' | undefined) : undefined) : '—'),
         row('Prima volta', f.firstDay ? date(f.firstDay) : ok ? 'prima dei record' : '—'),
         row(f.verb, ok ? (f.caught === 1 ? 'una volta' : `${f.caught} volte`) : 'mai'),
       ]),
@@ -1438,7 +1452,7 @@ export class Phone implements Modal {
     if (this.fishPage === null) return;
     const n = this.bestiaryEntries().length;
     this.fishPage = (this.fishPage + step + n) % n;
-    this.sel = this.fishPage + (this.bestiaryTabs ? 2 : 0);
+    this.sel = this.fishPage + this.bestiaryTabs.length;
     sfx.page();
     this.redraw();
   }
@@ -1552,7 +1566,8 @@ export class Phone implements Modal {
     if (!list.length) body.append(h('div', 'app-sub', 'Lo zaino è vuoto. Gli insetti delle rive del lago lasciano un pizzico di polvere magica.'));
     for (const it of list) {
       const item = ITEMS[it.id];
-      const url = spriteUrl('ui', `item-${it.id}`);
+      // the boat's parts are drawn among the furniture (their festa uses the same drawing)
+      const url = spriteUrl('ui', item.sprite ?? `item-${it.id}`) || spriteUrl('furniture', item.sprite ?? '');
       const pic = url ? Object.assign(h('img', 'backpack-pic'), { src: url, alt: '' }) : h('span', 'backpack-pic', item.icon);
       body.append(
         h('div', 'shop-item backpack-item', undefined, [

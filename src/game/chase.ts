@@ -1,4 +1,4 @@
-import type { Insect } from '../content/insects';
+import type { Field, Insect } from '../content/insects';
 
 /** How a chase ("Segui il volo", core/insectChase.ts) ended. */
 export interface ChaseResult {
@@ -13,8 +13,10 @@ export interface ChaseResult {
 
 export interface ChaseRequest {
   readonly insect: Insect;
-  /** the shore it sits on (world/lake.ts INSECT_SPOTS[k]): its background */
+  /** the shore it sits on (world/lake.ts INSECT_SPOTS[k], or world/meadow.ts TINY_SPOTS[k] in the Prato Alto): its background */
   readonly shore: number;
+  /** where: the lake (default) or the Prato Alto */
+  readonly field?: Field;
   readonly seed: number;
   /** the test bench (?retino): at the end the numbers, A plays it again, B leaves */
   readonly bench?: boolean;

@@ -11,6 +11,7 @@ import { lessMotionNow } from '../game/motion';
 import { input } from '../input/input';
 import { h } from '../ui/modal';
 import { INSECT_SPOTS } from '../world/lake';
+import { MEADOW_MAP, TINY_SPOTS } from '../world/meadow';
 
 /** The colour of the rarity (Art Bible §4); the common ones a warm cream (no aura). */
 const RARITY: Record<FishKind, number> = { comune: 0xfff6e3, noncomune: 0x6ad0ff, raro: 0xc77dff, leggendario: 0xffd84a };
@@ -118,15 +119,20 @@ export class ChaseScene extends Phaser.Scene {
     this.ui.banner.className = 'chase-banner show';
   }
 
-  /** The shore it sits on, close: for now a piece of the lake's painted ground around its spot. */
+  /**
+   * The shore it sits on, close: for now a piece of the painted ground around its spot (the
+   * lake's, or the Prato Alto's earth for a Minuscolo).
+   */
   private background(shore: number): string {
-    const key = `chase-bg:${shore}`;
+    const prato = this.req.field === 'prato';
+    const key = `chase-bg:${prato ? 'prato:' : ''}${shore}`;
     if (this.textures.exists(key)) return key;
-    const groundKey = 'ground:lago';
+    const map = prato ? MEADOW_MAP : LAKE_MAP;
+    const groundKey = prato ? 'ground:prato' : 'ground:lago';
     let src: CanvasImageSource;
     if (this.textures.exists(groundKey)) src = this.textures.get(groundKey).getSourceImage() as CanvasImageSource;
     else {
-      const p = paintLake(LAKE_MAP);
+      const p = paintLake(map, prato ? 'prato' : 'lake');
       const c = document.createElement('canvas');
       c.width = p.w;
       c.height = p.h;
@@ -134,11 +140,12 @@ export class ChaseScene extends Phaser.Scene {
       this.textures.addCanvas(groundKey, c);
       src = c;
     }
-    const spot = INSECT_SPOTS[shore] ?? INSECT_SPOTS[0]!;
+    const spots = prato ? TINY_SPOTS : INSECT_SPOTS;
+    const spot = spots[shore] ?? spots[0]!;
     const cw = W / 2;
     const ch = H / 2;
-    const mapW = LAKE_MAP[0]!.length * T;
-    const mapH = LAKE_MAP.length * T;
+    const mapW = map[0]!.length * T;
+    const mapH = map.length * T;
     const sx = Math.max(0, Math.min(mapW - cw, spot.x * T + 8 - cw / 2));
     const sy = Math.max(0, Math.min(mapH - ch, spot.y * T + 8 - ch / 2));
     const c = document.createElement('canvas');

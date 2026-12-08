@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HALLS } from '../content/museum';
 import { ANT_WORKERS } from '../content/antLore';
-import { INSECTS } from '../content/insects';
+import { ALL_INSECTS, INSECTS } from '../content/insects';
 import { SCREEN_TILES_H, SCREEN_TILES_W } from '../config';
 import { covers, DELTA, isWalkable } from './geometry';
 import { caseFor, CORNERS, FISH_HALL, INSECT_HALL, MUSEUM_ENTRANCE, MUSEUM_ROOMS, museumRooms } from './museum';
@@ -62,8 +62,8 @@ describe('the museum', () => {
           expect(p.x >= corner.x0 && p.x + p.w! <= corner.x1 && p.y >= corner.y0 && p.y + p.h! <= corner.y1, `${corner.hall} ${p.exhibit} at ${p.x},${p.y}`).toBe(true);
         }
       }
-    expect(cases(byId.get(FISH_HALL)!).every((p) => !INSECTS.some((i) => i.id === p.exhibit))).toBe(true);
-    expect(cases(byId.get(INSECT_HALL)!).every((p) => INSECTS.some((i) => i.id === p.exhibit))).toBe(true);
+    expect(cases(byId.get(FISH_HALL)!).every((p) => !ALL_INSECTS.some((i) => i.id === p.exhibit))).toBe(true);
+    expect(cases(byId.get(INSECT_HALL)!).every((p) => ALL_INSECTS.some((i) => i.id === p.exhibit))).toBe(true);
   });
 
   it('no two pieces on the same tile, nothing on a door', () => {

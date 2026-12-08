@@ -1,4 +1,5 @@
 import { goFishing } from './fishing';
+import { atBoat, boatInteraction } from './boat';
 import { logEvent } from './log';
 import { TROPHIES } from '../core/trophies';
 import { content, line } from '../content/bundle';
@@ -117,6 +118,10 @@ export async function interact(id: string): Promise<void> {
     return;
   }
   if (id === 'lago') return goFishing();
+  if (id === 'barcaLago') return atBoat();
+  // the canal's reeds, the hive and the bucket when they hold a part of the boat (game/boat.ts)
+  const forBoat = boatInteraction(id);
+  if (forBoat) return forBoat;
   if (id === 'alberoAddobbo') {
     // the tree to decorate: its own screen
     const { hud, modals } = services();
@@ -370,7 +375,7 @@ async function cookAtStove(): Promise<void> {
     ...(r.state.plainStreak >= 2 ? ['Di nuovo pasta in bianco…', 'Dovrei proprio fare la spesa.'] : []),
   ];
   await think(hud, modals, lines, portrait);
-  if (magic) await sprinkleOn(recipe.id, recipe.title, r.dish);
+  if (magic) await sprinkleOn(recipe.id, recipe.title);
   if (r.cookLevelUp) {
     const fresh = openRecipes().filter((x) => !openBefore.has(x.id));
     await announceRecipes(
@@ -384,20 +389,20 @@ async function cookAtStove(): Promise<void> {
   await nudge();
 }
 
-/** The magic dust sprinkled on the dish just made: its portions, one trip to the ants' museum each. */
-async function sprinkleOn(recipeId: string, title: string, dish: number): Promise<void> {
-  const m = sprinkle(store.state, dish);
-  if (!m) return;
+/** The magic dust sprinkled on the dish just made: one portion, one trip to the ants' museum. */
+async function sprinkleOn(recipeId: string, title: string): Promise<void> {
+  const next = sprinkle(store.state);
+  if (!next) return;
   const { hud, modals } = services();
   sfx.whoosh();
   await fade(hud, '✨ un pizzico… due… tre ✨', 1300);
-  store.set(m.state);
-  logEvent('magic', `dish ${m.portions}`);
+  store.set(next);
+  logEvent('magic', 'dish');
   sfx.purchase();
   await unbox(hud, modals, {
     name: `${title}: piatto magico!`,
     image: spriteUrl('dishes', recipeId),
-    note: `+${m.portions} porzioni magiche${dish >= 3 ? ' (piatto perfetto: una in più!)' : ''} · ne hai ${m.state.magic.portions} nello Zaino`,
+    note: `Una porzione magica · ne hai ${next.magic.portions} nello Zaino`,
     aura: 'epica',
     nobox: true,
   });

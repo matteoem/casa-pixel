@@ -1,7 +1,7 @@
 import type * as Phaser from 'phaser';
 import { hasSprite, spriteKey, spriteUrl } from '../art/sprites';
 import { sfx } from '../audio/sfx';
-import { INSECTS, type InsectFamily } from '../content/insects';
+import { ALL_INSECTS, fieldOf, sizeText, type InsectFamily } from '../content/insects';
 import type { FishKind } from '../core/books';
 import { addQuizAnswers } from '../core/calendar';
 import { buildMixed } from '../core/exam';
@@ -60,19 +60,21 @@ async function escapes(id: string, name: string, why: string): Promise<void> {
   if (next) store.set(next);
   logEvent('insect', `escaped ${id} ${why}`);
   sfx.cancel();
-  await think(services().hud, services().modals, [`${name} è volato via, su un'altra riva.`, netNote()]);
+  const where = fieldOf(id) === 'prato' ? 'più in là, tra i fili d’erba' : "su un'altra riva";
+  await think(services().hud, services().modals, [`${name} è volato via, ${where}.`, netNote()]);
 }
 
 /**
- * A on an insect out on the shore (rules of 4/12): a stroke of the net, the chase "Segui il
+ * A on an insect out on the shore (rules of 4/12; the Minuscoli of the Prato Alto the same, 8/12): a stroke of the net, the chase "Segui il
  * volo" on the background of its shore, then the quizzes of its rarity (INSECT_QUIZ), which count
  * for the day like the fish ones. Leaving with B before the first circle costs nothing; leaving
  * later, losing the chase or the quizzes, it flies to another shore and the stroke is spent.
  */
 export async function huntInsect(id: string): Promise<void> {
   const { hud, modals } = services();
-  const sp = INSECTS.find((i) => i.id === id);
-  const here = insectsOut(store.state).find((o) => o.id === id);
+  const sp = ALL_INSECTS.find((i) => i.id === id);
+  const field = fieldOf(id);
+  const here = insectsOut(store.state, field).find((o) => o.id === id);
   if (!sp || !here) return;
   if (netLeft(store.state, now()) <= 0) {
     // out of strokes: a net ticket (from the weekend merchant), if she has one, brings 12 more
@@ -89,7 +91,7 @@ export async function huntInsect(id: string): Promise<void> {
     }
   }
   logEvent('insect', `chase ${id}`);
-  const r = await chase({ insect: sp, shore: here.shore, seed: Math.floor(Math.random() * 1e9) });
+  const r = await chase({ insect: sp, shore: here.shore, field, seed: Math.floor(Math.random() * 1e9) });
   if (r.outcome === null && r.taken + r.missed === 0) {
     logEvent('insect', `left ${id}`);
     return;
@@ -130,7 +132,7 @@ export async function huntInsect(id: string): Promise<void> {
  * a pinch of magic dust, and its line the first time. Another one flies in on a free shore.
  */
 export async function catchHere(id: string): Promise<void> {
-  const sp = INSECTS.find((i) => i.id === id);
+  const sp = ALL_INSECTS.find((i) => i.id === id);
   const r = catchInsect(store.state, id, Math.random, dayKey(now()));
   if (!sp || !r) return;
   store.set(r.state);
@@ -140,7 +142,7 @@ export async function catchHere(id: string): Promise<void> {
   await unbox(hud, modals, {
     name: r.first ? `Nuovo! ${sp.name}` : `${sp.name}!`,
     image: insectImage(sp.id, sp.family),
-    note: `${r.size} cm${r.record && !r.first ? ' · il tuo record!' : ''} · ✨ un pizzico di polvere magica (ne hai ${r.state.magic.dust}) · ancora ${netLeft(store.state, now())} colpi di retino oggi`,
+    note: `${sizeText(r.size, sp.unit)}${r.record && !r.first ? ' · il tuo record!' : ''} · ✨ un pizzico di polvere magica (ne hai ${r.state.magic.dust}) · ancora ${netLeft(store.state, now())} colpi di retino oggi`,
     aura: AURA[sp.kind],
     nobox: true,
   });

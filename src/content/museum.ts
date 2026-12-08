@@ -1,5 +1,5 @@
-import { FISH_SPECIES } from './fish';
-import { FAMILY_NAME, INSECTS, type InsectFamily } from './insects';
+import { ALL_FISH } from './fish';
+import { ALL_INSECTS, FAMILY_NAME, type InsectFamily } from './insects';
 
 /**
  * The ants' museum, behind the crack in the kitchen skirting board: the entrance with the guide
@@ -17,7 +17,7 @@ export interface Hall {
   readonly members: readonly string[];
 }
 
-/** The fish groups, the five corners of the fish hall (from the entrance outwards). */
+/** The fish groups, the six corners of the fish hall (from the entrance outwards). */
 const FISH_HALLS: readonly Hall[] = [
   {
     id: 'museoPesciolini',
@@ -45,6 +45,17 @@ const FISH_HALLS: readonly Hall[] = [
     members: ['pannaCottaJelly', 'cannoloSeahorse', 'ladleOctopus', 'inkSquid', 'strawberryAxolotl', 'tableclothRay'],
   },
   {
+    // the Deep Waters (8/12): the far corner of the hall, the giants at the back, the little ones in front
+    id: 'museoAbissi',
+    name: 'Abissi',
+    wing: 'fish',
+    members: [
+      'lanternQueen', 'ovenDragonfish', 'sprinkleWhaleShark',
+      'breadstickEel', 'cheesePuffer', 'porciniJelly', 'saffronOctopus', 'mixerEel', 'chandelierAngler', 'weddingCakeTurtle',
+      'soupLantern', 'gummyJelly', 'oliveFish', 'teabagRay', 'shellPasta', 'riceCrab', 'meringueSquid', 'pretzelSeahorse', 'quicheCrab', 'teapotNautilus',
+    ],
+  },
+  {
     id: 'museoGiganti',
     name: 'I leggendari',
     wing: 'fish',
@@ -59,15 +70,17 @@ const FAMILY_HALL: Readonly<Record<InsectFamily, string>> = {
   hoppers: 'museoCavallette',
   water: 'museoAcqua',
   night: 'museoNotte',
+  // the Minuscoli of the Prato Alto (8/12): the far corner of the insect hall, made wider
+  tiny: 'museoMinuscoli',
 };
-const FAMILIES: readonly InsectFamily[] = ['butterflies', 'beetles', 'bees', 'hoppers', 'water', 'night'];
+const FAMILIES: readonly InsectFamily[] = ['butterflies', 'beetles', 'bees', 'hoppers', 'water', 'night', 'tiny'];
 
-/** The insect families, the six corners of the insect hall. */
+/** The insect families, the seven corners of the insect hall. */
 const INSECT_HALLS: readonly Hall[] = FAMILIES.map((f) => ({
   id: FAMILY_HALL[f],
   name: FAMILY_NAME[f],
   wing: 'insects',
-  members: INSECTS.filter((i) => i.family === f).map((i) => i.id),
+  members: ALL_INSECTS.filter((i) => i.family === f).map((i) => i.id),
 }));
 
 export const HALLS: readonly Hall[] = [...FISH_HALLS, ...INSECT_HALLS];
@@ -82,7 +95,7 @@ export function fishPx(maxCm: number): number {
 
 /** The size in the museum of any creature, fish or insect (px of its drawing). */
 export function creaturePx(id: string): number {
-  const f = FISH_SPECIES.find((x) => x.id === id);
+  const f = ALL_FISH.find((x) => x.id === id);
   if (f) return fishPx(f.size[1]);
-  return INSECTS.find((x) => x.id === id)?.px ?? 32;
+  return ALL_INSECTS.find((x) => x.id === id)?.px ?? 32;
 }

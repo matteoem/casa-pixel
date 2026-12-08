@@ -43,6 +43,30 @@ export const INSECT_SPOTS: readonly { readonly x: number; readonly y: number }[]
   { x: 3, y: 20 },
 ];
 
+/** the canal to the Deep Waters: its columns (x0-x1, all water from the top of the map to the lake) */
+export const CANAL = { x0: 30, x1: 32 } as const;
+/** in the canal at this row or above, the boat is in the forest's tunnel: the Deep Waters */
+export const CANAL_END_Y = 3;
+/** where the boat comes back from the Deep Waters, heading for the lake */
+export const CANAL_ARRIVE = { x: 31, y: 4 } as const;
+/**
+ * The canal's mouth, where it meets the lake south of the bridge: the parts of the boat wait here
+ * (the planks floating, the motor on the bottom: core/boat.ts), fished from the banks or the bridge.
+ * `spot`: where they are drawn.
+ */
+export const CANAL_MOUTH = { x0: 30, x1: 32, y0: 9, y1: 12, spot: { x: 31, y: 11 } } as const;
+/** the reeds that close the canal until the trawler (their interaction) */
+export const CANAL_REEDS = 'canneCanale';
+/**
+ * The bridge over the canal (lakeBridge.png, 84x59, seen from the south): the row she walks on
+ * (y), where its drawing goes (left, top: px from the map's corner) and the rows of the canal the
+ * boat is under it (from top to bottom: from there it is drawn behind the bridge, and shaded).
+ * The deck is the row of the path; the arch (transparent) opens over the canal between the piers.
+ */
+export const BRIDGE = { y: 8, left: 31 * 16 + 8 - 42, top: 9 * 16 - 26, underY0: 6, underY1: 11 } as const;
+/** where the trawler is moored, by the end of the pier: she boards it from (MOORING.x - 1, MOORING.y) */
+export const MOORING = { x: 33, y: 29 } as const;
+
 const H = LAKE_MAP.length;
 const W = LAKE_MAP[0]!.length;
 const at = (x: number, y: number) => LAKE_MAP[y]?.[x] ?? 'T';
@@ -76,7 +100,7 @@ const PIECES: readonly Piece[] = [
   { sprite: 'gen:shoreRocks', x: 20, y: 17, w: 2 },
   { sprite: 'gen:shoreRocks', x: 34, y: 22, w: 2 },
   { sprite: 'gen:lakeReeds', x: 11, y: 13, interact: 'canneLago' },
-  { sprite: 'gen:lakeReeds', x: 31, y: 11, interact: 'canneLago' },
+  { sprite: 'gen:lakeReeds', x: 27, y: 12, interact: 'canneLago' },
   { sprite: 'gen:lakeReeds', x: 39, y: 16, interact: 'canneLago' },
   // the orchard of the north-east, with the hives: the bees
   { sprite: 'gen:shoreLemonTree', x: 35, y: 4, w: 2, dx: -8, interact: 'limoneLago' },
@@ -89,10 +113,24 @@ const PIECES: readonly Piece[] = [
   { sprite: 'gen:shoreMushrooms', x: 12, y: 4, w: 2, interact: 'funghiLago' },
   { sprite: 'gen:shoreMushrooms', x: 4, y: 10, w: 2, interact: 'funghiLago' },
   { sprite: 'gen:shoreOak', x: 9, y: 6, dx: -16 },
-  // the north shore
-  { sprite: 'gen:shoreLog', x: 28, y: 4, w: 3, interact: 'troncoLago' },
+  // the north shore (the log and the bush make room for the canal)
+  { sprite: 'gen:shoreLog', x: 26, y: 4, w: 3, interact: 'troncoLago' },
   { sprite: 'gen:shoreStones', x: 20, y: 6, w: 2, interact: 'sassiLago' },
-  { sprite: 'gen:shoreBush', x: 31, y: 3, w: 2 },
+  { sprite: 'gen:shoreBush', x: 34, y: 3, w: 2 },
+  // the canal to the Deep Waters (8/12): into the forest at the top, stone banks, the reeds that
+  // close it until the boat is a trawler (scenes/HouseScene.ts leaves them out from then on)
+  { sprite: 'gen:canalMouth', x: CANAL.x0, y: 3, w: 3, dx: -5, solid: false, shadow: false },
+  { sprite: 'gen:canalBankV', x: CANAL.x0, y: 4, layer: 'floor' },
+  { sprite: 'gen:canalBankV', x: CANAL.x0, y: 6, dy: -2, layer: 'floor' },
+  { sprite: 'gen:canalBankV', x: CANAL.x1, y: 4, dx: 7, layer: 'floor' },
+  { sprite: 'gen:canalBankV', x: CANAL.x1, y: 6, dy: -2, dx: 7, layer: 'floor' },
+  { sprite: 'gen:canalReeds', x: CANAL.x0, y: 5, w: 3, dx: -3, interact: CANAL_REEDS, shadow: false },
+  // the bridge of the ring path: she walks over it, the boat passes under it. Drawn on its own, in
+  // layers (scenes/HouseScene.ts drawBridge); here only what she walks on and what blocks: its
+  // ends, where the drawing of the piers stands on the banks
+  { sprite: 'gen:lakeBridge', x: CANAL.x0, y: BRIDGE.y, w: 3, layer: 'floor', bridge: true, underpass: true, hidden: true },
+  { sprite: 'gen:lakeBridge', x: CANAL.x0 - 1, y: BRIDGE.y + 1, h: 2, hidden: true, solid: true },
+  { sprite: 'gen:lakeBridge', x: CANAL.x1 + 1, y: BRIDGE.y + 1, h: 2, hidden: true, solid: true },
   // the wheat of the west: the grasshoppers
   { sprite: 'gen:shoreHay', x: 3, y: 15, w: 2, interact: 'pagliaLago' },
   { sprite: 'gen:shoreHay', x: 3, y: 25, w: 2, interact: 'pagliaLago' },

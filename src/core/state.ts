@@ -1,3 +1,4 @@
+import type { BoatPart } from './boat';
 import type { BooksState } from './books';
 import type { HomeItem, HomeState } from './home';
 import { CHORE_REWARD, levelForXp, schedaReward, type SchedaReward } from './economy';
@@ -96,9 +97,16 @@ export interface GameState {
   /** the place tracks she has heard in their place (core/placeMusic.ts): then the shop sells them */
   readonly musicHeard: readonly string[];
   /** draws since the last legendary fish / insect (core/draws.ts: at LEGEND_PITY the next is one she misses) */
-  readonly pity: { readonly fish: number; readonly insects: number };
+  readonly pity: { readonly fish: number; readonly insects: number; readonly deep: number; readonly tiny: number };
   /** the insects out on the shores in this part of the game day (core/insects.ts); null: not drawn yet */
   readonly insectField: { readonly key: string; readonly out: readonly { readonly id: string; readonly shore: number }[]; readonly roll?: number } | null;
+  /** the Minuscoli out in the Prato Alto in this part of the game day (core/insects.ts, field 'prato'); null: not drawn yet */
+  readonly tinyField: { readonly key: string; readonly out: readonly { readonly id: string; readonly shore: number }[]; readonly roll?: number } | null;
+  /**
+   * The old colony of the Prato Alto (core/colony.ts): the stages rebuilt (0-5), the real day of
+   * the last one, the materials she carries (by id) and the material spots she emptied on a real day.
+   */
+  readonly colony: { readonly stage: number; readonly lastDay: string | null; readonly mats: Readonly<Record<string, number>>; readonly picked: { readonly day: string; readonly spots: readonly number[] } | null };
   /** strokes of the net used on a real day (core/insects.ts INSECT_NET a day) */
   readonly insectNet: { readonly day: string; readonly count: number } | null;
   /** the ghost of the lake (core/lakeGhost.ts): the groups of lines she heard, the part of the day
@@ -111,6 +119,22 @@ export interface GameState {
   readonly merchant: { readonly week: string | null; readonly fish: number; readonly net: number; readonly boxes: readonly string[]; readonly stars: readonly string[] };
   /** net tickets kept (from the merchant): each gives 12 more strokes on the day she uses it */
   readonly netTickets: number;
+  /**
+   * the boat at the pier (core/boat.ts): stages repaired (0-3), the real day of the last one, looked
+   * at once; the parts found and not fitted yet, the canal seen (reeds or bridge), the bridge crossed
+   * once, the real day of the last progress (idea, part, stage: her hint gets clearer after a while)
+   */
+  readonly boat: {
+    readonly stage: number;
+    readonly lastDay: string | null;
+    readonly seen: boolean;
+    readonly parts: readonly BoatPart[];
+    readonly canal: boolean;
+    readonly bridge: boolean;
+    readonly since: string | null;
+  };
+  /** the Deep Waters (core/deep.ts): the deep casts of a real day, apart from the lake's 20 */
+  readonly deep: { readonly casts: { readonly day: string; readonly count: number } | null };
   /** dishes in a row made only with the cupboard basics (pasta in bianco): time to shop */
   readonly plainStreak: number;
   /** how she arranged the house (null: the default one, as in the real floor plan) */
@@ -173,7 +197,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {}, insects: {} }, magic: { dust: 0, portions: 0, gifted: false }, museum: { shown: [] }, insectsTaken: null, musicHeard: [], pity: { fish: 0, insects: 0 }, insectField: null, insectNet: null, ghost: { heard: [], met: null, missed: 0, spot: null, last: null }, merchant: { week: null, fish: 0, net: 0, boxes: [], stars: [] }, netTickets: 0 };
+  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {}, insects: {} }, magic: { dust: 0, portions: 0, gifted: false }, museum: { shown: [] }, insectsTaken: null, musicHeard: [], pity: { fish: 0, insects: 0, deep: 0, tiny: 0 }, insectField: null, tinyField: null, colony: { stage: 0, lastDay: null, mats: {}, picked: null }, insectNet: null, ghost: { heard: [], met: null, missed: 0, spot: null, last: null }, merchant: { week: null, fish: 0, net: 0, boxes: [], stars: [] }, netTickets: 0, boat: { stage: 0, lastDay: null, seen: false, parts: [], canal: false, bridge: false, since: null }, deep: { casts: null } };
 }
 
 export const MAX_ERRORS = 30;

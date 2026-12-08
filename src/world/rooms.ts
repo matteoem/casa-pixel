@@ -1,5 +1,8 @@
 import { MUSEUM, MUSEUM_ARRIVE, MUSEUM_ENTRANCE } from './museum';
 import { LAKE, LAKE_ARRIVE } from './lake';
+import { DEEP, DEEP_ARRIVE } from './deep';
+import { ISLAND, ISLAND_ARRIVE } from './island';
+import { MEADOW, PRATO_ARRIVE } from './meadow';
 import type { RoomDef, RoomId } from './types';
 
 /**
@@ -280,9 +283,13 @@ const alaOro: RoomDef = {
  *  every normal recipe is open; one big map (world/lake.ts). */
 export { INSECT_SPOTS, LAKE_ARRIVE } from './lake';
 const lago = LAKE;
+const abissi = DEEP;
+/** the Island and the Prato Alto behind its stump (8/12): world/island.ts, world/meadow.ts */
+const isola = ISLAND;
+const prato = MEADOW;
 
 export const ROOMS: Partial<Record<RoomId, RoomDef>> = {
-  salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro, lago,
+  salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro, lago, abissi, isola, prato,
   ...Object.fromEntries(MUSEUM.map((r) => [r.id, r])),
 };
 /** In front of the crack in the kitchen: where she comes back from the museum. */
@@ -297,6 +304,11 @@ export function startPosition(search: string): { room: RoomId; x: number; y: num
   // the cave has no doors: it starts in front of its portal
   if (wanted === 'grotta') return { room: 'grotta', ...HALL_ARRIVE, facing: 'down' };
   if (wanted === 'lago') return { room: 'lago', ...LAKE_ARRIVE, facing: 'down' };
+  // the Deep Waters are crossed by boat only: she starts in it, at the mouth of the canal (?abissi)
+  if (wanted === 'abissi' || new URLSearchParams(search).has('abissi')) return { room: 'abissi', ...DEEP_ARRIVE, facing: 'up' };
+  // the Island (?isola) and the Prato Alto (?prato): on foot, she landed / came in through the crack
+  if (wanted === 'isola' || new URLSearchParams(search).has('isola')) return { room: 'isola', ...ISLAND_ARRIVE, facing: 'up' };
+  if (wanted === 'prato' || new URLSearchParams(search).has('prato')) return { room: 'prato', ...PRATO_ARRIVE, facing: 'up' };
   if (wanted === MUSEUM_ENTRANCE) return { room: MUSEUM_ENTRANCE, ...MUSEUM_ARRIVE, facing: 'down' };
   if (wanted && ROOMS[wanted]) {
     for (const r of Object.values(ROOMS)) {

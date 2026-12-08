@@ -1,7 +1,8 @@
-import { FISH_SPECIES } from '../content/fish';
+import { ALL_FISH, FISH_SPECIES } from '../content/fish';
 import { BOOKS, CASTS_PER_DAY, giveBook, givePieces, pieceIds } from '../core/books';
 import { gameNowOf } from '../core/calendar';
 import { respawnInsects } from '../core/insects';
+import { MATERIALS } from '../core/colony';
 import { activeSlot, browserStore, loadSlot, migrate, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
 import { QUIZ_GOAL, type GameState } from '../core/state';
 import { ALL_RECIPES, INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
@@ -133,10 +134,29 @@ class Store {
       // ?pescati=<id o nome>,<id o nome>|tutti: those fish already in the Bestiario (once each), without fishing them
       const pescati = q.get('pescati');
       if (pescati) {
-        const ids = pescati === 'tutti' ? FISH_SPECIES.map((f) => f.id) : pescati.split(',').map((x) => FISH_SPECIES.find((f) => f.id === x.trim() || f.name.toLowerCase() === x.trim().toLowerCase())?.id).filter((x): x is string => Boolean(x));
+        const ids = pescati === 'tutti' ? FISH_SPECIES.map((f) => f.id) : pescati.split(',').map((x) => ALL_FISH.find((f) => f.id === x.trim() || f.name.toLowerCase() === x.trim().toLowerCase())?.id).filter((x): x is string => Boolean(x));
         const s = this.current;
         this.current = { ...s, bestiary: { ...s.bestiary, fish: { ...Object.fromEntries(ids.map((id) => [id, 1])), ...s.bestiary.fish } } };
       }
+      // ?barca=N: the boat at the pier already at stage N (0-3), looked at, the canal seen (the idea
+      // there), no stage done today, the parts of the next one not found yet
+      const barca = q.get('barca');
+      // ?barca=nuova: the boat as she finds it after the update (not seen, canal not seen, no parts)
+      if (barca === 'nuova') this.current = { ...this.current, boat: { stage: 0, lastDay: null, seen: false, parts: [], canal: false, bridge: false, since: null } };
+      if (barca && /^[0-3]$/.test(barca)) this.current = { ...this.current, boat: { stage: Number(barca), lastDay: null, seen: true, parts: [], canal: true, bridge: true, since: null } };
+      // ?abissi: she starts in the Deep Waters, aboard the trawler (repaired: stage 3)
+      if (q.has('abissi')) this.current = { ...this.current, introDone: true, tutorialDone: true, boat: { stage: 3, lastDay: null, seen: true, parts: [], canal: true, bridge: true, since: null } };
+      // ?isola: she starts on the Island (the trawler ready, one magic portion at least); ?prato:
+      // in the Prato Alto, already small (the same, the portion eaten)
+      if (q.has('isola') || q.has('prato')) {
+        const s = this.current;
+        this.current = { ...s, introDone: true, tutorialDone: true, boat: { stage: 3, lastDay: null, seen: true, parts: [], canal: true, bridge: true, since: null }, magic: { ...s.magic, portions: Math.max(s.magic.portions, q.has('isola') ? 1 : 0), gifted: true } };
+      }
+      // ?colonia=N: the old colony at stage N (0-5), no stage done today
+      const colonia = q.get('colonia');
+      if (colonia && /^[0-5]$/.test(colonia)) this.current = { ...this.current, colony: { ...this.current.colony, stage: Number(colonia), lastDay: null } };
+      // ?materiali: a few of each material of the Prato Alto in the Zaino (enough for any stage)
+      if (q.has('materiali')) this.current = { ...this.current, colony: { ...this.current.colony, mats: Object.fromEntries(MATERIALS.map((m) => [m, 5])) } };
       // ?insetti: a new lot of insects on the lake shores now, even after catching them all
       if (q.has('insetti')) this.current = respawnInsects(this.current);
       // ?natale: the Christmas book now, without waiting for the 24th
