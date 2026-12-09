@@ -12,10 +12,11 @@ import { unbox } from '../ui/unbox';
 import { logEvent } from './log';
 import { lessMotionNow } from './motion';
 import { now, store } from './store';
+import { DEV_TOOLS } from '../devTools';
 
 /** Is he in the garden now? The real weekend; dev: ?mercante brings him any day. */
 export function merchantInGarden(): boolean {
-  const dev = import.meta.env.DEV && new URLSearchParams(window.location.search).has('mercante');
+  const dev = DEV_TOOLS && new URLSearchParams(window.location.search).has('mercante');
   return dev || merchantHere(now());
 }
 

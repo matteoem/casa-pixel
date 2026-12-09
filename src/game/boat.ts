@@ -16,6 +16,7 @@ import { goFishing, hookQuiz } from './fishing';
 import { castLine, fishingStage } from './fishingCast';
 import { logEvent } from './log';
 import { now, store } from './store';
+import { DEV_TOOLS } from '../devTools';
 
 /**
  * The boat at the pier and its parts, found in the world (decided 8/12 with the developer, "La barca
@@ -189,7 +190,7 @@ export async function fishPart(part: BoatPart): Promise<void> {
     stage?.hooked();
     logEvent('fish', `bite ${part}`);
     await think(hud, modals, part === 'motor' ? BOAT_LINES.hooked.motor : BOAT_LINES.hooked.planks);
-    const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+    const dev = DEV_TOOLS ? new URLSearchParams(window.location.search) : null;
     const got = await hookQuiz(
       'noncomune',
       { title: 'Lago delle ricette', subtitle: `Qualcosa di pesante: ${FISH.noncomune.quizzes} risposte giuste per tirarlo su.`, preso: Boolean(dev?.has('preso')), result: ['Preso!', 'È tornato giù…'] },

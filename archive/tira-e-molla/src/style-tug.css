@@ -1,0 +1,32 @@
+/* ---- deep-water minigame "Tira e molla" (texts over the tug scene) ------------------------- */
+.tug-meter .chase-seg.on.danger {
+  background: var(--tense);
+}
+
+.tug-meter .chase-seg.on.near {
+  background: var(--near);
+}
+
+.tug-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  padding: calc(var(--px) * 1) calc(var(--px) * 4);
+  background: rgba(62, 39, 49, 0.9);
+  color: var(--paper-light);
+  border: calc(var(--px) * 0.6) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 6);
+  white-space: nowrap;
+}
+
+.tug-hint:empty {
+  display: none;
+}
+
+.tug-hint.pull {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+/* also, in :root: --tense: #c0533f; (the line about to break, with the label "tensione") */

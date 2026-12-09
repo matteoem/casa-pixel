@@ -11,8 +11,7 @@
   --ghost-ink: #262b44;
   --ghost-edge: #5a6988;
   --heart: #e2574c; /* the hearts of the insect minigame (always with the label "cuori") */
-  --tense: #c0533f; /* "Tira e molla": the line about to break (always with the label "tensione") */
-  --near: #8fd3e0; /* "Tira e molla": how close the fish is (always with the label "vicino") */
+  --near: #8fd3e0; /* "Giro di lenza": how tired the fish is (always with the label "vicino") */
   /* status: still to do / all done (the "Oggi" counter) */
   --todo: #c0533f;
   --done: #5e8a3c;
@@ -684,6 +683,13 @@ body {
   background: rgba(24, 20, 37, 0.6) !important;
   align-items: flex-end !important;
   padding-bottom: 4%;
+}
+
+/* the Giro di lenza tutorial, when the light is low on the water (LineScene.ts lesson) */
+.veil-thought.veil-top {
+  align-items: flex-start !important;
+  padding-bottom: 0;
+  padding-top: 4%;
 }
 
 .thought {
@@ -5544,6 +5550,21 @@ body.arranging .tutorial-goal {
   animation: chase-pop 0.3s ease-out;
 }
 
+.chase-life.tut-zoom,
+.chase-hearts.tut-zoom {
+  /* the meter he talks about in the tutorial of "Giro di lenza" (ZOOM in LineScene.ts) */
+  transform: scale(1.5);
+  transform-origin: top right;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chase-life.tut-zoom,
+  .chase-hearts.tut-zoom {
+    transition: none;
+  }
+}
+
 @keyframes chase-pop {
   40% {
     transform: scale(1.12);
@@ -5672,16 +5693,31 @@ body.arranging .tutorial-goal {
   opacity: 1;
 }
 
-/* ---- deep-water minigame "Tira e molla" (texts over the tug scene) ------------------------- */
-.tug-meter .chase-seg.on.danger {
-  background: var(--tense);
+/* ---- deep-water minigame "Giro di lenza" (texts over the line scene) ------------------------ */
+/* the bar: how tired the fish is (fills with each loop, drains when nothing closes) */
+.line-track {
+  position: relative;
+  width: calc(var(--px) * 30);
+  height: calc(var(--px) * 4);
+  border-radius: calc(var(--px) * 0.6);
+  background: var(--plum);
+  border: calc(var(--px) * 0.4) solid var(--ink);
+  overflow: hidden;
 }
 
-.tug-meter .chase-seg.on.near {
+.line-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
   background: var(--near);
 }
 
-.tug-hint {
+.line-fill.rage {
+  background: var(--gold);
+}
+
+.line-hint {
   position: absolute;
   left: 50%;
   bottom: 3%;
@@ -5693,13 +5729,14 @@ body.arranging .tutorial-goal {
   border-radius: calc(var(--px) * 2);
   font-size: calc(var(--px) * 6);
   white-space: nowrap;
+  pointer-events: none;
 }
 
-.tug-hint:empty {
+.line-hint:empty {
   display: none;
 }
 
-.tug-hint.pull {
+.line-hint.rage {
   color: var(--gold);
   border-color: var(--gold);
 }

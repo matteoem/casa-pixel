@@ -2,6 +2,7 @@ import { content } from '../content/bundle';
 import { listFolder, pullSave, pushSave, savePath, type CloudConfig, type Device, type PushResult } from '../core/cloud';
 import type { GameState } from '../core/state';
 import { store } from './store';
+import { PROVA } from '../devTools';
 
 /**
  * Glue between the store and the online backup.
@@ -68,6 +69,8 @@ function token(): string | null {
 
 /** The backup for a given file of the repo (null: no token, the backup is off). */
 function configFor(path: string): CloudConfig | null {
+  // the test build (npm run prova) never goes online: its games are tests, not hers
+  if (PROVA) return null;
   const t = token();
   return t ? { token: t, path, ...REPO } : null;
 }

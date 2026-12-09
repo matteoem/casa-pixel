@@ -1,5 +1,6 @@
 import type { MessagePool } from '../core/messages';
 import { openText } from './crypto';
+import { DEV_TOOLS } from '../devTools';
 
 /**
  * Personal content (his messages, lines with names, portraits, photos) arrives encrypted in
@@ -84,7 +85,7 @@ export function content(): ContentBundle {
 
 /** Development only (the test pilot): add some content as if it came sealed (e.g. a photo ball). */
 export function devAddContent(extra: Partial<ContentBundle>): void {
-  if (import.meta.env.DEV) current = { ...current, ...extra };
+  if (DEV_TOOLS) current = { ...current, ...extra };
 }
 
 /** Downloads the encrypted bundle; false if there is none. */

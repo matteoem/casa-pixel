@@ -1,15 +1,17 @@
 /**
- * "Tira e molla": the deep-water fishing minigame (decided 8/12). The fish has bitten; A held
- * reels it in, but the line tightens. The fish rests and pulls by turns: while it rests she
- * reels (the line stays slack), when it pulls she lets go (the line runs out a little); reeling
- * against a pull tightens the line until it breaks, and the fish is gone (the cast is spent).
- * Every pull tires it: a tired fish rests longer and pulls weaker, so it comes closer. Before a
- * pull it warns (a flick of the tail): the warning is a help, not a test, and a beat late is still
- * fine. The rarer, the stronger, the shorter the warning and the more feints (a warning with no
- * pull after it). No timer: doing nothing, nothing is lost (cozy pillar).
+ * "Tira e molla": the deep-water fishing minigame (decided 8/12, redone 9/12). The fish has
+ * bitten; A held reels it in, and reeling tightens the line: she reels and lets go by turns,
+ * watching the tension, or it breaks. The fish rests and pulls by turns: a pull tightens the line
+ * even when she lets go (the line runs out, up to half the meter), and fast if she holds on,
+ * though never so fast she cannot notice and let go (400 ms). So she cannot just hold, nor press at random, nor obey the hint: she has to read
+ * the line (the developer, 9/12: "she must not win pressing at random without understanding").
+ * Every pull tires the fish: a tired fish rests longer and pulls weaker. Before a pull it warns (a
+ * flick of the tail); the rarer, the stronger, the shorter the warning and the more feints. After
+ * two broken lines in a row the next fight is a little kinder (`easy`), without saying so. No
+ * timer: doing nothing, nothing is lost and nothing breaks (cozy pillar).
  *
- * Pure: the fight, step by step; scenes/TugScene.ts shows it. Numbers: the starting ones (8/12),
- * to be tuned on the test bench ?tiraemolla=<rarity> and against core/tug.test.ts.
+ * Pure: the fight, step by step; scenes/TugScene.ts shows it. Numbers tuned on four simulated
+ * players in core/tug.test.ts (attentive, always holding, at random, doing nothing).
  */
 import type { FishKind } from './books';
 
@@ -31,22 +33,28 @@ export interface TugRules {
 }
 
 export const TUG: Readonly<Record<FishKind, TugRules>> = {
-  comune: { strength: 0.55, reel: 0.3, rest: [1300, 1900], pull: [700, 1000], warn: 700, feint: 0, stamina: 3000 },
-  noncomune: { strength: 1.0, reel: 0.26, rest: [1100, 1600], pull: [900, 1300], warn: 600, feint: 0.1, stamina: 4500 },
-  raro: { strength: 1.3, reel: 0.23, rest: [900, 1400], pull: [1000, 1500], warn: 500, feint: 0.2, stamina: 6500 },
-  leggendario: { strength: 1.6, reel: 0.2, rest: [800, 1200], pull: [1100, 1600], warn: 420, feint: 0.3, stamina: 8000 },
+  comune: { strength: 1.2, reel: 0.2, rest: [1300, 1900], pull: [900, 1300], warn: 400, feint: 0.1, stamina: 3000 },
+  noncomune: { strength: 1.22, reel: 0.18, rest: [1100, 1600], pull: [1000, 1400], warn: 300, feint: 0.15, stamina: 4500 },
+  raro: { strength: 1.24, reel: 0.17, rest: [900, 1400], pull: [1100, 1500], warn: 240, feint: 0.2, stamina: 6500 },
+  leggendario: { strength: 1.25, reel: 0.16, rest: [800, 1200], pull: [1200, 1600], warn: 200, feint: 0.3, stamina: 8000 },
 };
 
-/** reeling while it rests keeps the line a little taut, never more than this */
-const SNUG = 0.25;
+/** how fast reeling tightens the line while the fish rests (tension a second) */
+const TIGHTEN = 0.55;
 /** how fast the line slackens once she lets go (tension a second) */
-const RELAX = 1.2;
+const RELAX = 0.55;
+/** a pull she lets run tightens the line at its strength times this, up to CEILING */
+const RUN = 0.4;
+/** where a pull she lets run stops tightening: half the meter (9/12: higher, it looked about to break by itself) */
+const CEILING = 0.5;
 /** the line runs out while it pulls and she lets go: its strength times this, a second */
-const LINE_OUT = 0.1;
+const LINE_OUT = 0.03;
 /** reeling against a pull still gains a little: the reel times this */
 const AGAINST = 0.15;
 /** the first rest, a little shorter: she has just struck, the fish is surprised */
 const FIRST_REST = 900;
+/** the kinder fight after two broken lines: a longer warning, a weaker fish */
+const EASY = { warn: 1.5, strength: 0.85 } as const;
 
 export type TugPhase = 'rest' | 'warn' | 'pull';
 
@@ -67,6 +75,8 @@ export interface Tug {
   /** this warning is a feint */
   readonly feinting: boolean;
   readonly outcome: 'landed' | 'snapped' | null;
+  /** the kinder fight, after two broken lines in a row */
+  readonly easy: boolean;
 }
 
 /** a repeatable random sequence (mulberry32), for a fight that can be played again */
@@ -83,8 +93,8 @@ export function seeded(seed: number): () => number {
 
 const between = (r: readonly [number, number], rng: () => number) => r[0] + (r[1] - r[0]) * rng();
 
-export function startTug(_kind: FishKind, _rng: () => number): Tug {
-  return { phase: 'rest', left: FIRST_REST, distance: 1, tension: 0, pulled: 0, tired: 0, pulls: 0, feinting: false, outcome: null };
+export function startTug(_kind: FishKind, _rng: () => number, easy = false): Tug {
+  return { phase: 'rest', left: FIRST_REST, distance: 1, tension: 0, pulled: 0, tired: 0, pulls: 0, feinting: false, outcome: null, easy };
 }
 
 /** The fight `ms` later, with A held (`holding`) or not. A finished fight does not change. */
@@ -92,17 +102,20 @@ export function stepTug(t: Tug, kind: FishKind, ms: number, holding: boolean, rn
   if (t.outcome) return t;
   const r = TUG[kind];
   const dt = ms / 1000;
-  const strength = r.strength * (1 - 0.55 * t.tired);
+  const strength = r.strength * (1 - 0.55 * t.tired) * (t.easy ? EASY.strength : 1);
   let { distance, tension, pulled } = t;
   if (holding && t.phase === 'pull') {
     tension += strength * dt;
     distance -= r.reel * AGAINST * dt;
   } else if (holding) {
+    tension += TIGHTEN * dt;
     distance -= r.reel * dt;
-    tension = tension < SNUG ? Math.min(SNUG, tension + 0.8 * dt) : Math.max(SNUG, tension - RELAX * dt);
+  } else if (t.phase === 'pull') {
+    // the line runs out: it tightens, but never past the ceiling while she lets it run
+    tension = tension >= CEILING ? tension : Math.min(CEILING, tension + strength * RUN * dt);
+    distance += strength * LINE_OUT * dt;
   } else {
     tension = Math.max(0, tension - RELAX * dt);
-    if (t.phase === 'pull') distance += strength * LINE_OUT * dt;
   }
   if (t.phase === 'pull') pulled += ms;
   const tired = Math.min(1, pulled / r.stamina);
@@ -114,7 +127,7 @@ export function stepTug(t: Tug, kind: FishKind, ms: number, holding: boolean, rn
   if (left > 0) return { ...base, left };
   // the next phase: a rest warns, a warning pulls (or was a feint), a pull rests
   const rest = () => ({ ...base, phase: 'rest' as const, left: between(r.rest, rng) * (1 + tired), feinting: false });
-  if (t.phase === 'rest') return { ...base, phase: 'warn', left: r.warn, feinting: rng() < r.feint };
+  if (t.phase === 'rest') return { ...base, phase: 'warn', left: r.warn * (t.easy ? EASY.warn : 1), feinting: rng() < r.feint };
   if (t.phase === 'warn' && !t.feinting) return { ...base, phase: 'pull', left: between(r.pull, rng) * (1 - 0.4 * tired), pulls: t.pulls + 1, feinting: false };
   return rest();
 }

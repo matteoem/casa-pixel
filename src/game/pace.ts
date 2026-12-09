@@ -1,9 +1,10 @@
+import { DEV_TOOLS } from '../devTools';
 /**
  * ?veloce (development only): the test scripts do not wait for the shows. Page timers run ten
  * times faster and CSS animations last a blink; the game itself (Phaser: walking) keeps its pace.
  * Imported first by main.ts.
  */
-export const FAST = import.meta.env.DEV && new URLSearchParams(window.location.search).has('veloce');
+export const FAST = DEV_TOOLS && new URLSearchParams(window.location.search).has('veloce');
 
 if (FAST) {
   const slow = { timeout: window.setTimeout.bind(window), interval: window.setInterval.bind(window) };

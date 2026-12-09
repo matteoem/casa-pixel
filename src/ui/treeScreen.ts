@@ -6,6 +6,7 @@ import { logEvent } from '../game/log';
 import { store } from '../game/store';
 import { h, type Modal, type ModalStack } from './modal';
 import { choose, think } from './overlays';
+import { DEV_TOOLS } from '../devTools';
 
 /**
  * The tree, big: the hooks on it, the box of ornaments not hung yet below. Tap an ornament in the
@@ -138,7 +139,7 @@ const near = (a: Point, b: Point, r: number) => Math.hypot(a[0] - b[0], (a[1] - 
 export function openTree(hud: HTMLElement, modals: ModalStack): Promise<void> {
   logEvent('tree', 'open');
   // development: ?albero also puts the photo balls in the box (they are known only once the content is open)
-  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('albero')) {
+  if (DEV_TOOLS && new URLSearchParams(window.location.search).has('albero')) {
     const missing = photoIds().map((id) => `foto:${id}`).filter((id) => !store.state.tree.owned.includes(id));
     if (missing.length) store.set({ ...store.state, tree: { ...store.state.tree, owned: [...store.state.tree.owned, ...missing] } });
   }

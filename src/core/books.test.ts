@@ -104,12 +104,12 @@ describe('a catch', () => {
     expect(r.coins).toBe(0);
   });
 
-  it('the piece is new 1 time out of 5: otherwise a duplicate, that becomes coins', () => {
-    expect(NEW_PIECE_CHANCE).toBe(1 / 5);
+  it('the piece is new 2 times out of 5: otherwise a duplicate, that becomes coins', () => {
+    expect(NEW_PIECE_CHANCE).toBe(2 / 5);
     const s = withPieces([allLakePieces[5] as string]);
     // first the book (0: the Indian one, where the piece is), then new or duplicate
-    expect(catchFish(s, seq(0, 0.19, 0)).got[0]?.duplicate).toBe(false);
-    const r = catchFish(s, seq(0, 0.2, 0));
+    expect(catchFish(s, seq(0, 0.39, 0)).got[0]?.duplicate).toBe(false);
+    const r = catchFish(s, seq(0, 0.4, 0));
     expect(r.got).toEqual([{ piece: allLakePieces[5], duplicate: true }]);
     expect(r.coins).toBe(DUPLICATE_COINS);
     expect(r.state.coins).toBe(s.coins + DUPLICATE_COINS);
@@ -154,10 +154,38 @@ describe('a catch', () => {
     for (const b of lakeBooks) expect(n[b.id] ?? 0, `${b.id}: ${JSON.stringify(n)}`).toBeGreaterThan(400 * 0.15);
   });
 
-  it('the first piece of a book is always new; then new 1 time out of 5', () => {
+  it('the first piece of a book is always new; then new 2 times out of 5', () => {
     const s = withPieces(['india:1:1']);
     // the dice pick the Mexican book (the 2nd of 4): she has none of it, so new (no dice for new or duplicate)
     expect(catchFish(s, seq(0.3, 0)).got[0]).toEqual({ piece: 'messico:0:0', duplicate: false });
+  });
+
+  it('a new piece goes to the page closest to done (her save on 9 Dec: 13 pieces scattered, no recipe)', () => {
+    const s = withPieces(['india:0:1', 'india:1:1', 'india:3:2', 'india:3:0']);
+    expect(catchFish(s, seq(0, 0, 0)).got[0]).toEqual({ piece: 'india:3:1', duplicate: false });
+    // a tie: the first page
+    expect(catchFish(withPieces(['india:2:0', 'india:1:2']), seq(0, 0, 0)).got[0]?.piece).toBe('india:1:0');
+  });
+
+  it('never more than 3 duplicates in a row: the 4th fish brings a new piece', () => {
+    let s = withPieces(['praga:0:0']);
+    const rng = () => 0.99; // always the last book (Prague), always "duplicate"
+    const got: boolean[] = [];
+    for (let i = 0; i < 8; i++) {
+      const r = catchFish(s, rng);
+      got.push(r.got[0]!.duplicate);
+      s = r.state;
+    }
+    expect(got).toEqual([true, true, true, false, true, true, true, false]);
+  });
+
+  it('a forced new piece from a finished book goes to a book with pieces missing', () => {
+    const s = withPieces(pieceIds('india'));
+    const forced = { ...s, books: { ...s.books, dupes: 3 } };
+    const r = catchFish(forced, seq(0, 0.99, 0));
+    expect(r.got[0]?.duplicate).toBe(false);
+    expect(r.got[0]?.piece.startsWith('india')).toBe(false);
+    expect(r.state.books.dupes).toBe(0);
   });
 
   it('everything found: all duplicates, all coins', () => {
@@ -192,7 +220,7 @@ describe('the shelf', () => {
 
 describe('the save', () => {
   it('a new game has empty books', () => {
-    expect(newState().books).toEqual({ pieces: [], casts: null, seen: [] });
+    expect(newState().books).toEqual({ pieces: [], casts: null, seen: [], dupes: 0 });
   });
 });
 

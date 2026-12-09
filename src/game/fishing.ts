@@ -21,6 +21,7 @@ import { logEvent } from './log';
 import { gameNow, now, store } from './store';
 import { dayKey } from '../core/time';
 import { castsLine } from '../core/deep';
+import { DEV_TOOLS } from '../devTools';
 
 const FISH_NAME: Record<FishKind, string> = { comune: 'Un pesce comune', noncomune: 'Un pesce non comune', raro: 'Un pesce raro ✦', leggendario: 'Un pesce leggendario ✦✦✦' };
 const AURA: Record<FishKind, string | undefined> = { comune: undefined, noncomune: 'rara', raro: 'epica', leggendario: 'leggendaria' };
@@ -116,7 +117,7 @@ export async function goFishing(): Promise<void> {
   }
   // the fish is chosen before the cast: its shadow in the water is as big as it is rare
   // dev: ?pesce=<rarità> the fish that bites, ?preso it is always caught, ?specie=<id> that species
-  const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+  const dev = DEV_TOOLS ? new URLSearchParams(window.location.search) : null;
   const forced = dev?.get('pesce') as FishKind | null | undefined;
   const species0 = FISH_SPECIES.find((x) => x.id === dev?.get('specie'));
   // the rules of 4/12 (core/draws.ts): never-caught species preferred, a missing legendary after

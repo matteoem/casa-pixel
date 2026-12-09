@@ -10,6 +10,7 @@ import { unbox } from '../ui/unbox';
 import { logEvent } from './log';
 import { runQuizWithFriend } from './quizFlows';
 import { now, store } from './store';
+import { DEV_TOOLS } from '../devTools';
 
 /**
  * The visits, as played: the bell in the afternoon, the guest waiting in the garden, the chats
@@ -23,11 +24,11 @@ export const guestSheet = (who: ContactId): string | undefined => content().gues
 
 /** Who can come: whoever has a sprite. In development `?ospite=cugina` lends his to the others. */
 export function availableGuests(): ContactId[] {
-  return CONTACTS.filter((c) => guestSheet(c) || (import.meta.env.DEV && devGuest() === c && guestSheet('lui')));
+  return CONTACTS.filter((c) => guestSheet(c) || (DEV_TOOLS && devGuest() === c && guestSheet('lui')));
 }
-const devGuest = (): string | null => (import.meta.env.DEV ? new URLSearchParams(window.location.search).get('ospite') : null);
+const devGuest = (): string | null => (DEV_TOOLS ? new URLSearchParams(window.location.search).get('ospite') : null);
 /** The sheet to draw (in development a stand-in: his). */
-export const sheetFor = (who: ContactId): string | undefined => guestSheet(who) ?? (import.meta.env.DEV ? guestSheet('lui') : undefined);
+export const sheetFor = (who: ContactId): string | undefined => guestSheet(who) ?? (DEV_TOOLS ? guestSheet('lui') : undefined);
 
 /** The name she knows them by. */
 export function guestName(who: ContactId): string {
@@ -88,7 +89,7 @@ export async function maybeVisit(): Promise<void> {
   store.set(startVisit(s, guest));
   logEvent('visit', `arrive ${guest}`);
   // development: ?dentro = already in the house; ?salta = she does not open (the message in chat)
-  const q = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+  const q = DEV_TOOLS ? new URLSearchParams(window.location.search) : null;
   if (q?.has('dentro')) {
     store.set({ ...store.state, visit: { ...store.state.visit!, stage: 'inside' } });
     return;
@@ -114,7 +115,7 @@ function finishVisit(): void {
 /** The day moves on: a guest never let in goes away in the evening, and everyone leaves at night. */
 export function watchVisits(): void {
   // development: ?via sends today's guest away at once (their goodbye in the chat)
-  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('via') && store.state.visit) queueMicrotask(finishVisit);
+  if (DEV_TOOLS && new URLSearchParams(window.location.search).has('via') && store.state.visit) queueMicrotask(finishVisit);
   store.subscribe((s) => {
     const v = s.visit;
     if (!v) return;

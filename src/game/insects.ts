@@ -16,6 +16,7 @@ import { unbox } from '../ui/unbox';
 import { chase } from './chase';
 import { logEvent } from './log';
 import { now, store } from './store';
+import { DEV_TOOLS } from '../devTools';
 
 /** The drawing of an insect (pose A), or the one of its family until it has its own. */
 export function insectImage(id: string, family: InsectFamily): string {
@@ -107,7 +108,7 @@ export async function huntInsect(id: string): Promise<void> {
     await think(hud, modals, ['Le domande non si caricano…', 'La prima volta serve internet: poi funziona anche offline.']);
     return escapes(id, sp.name, 'noquiz');
   }
-  const dev = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+  const dev = DEV_TOOLS ? new URLSearchParams(window.location.search) : null;
   const review = statsView(store.state, now(), bank.chapters).review.map((t) => t.chapter);
   const questions = buildMixed(bank, review, Math.random, need, Math.ceil(need / 2));
   let got = false;

@@ -134,7 +134,11 @@ export interface GameState {
     readonly since: string | null;
   };
   /** the Deep Waters (core/deep.ts): the deep casts of a real day, apart from the lake's 20 */
-  readonly deep: { readonly casts: { readonly day: string; readonly count: number } | null };
+  readonly deep: {
+    readonly casts: { readonly day: string; readonly count: number } | null;
+    /** fish escaped in a row in "Giro di lenza" (the name is from "Tira e molla", when it counted broken lines): from two, the next fight has a heart more (core/deep.ts) */
+    readonly snaps: number;
+  };
   /** dishes in a row made only with the cupboard basics (pasta in bianco): time to shop */
   readonly plainStreak: number;
   /** how she arranged the house (null: the default one, as in the real floor plan) */
@@ -197,7 +201,7 @@ export function markTipSeen(state: GameState, key: string): { state: GameState; 
 }
 
 export function newState(): GameState {
-  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [] }, bestiary: { fish: {}, records: {}, firstDay: {}, insects: {} }, magic: { dust: 0, portions: 0, gifted: false }, museum: { shown: [] }, insectsTaken: null, musicHeard: [], pity: { fish: 0, insects: 0, deep: 0, tiny: 0 }, insectField: null, tinyField: null, colony: { stage: 0, lastDay: null, mats: {}, picked: null }, insectNet: null, ghost: { heard: [], met: null, missed: 0, spot: null, last: null }, merchant: { week: null, fish: 0, net: 0, boxes: [], stars: [] }, netTickets: 0, boat: { stage: 0, lastDay: null, seen: false, parts: [], canal: false, bridge: false, since: null }, deep: { casts: null } };
+  return { version: 4, saveId: '', xp: 0, coins: 0, schede: [], chores: {}, readMessages: [], lastGreetingDay: null, owned: [], placed: {}, lastEventDay: null, lastMinigameDay: null, playerName: null, introDone: false, tutorialDone: false, exams: [], lastExamDay: null, quizDays: {}, dirtCleaned: null, cookXp: 0, cookBook: {}, tipsSeen: [], pantry: {}, deliveries: null, deliveriesTotal: 0, unlocked: [], calendar: newCalendar(), quizCount: { day: 1, count: 0 }, calledDay: null, practiceToday: null, bonusRecipes: [], plainStreak: 0, home: null, parcels: [], tints: [], advent: [], chatLog: [], chatQuiz: {}, chatQuizPick: {}, chatChoices: {}, streakDays: [], quizTotal: 0, streakRewards: [], fishTickets: 0, jokerGifts: [], questFish: null, trophies: [], vacuum: null, spoiledMark: null, stampSeen: null, seenPieces: [], newPieces: [], chapterRight: null, tree: { given: false, owned: [], placed: [], specials: [] }, lightsMode: 'blink', friends: {}, visit: null, lastVisit: null, books: { pieces: [], casts: null, seen: [], dupes: 0 }, bestiary: { fish: {}, records: {}, firstDay: {}, insects: {} }, magic: { dust: 0, portions: 0, gifted: false }, museum: { shown: [] }, insectsTaken: null, musicHeard: [], pity: { fish: 0, insects: 0, deep: 0, tiny: 0 }, insectField: null, tinyField: null, colony: { stage: 0, lastDay: null, mats: {}, picked: null }, insectNet: null, ghost: { heard: [], met: null, missed: 0, spot: null, last: null }, merchant: { week: null, fish: 0, net: 0, boxes: [], stars: [] }, netTickets: 0, boat: { stage: 0, lastDay: null, seen: false, parts: [], canal: false, bridge: false, since: null }, deep: { casts: null, snaps: 0 } };
 }
 
 export const MAX_ERRORS = 30;

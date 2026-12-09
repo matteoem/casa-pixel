@@ -48,8 +48,11 @@ export const LAKE_PORTAL_SPOT = { room: 'cortile', x: 7, y: 3 } as const;
 
 export const PIECES_PER_PAGE = 3;
 export const CASTS_PER_DAY = 20;
-/** a piece she does not have yet comes this often; otherwise a duplicate */
-export const NEW_PIECE_CHANCE = 1 / 5;
+/** a piece she does not have yet comes this often; otherwise a duplicate (was 1/5 until 9/12:
+ * she fished a lot and found almost nothing new) */
+export const NEW_PIECE_CHANCE = 2 / 5;
+/** after this many duplicates in a row the next fish brings a new piece */
+export const MAX_DUPLICATES = 3;
 export const DUPLICATE_COINS = 3;
 
 export type FishKind = 'comune' | 'noncomune' | 'raro' | 'leggendario';
@@ -69,6 +72,8 @@ export interface BooksState {
   readonly casts: { readonly day: string; readonly count: number } | null;
   /** pieces she already saw fill in their book (the new ones fill with a little animation, once) */
   readonly seen: readonly string[];
+  /** duplicates in a row since the last new piece (MAX_DUPLICATES caps it) */
+  readonly dupes: number;
 }
 
 const bookOf = (id: BookId): BookDef => BOOKS.find((b) => b.id === id) as BookDef;
@@ -150,17 +155,30 @@ const pageKey = (piece: string) => piece.split(':').slice(0, 2).join(':');
 /** The pieces a landed fish brings, applied: new ones kept, duplicates paid in coins. */
 export function catchFish(state: GameState, rng: () => number): Catch {
   // first the book, all the lake's alike (duplicates drawn from her pieces only kept showing the
-  // one book she had started); then in that book the piece: new now and then (always the
-  // book's first one), otherwise one she has
-  const book = pick(BOOKS.filter((b) => b.lake), rng);
-  const all = pieceIds(book.id);
-  const owned = all.filter((p) => state.books.pieces.includes(p));
-  const missing = all.filter((p) => !state.books.pieces.includes(p));
-  const fresh = missing.length > 0 && (owned.length === 0 || rng() < NEW_PIECE_CHANCE);
-  const got = [{ piece: fresh ? pick(missing, rng) : pick(owned, rng), duplicate: !fresh }];
+  // one book she had started); then new or duplicate; a new piece goes to the page closest to
+  // done (picked at random they scattered: on 9/12 she had 13 pieces and no recipe)
+  const lake = BOOKS.filter((b) => b.lake);
+  const has = (p: string) => state.books.pieces.includes(p);
+  const missingOf = (b: BookDef) => pieceIds(b.id).filter((p) => !has(p));
+  const forced = state.books.dupes >= MAX_DUPLICATES;
+  let book = pick(lake, rng);
+  const roll = rng();
+  if (forced && !missingOf(book).length) book = lake.find((b) => missingOf(b).length) ?? book;
+  const missing = missingOf(book);
+  const owned = pieceIds(book.id).filter(has);
+  const fresh = missing.length > 0 && (owned.length === 0 || forced || roll < NEW_PIECE_CHANCE);
+  const got = [{ piece: fresh ? nextPiece(missing, owned) : pick(owned, rng), duplicate: !fresh }];
   const coins = got.filter((g) => g.duplicate).length * DUPLICATE_COINS;
-  const r = addPieces({ ...state, coins: state.coins + coins }, got.filter((g) => !g.duplicate).map((g) => g.piece));
+  const counted: GameState = { ...state, coins: state.coins + coins, books: { ...state.books, dupes: fresh ? 0 : state.books.dupes + 1 } };
+  const r = addPieces(counted, got.filter((g) => !g.duplicate).map((g) => g.piece));
   return { ...r, got, coins };
+}
+
+/** The missing piece of the page with the most pieces found (ties: the first page). */
+function nextPiece(missing: readonly string[], owned: readonly string[]): string {
+  const page = (p: string) => p.split(':')[1];
+  const found = (p: string) => owned.filter((o) => page(o) === page(p)).length;
+  return missing.reduce((best, p) => (found(p) > found(best) ? p : best));
 }
 
 /** New pieces in: pages that fill open their recipe, books that fill give their prize. */

@@ -33,3 +33,20 @@ export function castsLine(s: GameState, now: Date): string {
   const lake = `Lanci ${castsLeft(s, now)}`;
   return deepOpen(s) ? `${lake} · Abissi ${deepCastsLeft(s, now)}` : lake;
 }
+
+/** fish escaped in a row after which the next "Giro di lenza" has one heart more (core/lineLoop.ts) */
+const KIND_AFTER = 2;
+
+/** The next fight has a heart more, said nowhere: two fish escaped in a row (it is a gift, it must not frustrate). */
+export function extraHeart(s: GameState): boolean {
+  return s.deep.snaps >= KIND_AFTER;
+}
+
+/**
+ * A fight ended: an escaped fish counts (in `deep.snaps`, the saved name from "Tira e molla", when
+ * it counted broken lines), a fish landed starts again from zero, letting go (null) changes nothing.
+ */
+export function afterFight(s: GameState, outcome: 'landed' | 'escaped' | null): GameState {
+  if (outcome === null) return s;
+  return { ...s, deep: { ...s.deep, snaps: outcome === 'escaped' ? s.deep.snaps + 1 : 0 } };
+}

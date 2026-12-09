@@ -186,5 +186,10 @@
   "route_out": {
     "next_owner": "project owner: try the bench ?tiraemolla on her phone for each rarity, then tune core/tug.ts",
     "reason": "Timings were only simulated and piloted headless, never felt on a phone."
+  },
+  "revision": {
+    "date": "2026-12-09",
+    "why": "Hand test 1: holding A won every common fish. First fix overshot (hand test 2): a let-go pull raised the tension to 0.9 by itself and pressing during a pull broke the line in ~30 ms. Now: reeling tightens (0.55/s), a let-go pull stops at half the meter, holding a pull needs >=400 ms to break, warnings 400-200 ms.",
+    "measured": "core/tug.test.ts, 200 seeds: a player reading the meter (lets go at the red, reels again at half, 150-400 ms late) lands 97-100%, 13-21 s; at random 0-1%; always holding 0%; doing nothing never breaks."
   }
 }

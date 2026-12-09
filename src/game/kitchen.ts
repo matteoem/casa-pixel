@@ -1,4 +1,5 @@
 import type { Recipe } from '../core/cooking';
+import { DEV_TOOLS } from '../devTools';
 
 /**
  * Starts the cooking minigame and resolves with the stars of each step (null if she left).
@@ -13,7 +14,7 @@ export function setKitchenLauncher(l: Launcher): void {
 
 /** ?stelle=N (development only): the stove skips the minigame, N stars on every step (the test pilot). */
 function fakeStars(): number | null {
-  if (!import.meta.env.DEV) return null;
+  if (!DEV_TOOLS) return null;
   const n = Number(new URLSearchParams(location.search).get('stelle'));
   return n >= 1 && n <= 3 ? n : null;
 }

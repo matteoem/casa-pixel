@@ -69,7 +69,7 @@ export class TugScene extends Phaser.Scene {
   init(data: TugData): void {
     this.req = data;
     this.rng = seeded(data.seed);
-    this.tug = startTug(data.kind, this.rng);
+    this.tug = startTug(data.kind, this.rng, Boolean(data.easy));
     this.over = false;
     this.ms = 0;
     this.peak = 0;
@@ -96,6 +96,7 @@ export class TugScene extends Phaser.Scene {
       this.ui.root.remove();
       document.getElementById('app')?.classList.remove('cooking');
       delete document.body.dataset.tira;
+      delete document.body.dataset.tensione;
     });
     input.consumeA();
     input.consumeB();
@@ -189,6 +190,7 @@ export class TugScene extends Phaser.Scene {
     const t = this.tug;
     const clock = this.time.now;
     document.body.dataset.tira = t.outcome ? 'done' : t.phase;
+    document.body.dataset.tensione = t.tension.toFixed(2);
     // the shadow: a slow sway at rest, a flick of the tail in the warning, a dart to the side in a pull
     const sway = this.calm ? 0 : Math.sin(clock / 900) * 10;
     const flick = t.phase === 'warn' && !this.calm ? (Math.floor(clock / 70) % 2 ? 2 : -2) : 0;
@@ -207,7 +209,8 @@ export class TugScene extends Phaser.Scene {
     );
     const near = Math.round((1 - t.distance) * SEGMENTS);
     this.ui.distance.replaceChildren(h('span', 'chase-label', 'vicino'), ...Array.from({ length: SEGMENTS }, (_, i) => h('span', `chase-seg${i < near ? ' on near' : ''}`)));
-    const hint = t.phase === 'pull' ? 'Tira! Molla A' : t.phase === 'warn' ? 'Sta per tirare…' : 'Tieni premuto A: riavvolgi';
+    // the rule, never the move of the moment (9/12): she reads the line, the hint does not play for her
+    const hint = t.phase === 'pull' ? 'Tira!' : t.phase === 'warn' ? 'Sta per tirare…' : 'A: riavvolgi · occhio alla tensione';
     this.ui.hint.textContent = `${hint} · ${castsLine(store.state, now())}`;
     this.ui.hint.className = `tug-hint ${t.phase}`;
   }

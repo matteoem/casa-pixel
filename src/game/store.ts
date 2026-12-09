@@ -10,6 +10,7 @@ import { unlockEverything } from '../core/debug';
 import { claimTree, ORNAMENTS } from '../core/ornaments';
 import { POINTS } from '../core/visits';
 import { dayKey, dayNumber } from '../core/time';
+import { DEV_TOOLS } from '../devTools';
 
 /**
  * The single source of truth at runtime: current state, saved on every change, observable by
@@ -42,7 +43,7 @@ class Store {
     this.current = r.state;
     this.loaded = { source: r.source, ...(r.problem ? { problem: r.problem } : {}) };
     // dev only: ?monetine=N to try the shop without grinding (absent from the published build)
-    if (import.meta.env.DEV) {
+    if (DEV_TOOLS) {
       const coins = new URLSearchParams(window.location.search).get('monetine');
       if (coins && /^\d+$/.test(coins)) this.current = { ...this.current, coins: Number(coins) };
       // ?sblocca: every recipe, app and ingredient, to test the cooking and the sounds directly
@@ -219,7 +220,7 @@ export function now(): Date {
   const forced = new URLSearchParams(window.location.search).get('ora');
   if (forced !== null && /^\d{1,2}$/.test(forced)) d.setHours(Number(forced), 0, 0, 0);
   // dev only: ?data=2026-12-03 to try the advent calendar (and anything else tied to a date)
-  const date = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('data') : null;
+  const date = DEV_TOOLS ? new URLSearchParams(window.location.search).get('data') : null;
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     const [y, m, dd] = date.split('-').map(Number) as [number, number, number];
     d.setFullYear(y, m - 1, dd);

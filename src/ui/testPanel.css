@@ -1,0 +1,92 @@
+/* ---------- test panel (dev server and `npm run prova` only: ui/testPanel.ts) ---------- */
+
+.test-panel-open {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: calc(env(safe-area-inset-left) + 10px);
+  min-width: 48px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 3px solid var(--plum);
+  background: var(--gold);
+  color: var(--ink);
+  font: 18px 'Jersey 15', monospace;
+  z-index: 30; /* above the veils (20): reachable even with a dialog open */
+  opacity: 0.85;
+}
+
+.test-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(24, 20, 37, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.test-panel[hidden] {
+  display: none;
+}
+
+.test-panel-box {
+  width: min(94vw, 760px);
+  max-height: 92vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--paper-light);
+  border: 3px solid var(--plum);
+  border-radius: 12px;
+  padding: 8px 12px 12px;
+  color: var(--ink);
+  font: 18px 'Jersey 15', monospace;
+  touch-action: pan-y;
+}
+
+.test-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 22px;
+}
+
+.test-panel h3 {
+  margin: 8px 0 4px;
+  font-size: 18px;
+  font-weight: normal;
+  color: var(--wood-dark);
+}
+
+.test-panel-now {
+  margin: 2px 0 4px;
+  font-size: 15px;
+  word-break: break-all;
+}
+
+.test-panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.test-panel button,
+.test-panel-date {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 2px solid var(--plum);
+  background: var(--paper);
+  color: var(--ink);
+  font: 18px 'Jersey 15', monospace;
+}
+
+.test-panel button:active {
+  background: var(--gold);
+}
+
+.test-panel button.danger {
+  background: var(--todo);
+  color: var(--paper-light);
+}

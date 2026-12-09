@@ -1,4 +1,5 @@
 import { h } from './modal';
+import { PROVA } from '../devTools';
 
 /**
  * "Install the app" guide, shown when the game is opened in a phone's browser instead of from
@@ -38,6 +39,8 @@ function isIOS(): boolean {
 
 /** Shows the guide if needed; resolves when she chooses to play here anyway (or installs). */
 export function installGuideIfNeeded(root: HTMLElement): Promise<void> {
+  // the test build is tried in the browser, never installed (it has no offline copy either)
+  if (PROVA) return Promise.resolve();
   let dismissed = false;
   try {
     dismissed = window.sessionStorage.getItem(DISMISS_KEY) === '1';

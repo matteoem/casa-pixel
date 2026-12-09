@@ -46,7 +46,7 @@ import { partAt } from '../core/boat';
 import { BOAT_LINES } from '../content/boat';
 import { deepOpen } from '../core/deep';
 import { goDeepFishing } from '../game/deepFishing';
-import { setTugLauncher, type TugResult } from '../game/tug';
+import { setLineLauncher, type LineResult } from '../game/lineFight';
 import { think } from '../ui/overlays';
 import { BoatStage } from './boatStage';
 import { BRIDGE_DEPTH, drawBridge, drawDeep, drawMouth } from './waterways';
@@ -78,6 +78,7 @@ import { ALL_INSECTS } from '../content/insects';
 import { huntInsect, FIELD_HALO, fieldTexture, insectTexture } from '../game/insects';
 import { mealDue } from '../core/calendar';
 import { butterflies, clothes, cloudShadows, fireflies, flame, floatOnWater, grassTuft, ivy, nightGlass, ripples, steam, sunPatch, swirl, waterGlints, wind, type Ambience, type Swayer } from './ambience';
+import { DEV_TOOLS } from '../devTools';
 import type { Door, Placement, RoomDef, RoomId } from '../world/types';
 
 const STEP_MS = 170;
@@ -335,14 +336,14 @@ export class HouseScene extends Phaser.Scene {
           });
         }),
     );
-    // the deep-water minigame ("Tira e molla"), the same way
-    setTugLauncher(
+    // the deep-water minigame ("Giro di lenza"), the same way
+    setLineLauncher(
       (req) =>
         new Promise((resolve) => {
           this.scene.pause();
-          this.scene.launch('Tug', {
+          this.scene.launch('Line', {
             ...req,
-            onDone: (r: TugResult) => {
+            onDone: (r: LineResult) => {
               this.scene.resume();
               resolve(r);
             },
@@ -708,7 +709,7 @@ export class HouseScene extends Phaser.Scene {
     const w = this.worldOf(MERCHANT_SPOT.x, MERCHANT_SPOT.y);
     // until his drawing exists, in development only, a stand-in (the ghost's frame, warmed up)
     const real = this.textures.exists('merchant');
-    if (!real && !import.meta.env.DEV) return;
+    if (!real && !DEV_TOOLS) return;
     const s = real ? this.add.sprite(w.x, w.y, 'merchant', 0) : this.add.sprite(w.x, w.y, GHOST_SHEET_KEY, 0).setTint(0xc08050);
     s.setOrigin(0.5, 1).setDepth(w.y + 0.1);
     if (real) {

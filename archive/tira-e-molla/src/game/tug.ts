@@ -14,6 +14,8 @@ export interface TugResult {
 export interface TugRequest {
   readonly kind: FishKind;
   readonly seed: number;
+  /** the kinder fight, after two broken lines in a row (core/deep.ts kinderTug) */
+  readonly easy?: boolean;
   /** the test bench (?tiraemolla): at the end the numbers, A plays it again, B leaves */
   readonly bench?: boolean;
 }

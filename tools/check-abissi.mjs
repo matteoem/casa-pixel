@@ -1,7 +1,7 @@
 // The boat and the Deep Waters (8/12; needs `npm run dev`): the trawler at the pier, she boards it,
 // sails north under the bridge and up the canal into the Deep Waters; the fog on the sides
-// stops it; by a fishing spot one deep cast, "Tira e molla" played for real
-// (A held while the fish rests, let go when it warns or pulls), the quizzes, the fish in the
+// stops it; by a fishing spot one deep cast, "Giro di lenza" played for real with the keys
+// (squares drawn round the fish with A held, let go when it is about to dash), the quizzes, the fish in the
 // Bestiario (save) among the deep ones; back down the canal to the lake and off at the pier.
 // Screenshots of the bridge (before, under, after) in tools/_shots/ponte-*.png.
 //   node tools/check-abissi.mjs
@@ -65,7 +65,7 @@ await st(() => window.__casa.place(24, 9, 'up'));
 await page.waitForTimeout(300);
 await d.run('shot abissi-isola');
 
-// a deep cast by a fishing spot, "Tira e molla" played by the rules
+// a deep cast by a fishing spot, "Giro di lenza" played by the rules
 const before = await st(() => {
   const s = window.__casa.store.state;
   return { deep: s.deep.casts?.count ?? 0, lake: s.books.casts?.count ?? 0, quiz: s.quizTotal ?? 0 };
@@ -74,27 +74,69 @@ await st(() => window.__casa.place(17, 29, 'left'));
 await page.waitForTimeout(300);
 await d.run('shot abissi-posto');
 await st(() => {
-  // A held while it rests, let go when it warns or pulls
-  window.__tira = setInterval(() => {
-    const phase = document.body.dataset.tira;
-    const want = phase === 'rest';
-    if (want !== Boolean(window.__holding)) {
-      window.__holding = want;
-      window.dispatchEvent(new KeyboardEvent(want ? 'keydown' : 'keyup', { code: 'KeyZ' }));
+  // played as she should (9/12), with the keys like on a PC: the tip goes to a corner of a square
+  // round the fish with A up, then A held round the square (a loop), again and again; A up while
+  // the fish is not just swimming (data-lenza: swim|tell|dash|bubbles|under; a common fish, no hazards).
+  // data-pesce and data-punta say where the fish and the tip are, in game pixels; data-barra the bar.
+  const R = 20;
+  const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+  const held = { KeyZ: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+  const hold = (code, on) => {
+    if (held[code] !== on) {
+      held[code] = on;
+      key(code, on);
     }
-  }, 30);
+  };
+  const arrow = (code) => ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].forEach((c) => hold(c, c === code));
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  let corner = 0;
+  let drawing = false;
+  window.__lenza = setInterval(() => {
+    const phase = document.body.dataset.lenza;
+    if (!phase || phase === 'done') return;
+    // the first deep cast is the tutorial: he stops the fight to explain; hands off, read on
+    const lesson = document.querySelector('.veil-thought');
+    if (lesson) {
+      drawing = false;
+      corner = 0;
+      hold('KeyZ', false);
+      arrow(null);
+      return lesson.click();
+    }
+    const [fx, fy] = document.body.dataset.pesce.split(',').map(Number);
+    const [tx, ty] = document.body.dataset.punta.split(',').map(Number);
+    if (phase !== 'swim') {
+      drawing = false;
+      corner = 0;
+      hold('KeyZ', false);
+      return arrow(null);
+    }
+    const [cx, cy] = corners[corner];
+    const gx = fx + cx * R;
+    const gy = fy + cy * R;
+    if (Math.abs(gx - tx) <= 2 && Math.abs(gy - ty) <= 2) {
+      // at the corner: from the first one on, round the square with A held
+      drawing = true;
+      corner = (corner + 1) % 4;
+    }
+    hold('KeyZ', drawing);
+    arrow(Math.abs(gx - tx) > 2 ? (gx > tx ? 'ArrowRight' : 'ArrowLeft') : Math.abs(gy - ty) > 2 ? (gy > ty ? 'ArrowDown' : 'ArrowUp') : null);
+  }, 25);
 });
 await d.run('key A');
-const started = await page.waitForFunction(() => document.body.dataset.tira, null, { timeout: 8000 }).then(() => true, () => false);
-check(d, started, 'Tira e molla comincia');
-await page.waitForTimeout(2500);
-await d.run('shot tiraemolla');
-const ended = await page.waitForFunction(() => window.__casa.log().some((e) => e.k === 'deep' && /^(landed|snapped|let go)/.test(e.d)), null, { timeout: 60000 }).then(() => true, () => false);
+const started = await page.waitForFunction(() => document.body.dataset.lenza, null, { timeout: 8000 }).then(() => true, () => false);
+check(d, started, 'Giro di lenza comincia');
+await page.waitForTimeout(1500);
+await d.run('shot giro-di-lenza');
+const ended = await page.waitForFunction(() => window.__casa.log().some((e) => e.k === 'deep' && /^(landed|escaped|let go)/.test(e.d)), null, { timeout: 60000 }).then(() => true, () => false);
 await st(() => {
-  clearInterval(window.__tira);
-  if (window.__holding) window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyZ' }));
+  clearInterval(window.__lenza);
+  for (const code of ['KeyZ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
 });
-check(d, ended && (await log('deep')).some((x) => x.startsWith('landed')), `tirato su, la lenza intera: ${(await log('deep')).join(', ')}`);
+check(d, ended && (await log('deep')).some((x) => x.startsWith('landed')), `stancato coi giri e tirato su: ${(await log('deep')).join(', ')}`);
+const lessons = (await log('deep')).filter((x) => x.startsWith('lesson'));
+check(d, lessons.includes('lesson start') && lessons.includes('lesson loop'), `il primo lancio profondo insegna: ${lessons.join(', ')}`);
+check(d, await st(() => window.__casa.store.state.tipsSeen.includes('lenza')), 'tutorial della lenza segnato come visto');
 for (let i = 0; i < 40 && !(await has(page, '.veil-quiz')); i++) {
   await page.keyboard.press('KeyZ', { delay: 50 });
   await page.waitForTimeout(150);

@@ -3,13 +3,14 @@ import { services } from '../services';
 import { think } from '../ui/overlays';
 import { logEvent } from './log';
 import { store } from './store';
+import { DEV_TOOLS } from '../devTools';
 
 /**
  * She came to the lake: is the ghost there, and on which spot (world/lake.ts GHOST_SPOTS)? Decided
  * once per visit (core/lakeGhost.ts); dev: ?fantasma makes him come every visit.
  */
 export function ghostOnArrival(): number | null {
-  const dev = import.meta.env.DEV && new URLSearchParams(window.location.search).has('fantasma');
+  const dev = DEV_TOOLS && new URLSearchParams(window.location.search).has('fantasma');
   const s = dev ? { ...store.state, ghost: { ...store.state.ghost, met: null, missed: 99 } } : store.state;
   const v = ghostVisit(s, Math.random);
   if (v.state !== s) store.set(dev ? { ...v.state, ghost: { ...v.state.ghost, missed: 0 } } : v.state);

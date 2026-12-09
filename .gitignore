@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-prova/
 coverage/
 *.log
 .DS_Store

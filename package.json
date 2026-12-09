@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "prova": "tsc --noEmit && vite build --mode prova --outDir dist-prova --emptyOutDir && node tools/deploy-prova.mjs",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

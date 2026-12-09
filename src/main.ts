@@ -1,5 +1,7 @@
+// first: in the test build the saves get their own keys before any module reads them
+import './prova/install';
 import { watchLake } from './game/fishing';
-import './game/pace';
+import { FAST } from './game/pace';
 import '@fontsource/jersey-15/400.css';
 import { installErrorLog, logEvent, readLog } from './game/log';
 import { maybeVisit, meetGuest, watchVisits } from './game/visits';
@@ -25,8 +27,8 @@ import { HouseScene } from './scenes/HouseScene';
 import { KitchenScene } from './scenes/KitchenScene';
 import { ChaseScene } from './scenes/ChaseScene';
 import { chase } from './game/chase';
-import { TugScene } from './scenes/TugScene';
-import { tug } from './game/tug';
+import { LineScene } from './scenes/LineScene';
+import { lineFight } from './game/lineFight';
 import { FISH, type FishKind } from './core/books';
 import { ALL_INSECTS, fieldOf, INSECTS } from './content/insects';
 import { materialsOut } from './core/colony';
@@ -51,6 +53,7 @@ import { captureInstallPrompt, installGuideIfNeeded } from './ui/install';
 
 captureInstallPrompt();
 import { Phone } from './ui/phone';
+import { DEV_TOOLS, PROVA } from './devTools';
 
 // every JavaScript error goes in the event log, from the very start
 installErrorLog();
@@ -159,6 +162,10 @@ function announceUnlocks(): void {
   services().toast(`Novità: ${labels.join(', ')}!`);
 }
 mountControls(app, input);
+// the test panel: dev server and test build only, not under the test pilot (?veloce: its screenshots
+// stay as they were). The condition is spelled out instead of DEV_TOOLS because only a literal lets
+// the published build drop the import, code and styles
+if ((import.meta.env.DEV || import.meta.env.MODE === 'prova') && !FAST) void import('./ui/testPanel').then((m) => m.mountTestPanel(app));
 bindKeyboard(input);
 
 const game = new Phaser.Game({
@@ -172,14 +179,14 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, HouseScene, KitchenScene, ChaseScene, TugScene],
+  scene: [BootScene, HouseScene, KitchenScene, ChaseScene, LineScene],
 });
 
 game.events.once(Phaser.Core.Events.READY, () => trackCanvas(app, hud, game.canvas));
 
 // ?retino=comune|noncomune|raro|leggendario[&specie=<id>][&riva=0-5] (development only): the
 // insect minigame's test bench, straight away (once nothing else is on screen), again and again
-if (import.meta.env.DEV) {
+if (DEV_TOOLS) {
   const q = new URLSearchParams(location.search);
   const kind = q.get('retino');
   if (kind) {
@@ -201,29 +208,33 @@ if (import.meta.env.DEV) {
   }
 }
 
-// ?tiraemolla=comune|noncomune|raro|leggendario (development only): the deep-water minigame's
-// test bench ("Tira e molla"), straight away once nothing else is on screen, again and again
-if (import.meta.env.DEV) {
-  const kind = new URLSearchParams(location.search).get('tiraemolla') as FishKind | null;
+// ?lenza=comune|noncomune|raro|leggendario|tutorial (development only): the deep-water minigame's
+// test bench ("Giro di lenza"), straight away once nothing else is on screen, again and again;
+// `tutorial` is the first deep cast's (a rare fish, explained as it goes)
+if (DEV_TOOLS) {
+  const asked = new URLSearchParams(location.search).get('lenza');
+  const tutorial = asked === 'tutorial';
+  const kind = (tutorial ? 'raro' : asked) as FishKind | null;
   if (kind && kind in FISH) {
     const ready = () => (window as unknown as { __casa?: { idle(): boolean } }).__casa?.idle() && game.scene.isActive('House');
     let quiet = 0;
     const go = () => {
       quiet = ready() ? quiet + 1 : 0;
       if (quiet < 7) return void setTimeout(go, 300);
-      void tug({ kind, seed: Math.floor(Math.random() * 100000), bench: true });
+      void lineFight({ kind, seed: Math.floor(Math.random() * 100000), bench: true, tutorial });
     };
     setTimeout(go, 800);
   }
 }
 
 // offline support once installed (production build only: in dev it would cache stale modules)
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// (not in the test build either: it would keep serving the previous test after a new deploy)
+if (import.meta.env.PROD && !PROVA && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
 // dev only: lets the headless checks inspect the audio
-if (import.meta.env.DEV) {
+if (DEV_TOOLS) {
   (window as unknown as { __casa: unknown }).__casa = {
     music,
     game,

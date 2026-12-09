@@ -6,6 +6,7 @@
  * (content/colony.ts).
  */
 import { furnitureDataUrl } from '../art/textures';
+import { hasSprite, spriteUrl } from '../art/sprites';
 import type { PieceSprite } from '../art/furniture';
 import { sfx } from '../audio/sfx';
 import { COLONY_DONE, COLONY_LOOK, COLONY_STAGE_NAMES, ELDER_DONE, ELDER_NEWS, ELDER_STORY, ELDER_TOMORROW, elderAsks, ISLAND_LINES, MATERIAL_WORDS } from '../content/colony';
@@ -22,10 +23,11 @@ const me = (lines: readonly string[]) => {
   const { hud, modals } = services();
   return think(hud, modals, lines);
 };
-/** the Decana speaks like the ants of the museum's entrance: her little figure as her face */
+/** the Decana speaks like the ants of the museum's entrance: her portrait, her little figure if it is missing */
 const elder = (lines: readonly string[]) => {
   const { hud, modals } = services();
-  return think(hud, modals, lines, furnitureDataUrl('gen:antElder' as PieceSprite));
+  const face = hasSprite('ui', 'portrait-ant-decana') ? spriteUrl('ui', 'portrait-ant-decana') : furnitureDataUrl('gen:antElder' as PieceSprite);
+  return think(hud, modals, lines, face);
 };
 
 /** "2 semi e 1 rametto" */

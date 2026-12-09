@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEEP_SPECIES, FISH_SPECIES } from '../content/fish';
 import { bestiaryView, drawCatch, drawSize, recordCatch } from './bestiary';
 import { cast, castsLeft, CASTS_PER_DAY, type FishKind } from './books';
-import { castsLine, DEEP_CASTS_PER_DAY, deepCast, deepCastsLeft, deepOpen } from './deep';
+import { afterFight, castsLine, DEEP_CASTS_PER_DAY, deepCast, deepCastsLeft, deepOpen, extraHeart } from './deep';
 import { LEGEND_PITY } from './draws';
 import { migrate } from './saves';
 import { newState, type GameState } from './state';
@@ -43,8 +43,28 @@ describe('the deep casts', () => {
     delete old.deep;
     delete old.pity.deep;
     const m = migrate(old);
-    expect(m.deep).toEqual({ casts: null });
+    expect(m.deep).toEqual({ casts: null, snaps: 0 });
     expect(m.pity.deep).toBe(0);
+  });
+});
+
+describe('the extra heart after two fish escaped (9/12)', () => {
+  it('counts the fish escaped in a row: a landed fish starts again from zero, letting go changes nothing', () => {
+    let s = newState();
+    expect(extraHeart(s)).toBe(false);
+    s = afterFight(s, 'escaped');
+    expect(extraHeart(s)).toBe(false);
+    s = afterFight(afterFight(s, null), 'escaped');
+    expect(s.deep.snaps).toBe(2);
+    expect(extraHeart(s)).toBe(true);
+    s = afterFight(s, 'landed');
+    expect(s.deep.snaps).toBe(0);
+    expect(extraHeart(s)).toBe(false);
+  });
+  it('an older save opens with no fish escaped', () => {
+    const old = JSON.parse(JSON.stringify(newState()));
+    delete old.deep.snaps;
+    expect(migrate(old).deep.snaps).toBe(0);
   });
 });
 

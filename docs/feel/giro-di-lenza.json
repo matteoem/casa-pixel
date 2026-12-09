@@ -1,0 +1,197 @@
+{
+  "contract_version": 1,
+  "mechanic": {
+    "name": "Giro di lenza: tiring a deep-water fish by drawing loops round it",
+    "build": "main, working tree of 9 Dec 2026, v2 (frantic: fast fish, a bar, a behaviour per rarity); replaces Tira e molla, archived in archive/tira-e-molla/",
+    "scene": "Line scene over the Deep Waters, launched by A beside a fishing spot; test bench ?lenza=comune|noncomune|raro|leggendario",
+    "target_devices": [
+      "phone in landscape, touch (a finger held on the screen draws the line)",
+      "desktop browser, keyboard (arrows move the tip, Z = A held draws, X = B lets it go)"
+    ],
+    "network_state": "offline single-player, local save",
+    "camera": "fixed 272x176 screen, pixel-perfect; the micro-shake moves only the scene camera"
+  },
+  "goal": "Pressure like a capture-styler game, but fair: the fish really swim, any closed shape round them fills the bar, and everything that breaks the line (a dash, a whirlpool, a wave) is shown before it bites. Looking wins; a blind strategy (scribbles, loops that ignore the attacks) does not. No timer: doing nothing loses nothing.",
+  "baseline": {
+    "capture": "v1 (fixed loop counts, slow fish, maximum loop area) played by the developer on 9/12: too slow and 'Troppo largo' felt fussy. v2 measured on the model alone (core/lineLoop.test.ts, simulated players at 16 ms steps, 100 seeds) and on the pilot drawing squares round a common fish with the keys (tools/check-abissi.mjs).",
+    "observations": [
+      "ATTENTA (rings 24-32 px following the fish, 0.65-0.85 s each, everything seen 150-400 ms late): common 100% in ~11 s, uncommon 100% ~16 s, rare 100% ~22 s, legendary 81% ~42 s.",
+      "VELOCE (no lag, 0.45 s rings): the quickest common fight 6.0 s.",
+      "Looping without minding attacks and hazards: uncommon 58%, rare 41%, legendary 11%.",
+      "Huge rings round the whole water: common 89% (no area limit any more), uncommon 35%, rare 29%, legendary 2%.",
+      "SCARABOCCHI A CASO: 0% everywhere; FERMA: nothing happens, no heart lost."
+    ],
+    "measured_stages": [
+      "simulation decision",
+      "trusted state change"
+    ],
+    "inferred_stages": [
+      "player intent",
+      "input",
+      "rendered response",
+      "feedback channels",
+      "recovery"
+    ]
+  },
+  "response_chain": [
+    {
+      "stage": "intent",
+      "owner": "player",
+      "evidence": "The hint at the bottom states the rule, never the move: 'Giragli intorno · non farti toccare la lenza' (the rare one: 'Giragli intorno · lenza lontana da lui e dai vortici'; the legendary: 'Giragli intorno · lenza lontana da lui, vortici e onde').",
+      "status": "inferred"
+    },
+    {
+      "stage": "input",
+      "owner": "scenes/LineScene.ts",
+      "evidence": "A pointer down gives the tip; otherwise A held with the D-pad moving the tip at 200 px/s. Lifting the finger takes the line away. B lets the fish go.",
+      "status": "inferred"
+    },
+    {
+      "stage": "simulation",
+      "owner": "core/lineLoop.ts stepLoop",
+      "evidence": "Pure step, dt capped at 50 ms: the fish swims (and shies from the line ahead and from whirlpools), tells and dashes (aimed at the line, but for the common fish), dives, hazards are shown then bite; the line fades per point after 1.5 s; a loop closes wherever the line crosses itself and counts if it holds the fish; the bar fills, drains after 1 s without loops (not during an attack), drops on a broken line.",
+      "status": "measured"
+    },
+    {
+      "stage": "state",
+      "owner": "core/deep.ts and core/bestiary.ts",
+      "evidence": "check-abissi reads the save: one deep cast counted apart from the lake's, quizzes counted, the deep species in bestiary.fish; deep.snaps counts fish escaped in a row.",
+      "status": "measured"
+    },
+    {
+      "stage": "render",
+      "owner": "scenes/LineScene.ts",
+      "evidence": "Shadow drawn pixel by pixel along its heading, sized by rarity; the line in whole pixels, fainter as it ages; whirlpools and waves in teal and foam, their warning in amber; screenshots tools/_shots/giro-di-lenza.png, lenza-vortice.png, lenza-onda.png, lenza-bolle.png.",
+      "status": "inferred"
+    },
+    {
+      "stage": "feedback",
+      "owner": "LineScene, sfx, line-hint and meters",
+      "evidence": "Loop: outlined in gold, a gold ring, a tick, the bar grows. Tell: the fish almost stops, tail flicks, ripples in the rarity colour. Dash: splash sound and ring. Dive: bubbles and the shadow fading, then nothing, then a splash elsewhere. Hazard: a whoosh when it appears, amber warning (dashed ring, blinking foam on the edge), then teal. Rage: banner 'Si infuria!', shake, the bar and the fish's edge turn gold-red. Broken line: sound, ring, shake, a heart emptied, the bar drops.",
+      "status": "inferred"
+    },
+    {
+      "stage": "recovery",
+      "owner": "LineScene.end and SHUTDOWN",
+      "evidence": "Every outcome shows a banner for 1.1 s, then stops the scene; HUD, the data-lenza/pesce/punta/barra/cuori/pericoli/furia attributes and the 'cooking' class are removed on shutdown; the house resumes. After a broken line 0.9 s in which nothing can break it again.",
+      "status": "inferred"
+    }
+  ],
+  "primary_hypothesis": {
+    "weak_link": "impact recognition: seeing an attack or a hazard coming in time to lift the finger, on a small screen with a fast fish",
+    "problem": "Fast, frantic fights are only fair if every way to lose is announced and losing time is the cost of caution, not of bad luck.",
+    "change": "Every line-breaker is telegraphed (tell 420-600 ms, bubbles 700 ms, hazards 900 ms); the swimming fish shies away from the line, so only an attack breaks it; the bar does not drain during an attack, so lifting then is free.",
+    "expected_signal": "She loses hearts mostly on the legendary, after it rages; common and uncommon fish feel lively but safe.",
+    "falsifier": "On her phone she loses hearts without seeing why, or the finger hides the tell; or a common fight lasts much longer than ~10 s.",
+    "competing_explanation": "The finger covers the fish on a small screen; the fade (1.5 s) may be short for a finger chasing a fast fish. Tune FADE_MS, speeds and tells in core/lineLoop.ts on the bench."
+  },
+  "event_channels": [
+    {
+      "event": "loop counted",
+      "importance": "high",
+      "channels": ["the loop outlined in gold", "gold ring on the fish", "tick sound", "the bar grows"],
+      "necessary_information": "That loop worked.",
+      "accessibility_alternative": "The bar has its label 'vicino'; colour is never the only signal."
+    },
+    {
+      "event": "tell before a dash",
+      "importance": "high",
+      "channels": ["the fish almost stops and flicks its tail", "ripples in the rarity colour every 160 ms", "the shadow's edge brightens"],
+      "necessary_information": "Lift the finger: it is about to dash (at the line).",
+      "accessibility_alternative": "With 'Meno animazioni' the flick and ripples stay (they are the information); only idle sway and shake go."
+    },
+    {
+      "event": "dive (rare)",
+      "importance": "routine",
+      "channels": ["bubbles rising", "the shadow fading", "a foam ring where it went under", "a splash where it comes up"],
+      "necessary_information": "It is going under: nothing to loop until it comes up elsewhere.",
+      "accessibility_alternative": "Shape and sound; nothing is lost while it is under."
+    },
+    {
+      "event": "hazard (legendary)",
+      "importance": "high",
+      "channels": ["whoosh sound", "amber warning: dashed ring or blinking foam on the edge, 0.9 s", "then a teal whirlpool or a wave of foam across the water"],
+      "necessary_information": "Keep the line off it once it bites.",
+      "accessibility_alternative": "Amber then teal plus shape (dashed, solid, moving): not colour alone."
+    },
+    {
+      "event": "rage (legendary at half bar)",
+      "importance": "high",
+      "channels": ["banner 'Si infuria!'", "splash sound", "micro-shake", "bar, hint border and the fish's edge in gold-red"],
+      "necessary_information": "From now on faster and more often.",
+      "accessibility_alternative": "The banner says it in words."
+    },
+    {
+      "event": "line broken",
+      "importance": "high",
+      "channels": ["cancel sound", "ring on the fish", "micro-shake 1.5 px, 220 ms", "a heart emptied", "the bar drops", "the line gone"],
+      "necessary_information": "A heart less, and some of the bar.",
+      "accessibility_alternative": "With 'Meno animazioni' no shake and no pop; the sound, ring, hearts and bar remain."
+    },
+    {
+      "event": "landed / escaped",
+      "importance": "high",
+      "channels": ["banner 'Preso!' or 'È scappato…'", "sound", "the shadow fades when it escapes"],
+      "necessary_information": "How it ended; then the quizzes, or a thought that says the cast is spent.",
+      "accessibility_alternative": "The banner and the following thought say it in words."
+    }
+  ],
+  "safety": {
+    "simulation_truth": "The fight is decided only by core/lineLoop.ts; flashes, ripples, foam and shake are presentation. The deep casts (6 a day), the quiz cost by rarity, pieces and saves follow the lake's rules.",
+    "input_policy": "A finger anywhere, or A held with the D-pad, draws; B lets the fish go. No timer: doing nothing loses nothing (the bar stays empty, the hazards only break a line).",
+    "return_to_rest": "The camera shake ends by itself; the scene is stopped after every outcome and removes its HUD and body attributes.",
+    "multiplayer_authority": "Not applicable: single-player, local save."
+  },
+  "accessibility": {
+    "settings": [
+      {
+        "control": "Impostazioni > Schermo > Animazioni: meno",
+        "affected_channels": ["camera motion", "idle tail sway", "whirlpool turning and wave wobble", "meter pop"],
+        "behavior": "No micro-shake, no idle sway, still whirlpools and waves, no pop; tells, warnings, flashes, hint, meters and sounds unchanged.",
+        "persistence": "Per device in localStorage (casa:movimento); it follows the phone's reduce-motion setting until chosen."
+      }
+    ],
+    "redundant_signals": "Bar and hearts are labelled meters; rage is in words; every event has a sound and a shape, never colour alone."
+  },
+  "comparison": {
+    "control": "The model alone, simulated (core/lineLoop.test.ts).",
+    "variant": "The scene played by the pilot with keys, squares of 40 px round a common fish, A up whenever the fish is not just swimming (tools/check-abissi.mjs).",
+    "matched_conditions": [
+      "same core/lineLoop.ts numbers",
+      "same phone-landscape viewport as the other checks",
+      "a common fish (?pesce=comune) in the check"
+    ],
+    "repetition_basis": "check-abissi on every run; the bench ?lenza=leggendario (or another rarity) for hand tuning, A again with a new seed.",
+    "acceptance": [
+      "core/lineLoop.test.ts green: ATTENTA wins and takes as long as planned per rarity (common >= 97% in 8-12 s, uncommon >= 90% in 12-20 s, rare >= 85% in 18-28 s, legendary >= 75% in 30-45 s); the quickest hand needs >= 5.5 s for a common fish; ignoring attacks <= 50% rare, <= 40% legendary; scribbles 0%; doing nothing loses nothing.",
+      "check-abissi green: landed by loops, quizzes, the deep fish in the save.",
+      "With 'Meno animazioni' there is no shake and the tells and warnings still read."
+    ]
+  },
+  "performance": {
+    "budgets": "No budget is set yet (Art Bible §8).",
+    "basis": "One background image; the shadow redrawn a frame (at most ~34x34 pixel tests); the line at most ~1.5 s of points in three layers; hazards a few hundred 1-px rects.",
+    "measurement": "Not measured on her phone yet."
+  },
+  "decisions": [
+    {
+      "decision": "v2 (9/12, approved by the developer after playing v1): any closed shape counts, no area limit; a bar that fills per loop and drains; fast fish; a behaviour per rarity (dash; zig-zag and double dash; dive; boss with whirlpools, waves and rage at half bar); 3 hearts plus the hidden extra one after two escapes.",
+      "basis": "Decided with the project owner on 9 Dec 2026.",
+      "owner": "project owner"
+    },
+    {
+      "decision": "Swimming fish shy away from the line and from whirlpools; the bar does not drain during an attack; dashes of the non-common fish aim at the line.",
+      "basis": "Claude, from the simulation: without shyness a ring round a fast fish broke on its own (attentive player 0-5%), without aiming ignoring the attacks still won the rare fish.",
+      "owner": "Claude, pending the project owner"
+    },
+    {
+      "decision": "Starting numbers in LINE_LOOP (gain, drain, speeds, tells, hazards).",
+      "basis": "Tuned only on simulated players; to be tuned by playing.",
+      "owner": "Claude, pending the project owner"
+    }
+  ],
+  "route_out": {
+    "next_owner": "project owner: try ?lenza for each rarity with a finger on the phone, then tune core/lineLoop.ts",
+    "reason": "Only simulated and piloted with keys headless; a finger on a phone never tried. Known risk: huge rings round the whole water win 89% of common fish (no area limit, by decision)."
+  }
+}
