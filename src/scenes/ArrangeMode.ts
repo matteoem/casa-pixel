@@ -33,6 +33,7 @@ const WHY: Record<PlacementProblem, string> = {
   blocca: 'Così blocchi il passaggio.',
   muro: 'Va appoggiato al muro di fondo.',
   sopra: 'Va sopra un mobile: un tavolo, un comodino, una credenza.',
+  stanza: 'Questo va dentro casa.',
 };
 
 /**

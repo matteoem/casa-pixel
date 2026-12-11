@@ -41,13 +41,13 @@ describe('trophies', () => {
     const again = check({ ...s, quizTotal: 600 }).state;
     expect(homeOf(again.home, ROOMS).placed.filter((p) => p.sprite === 'gen:portal0')).toHaveLength(1);
   });
-  it('fourteen everyday trophies, each with its own drawing, and eleven hard ones: a pedestal each', () => {
+  it('fifteen everyday trophies, each with its own drawing, and twelve hard ones: a pedestal each', () => {
     const easy = TROPHIES.filter((t) => !t.hard);
-    expect(easy).toHaveLength(14);
-    expect(new Set(easy.map((t) => t.sprite)).size).toBe(14);
+    expect(easy).toHaveLength(15);
+    expect(new Set(easy.map((t) => t.sprite)).size).toBe(15);
     const hard = TROPHIES.filter((t) => t.hard);
-    expect(hard).toHaveLength(11);
-    expect(new Set(hard.map((t) => t.sprite)).size).toBe(11);
+    expect(hard).toHaveLength(12);
+    expect(new Set(hard.map((t) => t.sprite)).size).toBe(12);
     expect(HALL_PEDESTALS).toHaveLength(easy.length);
     expect(GOLD_PEDESTALS).toHaveLength(hard.length);
   });
@@ -160,5 +160,19 @@ describe('how far she is from a trophy', () => {
         const p = prog(s, t.id);
         if (p) expect(p.have >= p.need, `${t.id} ${p.have}/${p.need}`).toBe(t.when(s, today, recipes));
       }
+  });
+});
+
+describe('the ants (10/12)', () => {
+  const colony = (c: Partial<GameState['colony']>): GameState => ({ ...newState(), colony: { ...newState().colony, ...c } });
+  const won = (s: GameState) => checkTrophies(s, new Date(2026, 11, 20, 12), []).newly;
+  it('"La storia delle formiche" when the Drop is on its altar', () => {
+    expect(won(colony({ stage: 5, drop: 'portata' }))).not.toContain('storia-formiche');
+    expect(won(colony({ stage: 5, drop: 'altare' }))).toContain('storia-formiche');
+  });
+  it('"Degna di una regina" (golden) at the top tier of the queen\'s contest', () => {
+    expect(won(colony({ stage: 5, tier: 3 }))).not.toContain('degna-regina');
+    expect(won(colony({ stage: 5, tier: 4 }))).toContain('degna-regina');
+    expect(TROPHIES.find((t) => t.id === 'degna-regina')!.hard).toBe(true);
   });
 });

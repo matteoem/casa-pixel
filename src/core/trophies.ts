@@ -9,6 +9,7 @@ import { dayKey } from './time';
 import { hasSprite } from '../art/sprites';
 import { FISH_SPECIES } from '../content/fish';
 import { BOOKS, booksView } from './books';
+import { antsComplete } from './drop';
 
 /**
  * Trophies: the road to the licence, told by what she did. Mostly the quizzes (the heart of the
@@ -88,6 +89,8 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'pagina-lago', name: 'Pagina dal lago', how: 'Completa una pagina di ricetta pescando al lago.', sprite: art('tLakePage'), when: (s) => lakeBooks(s).some((b) => b.pages.some((p) => p.open)) },
   { id: 'mezzo-bestiario', name: 'Mezzo Bestiario', how: 'Pesca 20 creature diverse.', sprite: art('tHalfBestiary'), count: { unit: 'creature', need: 20, have: (s) => speciesCaught(s).length }, when: (s) => speciesCaught(s).length >= 20 },
   { id: 'leggendario', name: 'Leggendario!', how: 'Pesca una creatura leggendaria.', sprite: art('tLegendFish'), when: (s) => speciesCaught(s).some((f) => f.kind === 'leggendario') },
+  // the ants (10/12): until its drawing, the statuette of the jar ant (every everyday trophy has its own)
+  { id: 'storia-formiche', name: 'La storia delle formiche', how: 'Porta la Goccia alla regina delle formiche.', sprite: (hasSprite('furniture', 'tAntStory') ? 'gen:tAntStory' : 'gen:antJar') as PieceSprite, when: antsComplete },
   // the hard ones: completism and endgame (rewards to come: for now the statue)
   { id: 'mille-quiz', hard: true, name: 'Mille quiz', how: 'Rispondi a 1000 quiz in tutto.', sprite: art('tThousand'), count: { unit: 'quiz', need: 1000, have: quizzes }, when: (s) => (s.quizTotal ?? 0) >= 1000 },
   { id: 'esame-perfetto', hard: true, name: 'Esame perfetto', how: 'Un esame simulato senza nessun errore.', sprite: art('tPerfectExam'), when: (s) => s.exams.some((x) => x.errors === 0) },
@@ -100,6 +103,7 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'bestiario-completo', hard: true, name: 'Bestiario completo', how: `Pesca tutte le ${FISH_SPECIES.length} creature del lago.`, sprite: art('tFullBestiary'), count: { unit: 'creature', need: FISH_SPECIES.length, have: (s) => speciesCaught(s).length }, when: (s) => speciesCaught(s).length === FISH_SPECIES.length },
   { id: 'biblioteca-lago', hard: true, name: 'Biblioteca del lago', how: 'Completa tutti i libri di ricette del lago.', sprite: art('tLakeLibrary'), count: { unit: 'libri', need: () => BOOKS.filter((b) => b.lake).length, have: (s) => lakeBooks(s).filter((b) => b.complete).length }, when: (s) => lakeBooks(s).every((b) => b.complete) },
   { id: 'pescatrice', hard: true, name: 'Pescatrice instancabile', how: 'Pesca 200 creature in tutto, doppioni compresi.', sprite: art('tAngler'), count: { unit: 'creature', need: 200, have: catchesInAll }, when: (s) => catchesInAll(s) >= 200 },
+  { id: 'degna-regina', hard: true, name: 'Degna di una regina', how: 'Arreda la sala degli ospiti della regina fino al suo giudizio più alto.', sprite: art('tQueenWorthy'), when: (s) => s.colony.tier >= 4 },
 ];
 
 /** How far she is from a counted trophy (capped at the goal); null for the one-off ones. */

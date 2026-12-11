@@ -664,6 +664,99 @@ body {
   color: var(--todo);
 }
 
+/* the colony's counter (ui/colonyStall.ts): the merchant's stall, with an ant's portrait and her stock */
+.cstall {
+  padding-top: calc(var(--px) * 4);
+}
+/* the pieces have all heights (the portal is 36 px): the shelf grows with the tallest */
+.cstall .ware-thing {
+  height: auto;
+  min-height: calc(var(--px) * 22);
+}
+.cstall-face {
+  image-rendering: pixelated;
+  border: calc(var(--px) * 0.8) solid var(--wood-dark);
+  border-radius: calc(var(--px) * 1);
+}
+.cstall-stock {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: calc(var(--px) * 1) calc(var(--px) * 3);
+  font-size: calc(var(--px) * 5.5);
+  color: var(--wood-dark);
+}
+.cstall-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--px) * 1);
+  margin-right: calc(var(--px) * 2);
+}
+.cstall-amount.short {
+  color: var(--todo);
+}
+.cstall-done {
+  font-size: calc(var(--px) * 4.5);
+  color: var(--wood);
+}
+
+/* the queen's contest (ui/contestPanel.ts): the four tiers with their prize, then the rules */
+.contest {
+  width: 70%;
+  gap: calc(var(--px) * 2);
+}
+.contest-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 1);
+}
+.contest-tier {
+  display: grid;
+  grid-template-columns: calc(var(--px) * 8) 1fr 1.4fr;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  padding: calc(var(--px) * 1) calc(var(--px) * 2);
+  border: calc(var(--px) * 0.6) solid transparent;
+  border-radius: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 6);
+  color: var(--wood);
+}
+.contest-tier.reached {
+  color: var(--wood-dark);
+}
+.contest-tier.next {
+  border-color: var(--gold);
+  background: rgba(255, 255, 255, 0.4);
+  color: var(--ink);
+}
+.contest-mark {
+  color: var(--gold);
+  text-align: center;
+}
+.contest-name {
+  font-size: calc(var(--px) * 6.5);
+}
+.contest-prize {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.contest-icon {
+  image-rendering: pixelated;
+  height: calc(var(--px) * 12);
+  width: auto;
+}
+.contest-done {
+  text-align: center;
+  font-size: calc(var(--px) * 7);
+  color: var(--gold);
+}
+.contest-rules {
+  margin: 0;
+  padding-left: calc(var(--px) * 6);
+  font-size: calc(var(--px) * 5.5);
+  color: var(--wood-dark);
+}
+
 .advent-merchant {
   margin: calc(var(--px) * 1) 0 calc(var(--px) * 2);
   font-size: 0.8em;

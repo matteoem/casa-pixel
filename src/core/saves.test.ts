@@ -166,6 +166,19 @@ describe('version 4: barer walls (two gold-framed paintings and the clock out of
   });
 });
 
+describe('version 5: the magic portions she put aside are taken away (decided with the developer on 10/12)', () => {
+  it('the portions go to zero; the dust, the gift and everything else stay as they were', () => {
+    const v4 = { ...newState(), version: 4, coins: 262, magic: { dust: 45, portions: 3, gifted: true } };
+    const s = migrate(v4);
+    expect(s.magic).toEqual({ dust: 45, portions: 0, gifted: true });
+    expect(s.coins).toBe(262);
+  });
+
+  it('only once: a portion cooked after the update is hers', () => {
+    expect(migrate({ ...newState(), version: 5, magic: { dust: 1, portions: 1, gifted: true } }).magic.portions).toBe(1);
+  });
+});
+
 it('a new game is born at the current version', () => {
   expect(newState().version).toBe(SAVE_VERSION);
 });

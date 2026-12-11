@@ -13,7 +13,7 @@ export const ITEMS: Readonly<Record<ItemId, { readonly name: string; readonly ic
   polvere: {
     name: 'Polvere magica',
     icon: '✨',
-    about: 'Un pizzico per ogni insetto che prendi. Con 3 pizzichi un piatto diventa magico: si sparge ai fornelli, alla fine della ricetta.',
+    about: 'Un pizzico per ogni insetto che prendi. Con 4 pizzichi un piatto diventa magico: si sparge ai fornelli, alla fine della ricetta.',
   },
   // the materials of the Prato Alto (8/12, drafts): the colony's stages ask them (core/colony.ts)
   seed: { name: 'Semi', icon: '🌰', sprite: 'matSeed', about: 'Semi caduti nel Prato Alto. Per la colonia delle formiche, sull’Isola.' },
@@ -27,6 +27,9 @@ export const ITEMS: Readonly<Record<ItemId, { readonly name: string; readonly ic
   wax: { name: 'Cera d’api', icon: '🍯', sprite: 'partWax', about: 'Profuma di miele e di spezie. Per chiudere le fessure della barca.' },
   motor: { name: 'Un vecchio motorino', icon: '⚙️', sprite: 'partMotor', about: 'Pieno d’alghe e di ruggine, ma l’elica gira. Per la barca.' },
   hook: { name: 'Un gancio arrugginito', icon: '🪝', sprite: 'partHook', about: 'Di ferro, pesante. Per la gru della barca.' },
+  // the Drop and the queen's gift (core/drop.ts, decided 10/12). BOZZA
+  goccia: { name: 'Il barattolo della Goccia', icon: '🫙', about: 'Sigillato. Dentro, l’ultima goccia rossa. Da portare alla regina delle formiche, nel Prato Alto.' },
+  dono: { name: 'Il dono della regina', icon: '🎁', about: 'Un dono della regina. Dice che un giorno capirai a cosa serve.' },
   biglietto: {
     name: 'Biglietto di pesca',
     icon: '🎫',

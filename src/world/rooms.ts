@@ -1,4 +1,5 @@
 import { MUSEUM, MUSEUM_ARRIVE, MUSEUM_ENTRANCE } from './museum';
+import { COLONY_ROOM_DEFS } from './colony';
 import { LAKE, LAKE_ARRIVE } from './lake';
 import { DEEP, DEEP_ARRIVE } from './deep';
 import { ISLAND, ISLAND_ARRIVE } from './island';
@@ -228,6 +229,8 @@ export const HALL_PEDESTALS: readonly { x: number; y: number }[] = [
   { x: 2, y: 7 }, { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 8, y: 7 }, { x: 10, y: 7 }, { x: 12, y: 7 },
   // the lake's trophies (added later: the first ten keep their places)
   { x: 6, y: 5 }, { x: 8, y: 5 }, { x: 2, y: 3 }, { x: 12, y: 3 },
+  // the ants (10/12)
+  { x: 4, y: 3 },
 ];
 export const HALL_ARRIVE = { x: 7, y: 4 } as const;
 const grotta: RoomDef = {
@@ -258,6 +261,8 @@ export const GOLD_PEDESTALS: readonly { x: number; y: number }[] = [
   { x: 3, y: 6 }, { x: 5, y: 6 }, { x: 7, y: 6 }, { x: 9, y: 6 },
   // the lake's hard trophies (added later: the first eight keep their places)
   { x: 11, y: 4 }, { x: 11, y: 6 }, { x: 8, y: 3 },
+  // the queen's contest (10/12)
+  { x: 4, y: 3 },
 ];
 const alaOro: RoomDef = {
   id: 'alaOro',
@@ -291,6 +296,7 @@ const prato = MEADOW;
 export const ROOMS: Partial<Record<RoomId, RoomDef>> = {
   salone, cucina, camera, corridoio, bagno, cortile, grotta, alaOro, lago, abissi, isola, prato,
   ...Object.fromEntries(MUSEUM.map((r) => [r.id, r])),
+  ...Object.fromEntries(COLONY_ROOM_DEFS.map((r) => [r.id, r])),
 };
 /** In front of the crack in the kitchen: where she comes back from the museum. */
 export const CRACK_SPOT = { room: 'cucina' as RoomId, x: 6, y: 3 } as const;

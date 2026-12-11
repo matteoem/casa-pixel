@@ -40,7 +40,7 @@ type Rooms = Partial<Record<RoomId, RoomDef>>;
 export type Template = Omit<Placement, 'x' | 'y' | 'sprite'>;
 
 /** Things that must always be reachable from the doors: the house has to keep working. */
-export const ESSENTIAL = new Set(['letto', 'fornelli', 'lavandino', 'frigo', 'poltrona', 'doccia', 'lavandinoBagno', 'portale', 'portaleLago']);
+export const ESSENTIAL = new Set(['letto', 'fornelli', 'lavandino', 'frigo', 'poltrona', 'doccia', 'lavandinoBagno', 'portale', 'portaleLago', 'portaleColonia']);
 
 /** Templates of pieces bought or received (filled by the catalog). */
 const extraTemplates = new Map<string, Template>();
@@ -239,7 +239,17 @@ export function composeRoom(def: RoomDef, home: HomeState, rooms: Rooms, skip?: 
   return { ...def, placements: all.map((p) => onTopOf(p, all)) };
 }
 
-export type PlacementProblem = 'fuori' | 'occupato' | 'blocca' | 'muro' | 'sopra';
+export type PlacementProblem = 'fuori' | 'occupato' | 'blocca' | 'muro' | 'sopra' | 'stanza';
+
+/** The rooms of her house (the garden too). */
+export const HOUSE_ROOMS: readonly RoomId[] = ['salone', 'cucina', 'camera', 'corridoio', 'bagno', 'cortile'];
+/**
+ * Where Arreda works: her house and the queen's guest room (10/12: until then it opened anywhere,
+ * and a piece from the backpack could end up on the lake's path).
+ */
+export function canArrange(room: RoomId): boolean {
+  return HOUSE_ROOMS.includes(room) || room === 'coloniaOspiti';
+}
 
 function footprint(p: Placement): [number, number][] {
   const out: [number, number][] = [];
@@ -251,6 +261,8 @@ function footprint(p: Placement): [number, number][] {
 export function placementProblem(def: RoomDef, home: HomeState, item: HomeItem, x: number, y: number, rooms: Rooms): PlacementProblem | null {
   const others = composeRoom(def, home, rooms, item.uid);
   const p = asPlacement(item, x, y, rooms);
+  // the portal for the colony leads from the house: never out of it
+  if (!canArrange(def.id) || (p.interact === 'portaleColonia' && !HOUSE_ROOMS.includes(def.id))) return 'stanza';
   const layer = p.layer ?? 'object';
   const w = p.w ?? 1;
   if (layer === 'wall') {

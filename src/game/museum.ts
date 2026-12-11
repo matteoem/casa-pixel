@@ -59,11 +59,11 @@ export async function atCrack(): Promise<boolean> {
     sfx.purchase();
     await unbox(hud, modals, { name: 'Porzione magica', image: spriteUrl('ui', 'item-porzione') || spriteUrl('dishes', 'pasta-bianco'), note: 'Un ingresso al museo delle formiche · nello Zaino', aura: 'epica', nobox: true });
     await ant([
-      'Le prossime te le prepari da sola: tre pizzichi di polvere su un piatto, ai fornelli, e il piatto diventa magico.',
+      'Le prossime te le prepari da sola: quattro pizzichi di polvere su un piatto, ai fornelli, e il piatto diventa magico.',
       'Ogni insetto che prendi al lago lascia un pizzico.',
     ]);
   }
-  return offerPortion(['La lucina viola… le formiche mi aspettano.', 'Mi serve una porzione magica: tre pizzichi di polvere su un piatto, ai fornelli.'], 'museum');
+  return offerPortion(['La lucina viola… le formiche mi aspettano.', 'Mi serve una porzione magica: quattro pizzichi di polvere su un piatto, ai fornelli.'], 'museum');
 }
 
 /**

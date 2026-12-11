@@ -55,6 +55,9 @@ import { DEEP_ARRIVE, DEEP_EXIT_Y, DEEP_FALLBACK, DEEP_SPOTS, ISLAND_DOCK } from
 import { ISLAND_ARRIVE, STUMP_FRONT } from '../world/island';
 import { COLONY, COLONY_AT, ELDER, MATERIAL_PLACES, PRATO_ARRIVE, TINY_SPOTS } from '../world/meadow';
 import { atStump, islandWelcomeIfDue, leavePrato, lookAtColony, pickHere, pratoWelcomeIfDue, talkToElder } from '../game/colony';
+import { colonyTalk, doorWelcomeIfDue, storeroomElder, talkToJarAnt, talkToQueen, throughPortal, twinSeen } from '../game/colonyRooms';
+import { COLONY_ARRIVE, colonyView, INGRESSO, JAR_ANT, PORTAL as COLONY_PORTAL_ID, QUEEN, REGINA, TWIN, TWIN_FRONT } from '../world/colony';
+import { COLONY_PORTAL } from '../core/colonyPortal';
 import { colonySprite, materialsOut, type Material } from '../core/colony';
 import { MERCHANT_SPOT } from '../world/rooms';
 import { input, type Dir } from '../input/input';
@@ -103,6 +106,8 @@ const FLAMES: Readonly<Record<string, { always?: boolean; color?: number; ember?
   'gen:fireplace': { ember: 0xffd27a },
   'gen:gardenLantern': {},
   'gen:candleJar': {},
+  // the Drop on its altar: a scarlet glow that never goes out
+  'gen:dropAltar': { always: true, color: 0xff5a3c },
 };
 const GLASS_DOOR = 'gen:slidingGlass';
 /** the icons of the materials of the Prato Alto (src/assets/sprites/ui/) */
@@ -401,7 +406,7 @@ export class HouseScene extends Phaser.Scene {
   /** What the room drawing depends on beyond its definition: hung posters and today's quests. */
   private roomSignature(): string {
     const c = store.state.calendar;
-    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode + `|${store.state.visit?.guest ?? ''}:${store.state.visit?.stage ?? ''}|${store.state.insectsTaken?.ids.length ?? 0}` + `|col${store.state.colony.stage}:${store.state.colony.picked?.day ?? ''}:${store.state.colony.picked?.spots.length ?? 0}`;
+    return `${c.day}:${c.phase}|n${neglectOf(store.state, now())}|` + JSON.stringify(store.state.placed) + JSON.stringify(store.state.home) + store.state.parcels.length + [...pendingQuestObjects()].join(',') + JSON.stringify(store.state.tree.placed) + inBox(store.state).length + store.state.lightsMode + `|${store.state.visit?.guest ?? ''}:${store.state.visit?.stage ?? ''}|${store.state.insectsTaken?.ids.length ?? 0}` + `|col${store.state.colony.stage}:${store.state.colony.picked?.day ?? ''}:${store.state.colony.picked?.spots.length ?? 0}:${store.state.colony.drop}:${store.state.colony.twin}`;
   }
 
   private updateHint(): void {
@@ -1196,8 +1201,19 @@ export class HouseScene extends Phaser.Scene {
     // the Island's stump and the Prato Alto behind it (8/12): the same shrinking, the same growing back
     if (id === 'fessuraCeppo') return atStump().then((go) => (go ? this.shrinkInto('prato', PRATO_ARRIVE, pratoWelcomeIfDue) : undefined));
     if (id === 'fessuraPrato') return leavePrato().then((go) => (go ? this.growOut('isola', STUMP_FRONT) : undefined));
-    if (id === ELDER) return talkToElder();
-    if (id === COLONY) return lookAtColony();
+    if (id === ELDER) return this.room.def.id === 'coloniaMagazzino' ? storeroomElder() : talkToElder();
+    // the colony's door: in once it stands again (stage 1), the old ruin before
+    if (id === COLONY) return store.state.colony.stage >= 1 ? new Promise((resolve) => this.teleport(INGRESSO, COLONY_ARRIVE.x, COLONY_ARRIVE.y, COLONY_ARRIVE.facing, () => void doorWelcomeIfDue().finally(() => resolve()), false)) : lookAtColony();
+    if (id === QUEEN) return talkToQueen();
+    if (id === JAR_ANT) return talkToJarAnt(this.room.def.id === REGINA ? 'regina' : 'museo').then((said) => (said ? this.refreshRoom() : talkToWorker('barattolo')));
+    // the portal for the colony (core/colonyPortal.ts): home -> the Island, its twin -> home
+    if (id === COLONY_PORTAL_ID)
+      return throughPortal().then(({ go, firstTime }) => {
+        if (go) this.teleport('isola', TWIN_FRONT.x, TWIN_FRONT.y, 'down', firstTime ? () => void twinSeen() : undefined);
+      });
+    if (id === TWIN) return throughPortal().then(({ go }) => (go ? this.backThrough(COLONY_PORTAL.sprite, { room: 'salone', x: 2, y: 5 }) : undefined));
+    const talk = colonyTalk(id);
+    if (talk) return talk;
     // the way home: the arch of the entrance, or the crack at the far end of a hall
     if (id === 'uscitaMuseo' || id === 'fessuraMuseo') return leaveMuseum().then((go) => (go ? this.growOut(CRACK_SPOT.room, CRACK_SPOT) : undefined));
     if (id === 'formicaGuida') return talkToGuide();
@@ -1249,6 +1265,7 @@ export class HouseScene extends Phaser.Scene {
   private goThrough(door: Door): void {
     const target = ROOMS[door.to];
     if (!target) return;
+    if (target.terrain) return this.teleport(door.to, door.arrive.x, door.arrive.y, door.arrive.facing, undefined, false);
     this.lighting = lightingAt(gameNow());
     const dir = exitDirection(this.room.def, door);
     const cam = this.cameras.main;
@@ -1308,11 +1325,12 @@ export class HouseScene extends Phaser.Scene {
     this.teleport(room, at[0]!, at[1]!, 'down');
   }
 
-  private teleport(to: RoomId, x: number, y: number, facing: Dir, after?: () => void): void {
+  private teleport(to: RoomId, x: number, y: number, facing: Dir, after?: () => void, magic = true): void {
     const target = ROOMS[to];
     if (!target || this.sliding) return;
     this.sliding = true;
-    sfx.sparkle();
+    if (magic) sfx.sparkle();
+    else sfx.door();
     const cam = this.cameras.main;
     cam.fadeOut(350, 200, 170, 255);
     cam.once('camerafadeoutcomplete', () => {
@@ -1409,10 +1427,12 @@ export class HouseScene extends Phaser.Scene {
     // the room as she arranged it (fixed pieces + her furniture), then posters and dirt
     const composed = this.withPosters(composeRoom(baseDef, homeOf(store.state.home, ROOMS), ROOMS, this.hiddenUid ?? undefined));
     // the lake: the moored trawler is not there while she sails it, the canal's reeds go with the trawler
-    const def: RoomDef =
+    const lakeDef: RoomDef =
       composed.id === 'lago'
         ? { ...composed, placements: composed.placements.filter((p) => !(this.sailing && p.interact === 'barcaLago') && !(p.interact === CANAL_REEDS && deepOpen(store.state))) }
         : composed;
+    // the colony's rooms and those its people left (world/colony.ts): caved-in passages, who is where
+    const def = colonyView(lakeDef, store.state);
     const pending = pendingQuestObjects();
     this.neglect = neglectOf(store.state, now());
     // a small room sits in the middle of its screen; a big one starts at the region's corner
@@ -1512,8 +1532,9 @@ export class HouseScene extends Phaser.Scene {
       const strand = LIGHT_STRANDS[p.sprite];
       const fire = FLAMES[p.sprite];
       if (strand) this.animateLights(img, p, strand, add);
-      else if (fire && p.light && (fire.always || this.lighting.lampsOn)) flame(amb, img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, fire.color ?? 0xffc46a, 0.55, fire.ember);
-      else if (p.light && this.lighting.lampsOn) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);
+      // underground (the ants' colony) the lights are always lit: there is no day down there
+      else if (fire && p.light && (fire.always || this.lighting.lampsOn || def.wall === 'earth')) flame(amb, img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, fire.color ?? 0xffc46a, 0.55, fire.ember);
+      else if (p.light && (this.lighting.lampsOn || def.wall === 'earth')) this.addGlow(img.x - img.displayOriginX + p.light.cx, img.y - img.displayOriginY + p.light.cy, p.light.r, add);
       if (p.sprite === GLASS_DOOR) {
         if (this.lighting.windowsNight) nightGlass(amb, img);
         else glassTiles.push(p.x);
@@ -1539,13 +1560,14 @@ export class HouseScene extends Phaser.Scene {
         if (this.textures.exists(key)) add(this.add.image(img.x + 2, img.y + 2, key).setOrigin(0, 0).setDepth(DEPTH_WALL_DECOR - 1));
       }
       if (p.exhibit) this.showExhibit(p.exhibit, img, add);
-      // the guide ant shifts from foot to foot, the Decana breathes (their second pose, when drawn)
-      const ant = p.sprite === 'gen:antGuide' || p.sprite === 'gen:antElder' ? p.sprite.slice(4) : null;
+      // the guide ant shifts from foot to foot, the Decana breathes, the queen breathes slowly (their second pose, when drawn)
+      const ant = p.sprite === 'gen:antGuide' || p.sprite === 'gen:antElder' || p.sprite === 'gen:antQueen' ? p.sprite.slice(4) : null;
       if (ant && this.textures.exists(spriteKey('furniture', `${ant}-2`))) {
         const a = spriteKey('furniture', ant);
         const b = spriteKey('furniture', `${ant}-2`);
         let frame = 0;
-        add(this.time.addEvent({ delay: 600, loop: true, callback: () => img.setTexture((frame ^= 1) ? b : a) }) as unknown as Phaser.GameObjects.GameObject);
+        const slow = ant === 'antQueen';
+        add(this.time.addEvent({ delay: slow ? 1400 : 600, loop: true, callback: () => img.setTexture((frame ^= 1) ? b : a) }) as unknown as Phaser.GameObjects.GameObject);
       }
       // the crack in the skirting board: a faint violet light, brighter once she has magic dust
       if (p.sprite === ANT_CRACK) this.addGlow(img.x + 8, img.y + 8, store.state.magic.dust > 0 || store.state.magic.gifted ? 22 : 14, add, 0xb070ff, 0.6);
@@ -1577,6 +1599,11 @@ export class HouseScene extends Phaser.Scene {
         sunPatch(amb, ox + x * T + 2, oy + WALL_ROWS * T, 12, side);
       }
       for (const x of glassTiles) sunPatch(amb, ox + x * T + 3, oy + WALL_ROWS * T, 10, side);
+    }
+    // the ants' colony (11/12): warm spores in the air, the corners a little darker (a veil, the drawings untouched)
+    if (def.wall === 'earth') {
+      fireflies(amb, { x: ox + 2 * T, y: oy + WALL_ROWS * T, w: (def.width - 4) * T, h: (def.height - WALL_ROWS - 2) * T }, 3);
+      this.earthShade(ox, oy, def.width * T, def.height * T, add);
     }
     // the garden at night: fireflies over the flower beds, the warm light of home by its door
     if (def.id === 'cortile' && this.lighting.windowsNight) {
@@ -2143,6 +2170,18 @@ export class HouseScene extends Phaser.Scene {
     return key;
   }
 
+  /** Stepped dark bands along the edges of an underground room: its light gathers in the middle. */
+  private earthShade(x: number, y: number, w: number, h: number, add: <O extends Phaser.GameObjects.GameObject>(o: O) => O): void {
+    const g = add(this.add.graphics().setDepth(DEPTH_TINT - 2));
+    const bands = [0.22, 0.14, 0.07];
+    bands.forEach((a, i) => {
+      const k = i * 6;
+      g.fillStyle(0x2a1719, a);
+      g.fillRect(x + k, y + k, w - 2 * k, 6).fillRect(x + k, y + h - k - 6, w - 2 * k, 6);
+      g.fillRect(x + k, y + k + 6, 6, h - 2 * k - 12).fillRect(x + w - k - 6, y + k + 6, 6, h - 2 * k - 12);
+    });
+  }
+
   private tileFor(def: RoomDef, x: number, y: number): TileKey {
     const last = def.height - 1;
     const right = def.width - 1;
@@ -2150,6 +2189,19 @@ export class HouseScene extends Phaser.Scene {
     // outdoors on the meadow a way out is a gap in the hedge or the border: more meadow
     const open = def.floor[0]?.startsWith('floorMeadow') ?? false;
     if (open && (door || (y < WALL_ROWS && doorAt(def, x, DOOR_ROW)))) return this.floorFor(def, x, y);
+    // the ants' colony: earth all round, a way through is a gap in it (an arch in the back wall)
+    if (def.wall === 'earth') {
+      if (y < WALL_ROWS) return doorAt(def, x, DOOR_ROW) ? ((['earthDoorTop', 'earthDoorMid', 'earthDoorBottom'] as const)[y] ?? 'earthDoorBottom') : (`earth${(x * 7 + 3) % 5}${(['Top', 'Mid', 'Bottom'] as const)[y]}` as TileKey);
+      // a side or bottom way through is a trodden path in the frame
+      if (door) return 'floorEarth2';
+      if (y === last) return 'earthBottom';
+      if (x === 0 || x === right) {
+        const l = x === 0;
+        if (y === WALL_ROWS) return l ? 'earthCornerLeft' : 'earthCornerRight';
+        if (doorAt(def, x, y - 1) || doorAt(def, x, y + 1)) return l ? 'earthOpeningLeft' : 'earthOpeningRight';
+        return l ? 'earthSideLeft' : 'earthSideRight';
+      }
+    }
     if (x === 0 || x === right) {
       if (door) return x === 0 ? 'sideDoorLeft' : 'sideDoorRight';
       if (y === 0) return x === 0 ? 'trimTopLeft' : 'trimTopRight';

@@ -20,7 +20,7 @@ export interface KeyValueStore {
   keys(): string[];
 }
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SLOTS = [1, 2, 3] as const;
 export type Slot = (typeof SLOTS)[number];
 export const COPIES_KEPT = 7;
@@ -84,6 +84,12 @@ const STEPS: Record<number, (s: Json) => Json> = {
         backpack: [...(home.backpack ?? []), ...out.map(({ room: _r, x: _x, y: _y, ...rest }) => rest)],
       },
     };
+  },
+  // 4 -> 5: no more magic portions put aside (decided on 10/12 with the developer: she never opened
+  // the Zaino and doesn't know she has them; the dust stays). From now on a dish is cooked for a trip.
+  4: (s) => {
+    const magic = s.magic as Json | null | undefined;
+    return magic ? { ...s, magic: { ...magic, portions: 0 } } : s;
   },
 };
 

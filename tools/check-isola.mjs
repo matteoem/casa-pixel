@@ -3,7 +3,7 @@
 // picked with A (Zaino, save); the Decana: her story and a stage of the colony built (materials and
 // quizzes spent, the drawing changes); a Minuscolo caught (the chase stubbed as in check-lago: the
 // chase itself is the lake's, its bench ?retino), in the Bestiario under "Minuscoli"; out through
-// the crack back to the Island, aboard again. Screenshots in tools/_shots/isola-*.png, prato-*.png.
+// the crack back to the Island, aboard again; inside the colony at stage 1 (11/12). Screenshots in tools/_shots/isola-*.png, prato-*.png.
 //   node tools/check-isola.mjs
 import { boot } from './drive.mjs';
 
@@ -151,6 +151,39 @@ check(d, (await has(page, '.bestiary-cell')) === 12 && (await has(page, '.bestia
 await d.run('shot prato-bestiario');
 await d.run('close');
 await d.run('clear');
+
+// 5b) inside the colony (11/12): in through its door at stage 1, the guard, the ruined hall, the
+// passage to a room not rebuilt caved in, out again to the meadow
+await st(() => window.__casa.place(22, 18, 'up'));
+await d.run('key A');
+await page.waitForTimeout(1500);
+await d.run('clear');
+const inside = await house();
+const people = () => st(() => window.__casa.game.scene.getScene('House').room.def.placements.map((p) => p.interact).filter(Boolean));
+check(d, inside.room === 'coloniaIngresso' && (await people()).includes('formicaColonia:guardia'), `dentro la colonia, la guardia all'ingresso (${JSON.stringify(inside)})`);
+await d.run('shot colonia-ingresso');
+await d.run('walk U 4');
+await page.waitForTimeout(1200);
+await d.run('clear');
+const hall = await house();
+const ppl = await people();
+check(d, hall.room === 'coloniaRegina' && ppl.includes('troneVuoto') && !ppl.includes('regina') && ppl.filter((i) => i === 'passaggioCrollato').length === 3, `la sala in rovina, tre passaggi crollati (${JSON.stringify(hall)}, ${ppl.join(',')})`);
+await d.run('shot colonia-sala-rovina');
+await st(() => window.__casa.place(1, 6, 'left'));
+await d.run('key L');
+await page.waitForTimeout(800);
+check(d, (await house()).room === 'coloniaRegina', 'il magazzino non ancora ricostruito non si raggiunge');
+await d.run('clear');
+await st(() => window.__casa.place(7, 8, 'down'));
+await d.run('walk D 1');
+await page.waitForTimeout(1200);
+await d.run('clear');
+await st(() => window.__casa.place(4, 6, 'down'));
+await d.run('walk D 1');
+await page.waitForTimeout(1500);
+await d.run('clear');
+const outside = await house();
+check(d, outside.room === 'prato', `fuori dalla colonia, di nuovo nel Prato (${JSON.stringify(outside)})`);
 
 // 6) the colony rebuilt (its last drawing), then out through the crack and aboard again
 await st(() => {

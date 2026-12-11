@@ -6,15 +6,15 @@ import { antGift, backpack, canSprinkle, eatPortion, MAGIC_COST, sprinkle } from
 const withMagic = (dust: number, portions = 0, gifted = false): GameState => ({ ...newState(), magic: { dust, portions, gifted } });
 
 describe('the magic dish', () => {
-  it('needs three pinches of dust', () => {
-    expect(MAGIC_COST).toBe(3);
-    expect(canSprinkle(withMagic(2))).toBe(false);
-    expect(canSprinkle(withMagic(3))).toBe(true);
-    expect(sprinkle(withMagic(2))).toBeNull();
+  it('needs four pinches of dust (10/12 balance check: three left her +5 a day with nothing to spend them on)', () => {
+    expect(MAGIC_COST).toBe(4);
+    expect(canSprinkle(withMagic(3))).toBe(false);
+    expect(canSprinkle(withMagic(4))).toBe(true);
+    expect(sprinkle(withMagic(3))).toBeNull();
   });
-  it('three pinches make one portion: one dish, one trip (no bonus for a perfect dish)', () => {
-    expect(sprinkle(withMagic(5, 1))!.magic).toMatchObject({ dust: 2, portions: 2 });
-    expect(sprinkle(withMagic(3))!.magic).toMatchObject({ dust: 0, portions: 1 });
+  it('four pinches make one portion: one dish, one trip (no bonus for a perfect dish)', () => {
+    expect(sprinkle(withMagic(5, 1))!.magic).toMatchObject({ dust: 1, portions: 2 });
+    expect(sprinkle(withMagic(4))!.magic).toMatchObject({ dust: 0, portions: 1 });
   });
 });
 

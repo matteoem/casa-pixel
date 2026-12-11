@@ -1,4 +1,6 @@
-import type { HomeItem } from '../core/home';
+import { canArrange, type HomeItem } from '../core/home';
+import { services } from '../services';
+import { think } from '../ui/overlays';
 import type { RoomId } from '../world/types';
 
 /**
@@ -21,6 +23,12 @@ export function currentRoom(): RoomId | null {
   return roomGetter();
 }
 
+/** Only at home and in the queen's guest room (core/home.ts canArrange): elsewhere she says so. */
 export function arrange(item?: HomeItem): Promise<void> {
+  const room = roomGetter();
+  if (room && !canArrange(room)) {
+    const { hud, modals } = services();
+    return think(hud, modals, ['Qui non è casa mia: i mobili li sistemo a casa.']);
+  }
   return launcher ? launcher(item) : Promise.resolve();
 }

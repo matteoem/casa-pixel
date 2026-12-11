@@ -9,8 +9,8 @@ import { furnitureDataUrl } from '../art/textures';
 import { hasSprite, spriteUrl } from '../art/sprites';
 import type { PieceSprite } from '../art/furniture';
 import { sfx } from '../audio/sfx';
-import { COLONY_DONE, COLONY_LOOK, COLONY_STAGE_NAMES, ELDER_DONE, ELDER_NEWS, ELDER_STORY, ELDER_TOMORROW, elderAsks, ISLAND_LINES, MATERIAL_WORDS } from '../content/colony';
-import { buildStage, COLONY_STAGES, colonySprite, MATERIALS, materialsOut, nextStage, pickMaterial, type Material } from '../core/colony';
+import { COLONY_DONE, COLONY_LOOK, elderMeadow, COLONY_STAGE_NAMES, ELDER_DONE, ELDER_NEWS, ELDER_STORY, ELDER_TOMORROW, elderAsks, ISLAND_LINES, MATERIAL_WORDS } from '../content/colony';
+import { buildStage, COLONY_STAGES, colonySprite, MATERIALS, materialsOut, meadowToday, nextStage, pickMaterial, type Material } from '../core/colony';
 import { markTipSeen } from '../core/state';
 import { services } from '../services';
 import { choose, think } from '../ui/overlays';
@@ -31,7 +31,7 @@ const elder = (lines: readonly string[]) => {
 };
 
 /** "2 semi e 1 rametto" */
-function matsText(mats: Readonly<Partial<Record<Material, number>>>): string {
+export function matsText(mats: Readonly<Partial<Record<Material, number>>>): string {
   const parts = MATERIALS.filter((m) => (mats[m] ?? 0) > 0).map((m) => {
     const n = mats[m]!;
     return `${n} ${MATERIAL_WORDS[m][n === 1 ? 0 : 1]}`;
@@ -115,7 +115,17 @@ export async function talkToElder(): Promise<void> {
       ...(next.missingQuizzes ? [`${next.missingQuizzes} quiz`] : []),
     ];
     logEvent('colony', `lack ${next.stage}`);
-    await me([`Mi mancano ancora ${lack.join(' e ')}.`, ...(Object.keys(next.missing).length ? ['Nel Prato Alto, ogni giorno, si trova qualcosa di nuovo.'] : [])]);
+    await me([`Mi mancano ancora ${lack.join(' e ')}.`]);
+    const missing = Object.keys(next.missing) as Material[];
+    if (!missing.length) return;
+    // what the meadow gives today and, of what she lacks, what comes up tomorrow
+    const m = meadowToday(store.state, now());
+    const words = (ms: readonly Material[]) => {
+      const w = ms.map((x) => MATERIAL_WORDS[x][1]);
+      return w.length > 1 ? `${w.slice(0, -1).join(', ')} e ${w[w.length - 1]}` : (w[0] ?? '');
+    };
+    const later = missing.filter((x) => !m.today.includes(x) && m.tomorrow.includes(x));
+    await elder(elderMeadow(words(m.today), later.length ? words(later) : null));
     return;
   }
   const name = COLONY_STAGE_NAMES[next.stage - 1] ?? '';

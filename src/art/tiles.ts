@@ -4,6 +4,7 @@ import { C } from './palette';
 import { RAMP } from './ramps';
 import { HOME_TILES } from './rooms2';
 import { MUSEUM_TILES } from './museumTiles';
+import { COLONY_TILES } from './colonyTiles';
 
 /**
  * 16x16 tiles. The back wall is 3 tiles tall (top with trim + cornice, middle, bottom with
@@ -347,6 +348,7 @@ export const TILES = {
   bottomDoorStone: bottomDoor(stoneForDoor),
   ...HOME_TILES,
   ...MUSEUM_TILES,
+  ...COLONY_TILES,
   sideDoorLeft,
   sideDoorRight,
   bottomDoorCotto,

@@ -2,7 +2,7 @@ import { ALL_FISH, FISH_SPECIES } from '../content/fish';
 import { BOOKS, CASTS_PER_DAY, giveBook, givePieces, pieceIds } from '../core/books';
 import { gameNowOf } from '../core/calendar';
 import { respawnInsects } from '../core/insects';
-import { MATERIALS } from '../core/colony';
+import { COLONY_STAGES, MATERIALS } from '../core/colony';
 import { activeSlot, browserStore, loadSlot, migrate, saveSlot, setActiveSlot, takeOverLegacy, type Loaded, type Slot } from '../core/saves';
 import { QUIZ_GOAL, type GameState } from '../core/state';
 import { ALL_RECIPES, INGREDIENTS, RECIPE_BOOK } from '../content/cookbook';
@@ -153,9 +153,15 @@ class Store {
         const s = this.current;
         this.current = { ...s, introDone: true, tutorialDone: true, boat: { stage: 3, lastDay: null, seen: true, parts: [], canal: true, bridge: true, since: null }, magic: { ...s.magic, portions: Math.max(s.magic.portions, q.has('isola') ? 1 : 0), gifted: true } };
       }
-      // ?colonia=N: the old colony at stage N (0-5), no stage done today
+      // ?colonia=N: the old colony at stage N (0-5), no stage done today, and today's quizzes enough
+      // for any stage (on top of the ones done, in their own chapter)
       const colonia = q.get('colonia');
-      if (colonia && /^[0-5]$/.test(colonia)) this.current = { ...this.current, colony: { ...this.current.colony, stage: Number(colonia), lastDay: null } };
+      if (colonia && /^[0-5]$/.test(colonia)) {
+        const s = this.current;
+        const today = dayKey(now());
+        const most = Math.max(...COLONY_STAGES.map((c) => c.quizzes));
+        this.current = { ...s, colony: { ...s.colony, stage: Number(colonia), lastDay: null }, quizDays: { ...s.quizDays, [today]: { ...s.quizDays[today], prova: [most, 0] } } };
+      }
       // ?materiali: a few of each material of the Prato Alto in the Zaino (enough for any stage)
       if (q.has('materiali')) this.current = { ...this.current, colony: { ...this.current.colony, mats: Object.fromEntries(MATERIALS.map((m) => [m, 5])) } };
       // ?insetti: a new lot of insects on the lake shores now, even after catching them all

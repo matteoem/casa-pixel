@@ -2,7 +2,7 @@ import type { PieceSprite } from '../art/furniture';
 import type { TileKey } from '../art/tiles';
 import type { Dir } from '../input/input';
 
-export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro' | 'lago' | 'abissi' | 'isola' | 'prato' | 'museo' | `museo${string}`;
+export type RoomId = 'cucina' | 'salone' | 'camera' | 'corridoio' | 'bagno' | 'cortile' | 'esterno' | 'grotta' | 'alaOro' | 'lago' | 'abissi' | 'isola' | 'prato' | 'museo' | `museo${string}` | `colonia${string}`;
 
 /** Key into the flavour/interaction texts (src/content). */
 export type InteractionId = string;
@@ -21,8 +21,8 @@ export interface RoomDef {
   readonly windows?: readonly number[];
   readonly doors: readonly Door[];
   readonly placements: readonly Placement[];
-  /** outdoor rooms: a wall with a climbing hedge instead of plaster and baseboard */
-  readonly wall?: 'plaster' | 'hedge' | 'cave';
+  /** outdoor rooms: a wall with a climbing hedge instead of plaster and baseboard; 'earth': the ants' colony, earth all round (no wooden trim) */
+  readonly wall?: 'plaster' | 'hedge' | 'cave' | 'earth';
   /** a flight of stairs going down, walked along row y from x0 (top) to x1 (bottom): she sinks and darkens */
   readonly descent?: { readonly x0: number; readonly x1: number; readonly y: number };
   /** what she examines when facing the walls (default: 'muro') */

@@ -345,7 +345,7 @@ async function cookAtStove(): Promise<void> {
     return;
   }
 
-  // three pinches of magic dust (from the insects of the lake): she can make it a magic dish
+  // MAGIC_COST pinches of magic dust (from the insects of the lake): she can make it a magic dish
   let magic = false;
   if (canSprinkle(store.state)) {
     const dust = store.state.magic.dust;
